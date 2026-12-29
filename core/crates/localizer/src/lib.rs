@@ -113,6 +113,10 @@ impl LanguageLocalizer {
         self.format(id::notification_transaction_failed_title, &[("action", &self.format(action, &[]))])
     }
 
+    pub fn notification_swap_refunded_title(&self) -> String {
+        self.format(id::notification_transaction_refunded_title, &[("action", &self.format(id::notification_action_swap, &[]))])
+    }
+
     pub fn notification_onboarding_buy_asset(&self, name: &str) -> (String, String) {
         (
             self.format(id::notification_onboarding_buy_asset_title, &[("name", &name)]),
@@ -271,6 +275,12 @@ mod tests {
             let text = LanguageLocalizer::new_with_language(language).rewards_error_referral_eligibility_expired(30);
             assert_ne!(text, english.rewards_error_referral_eligibility_expired(30), "{language} reads its own translation, not the English fallback");
         }
+    }
+
+    #[test]
+    fn test_notification_swap_refunded_title() {
+        assert_eq!(LanguageLocalizer::new_with_language("en").notification_swap_refunded_title(), "↩️ \u{2068}Swap\u{2069}: Refunded");
+        assert_eq!(LanguageLocalizer::new_with_language("fr").notification_swap_refunded_title(), "↩️ \u{2068}Échanger\u{2069} : Remboursé");
     }
 
     #[test]

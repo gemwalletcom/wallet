@@ -3,7 +3,7 @@ use crate::models::transaction::{Payment, StellarTransactionBroadcast};
 use crate::provider::balances_mapper::map_asset_id;
 use num_bigint::BigUint;
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{AssetId, SwapProvider, Transaction, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::STELLAR_REFERRAL_ADDRESS};
+use primitives::{AssetId, SwapProvider, Transaction, TransactionAssetValue, TransactionSwapMetadata, TransactionType, chain::Chain, swap::STELLAR_REFERRAL_ADDRESS};
 use std::error::Error;
 use url::form_urlencoded;
 
@@ -50,7 +50,7 @@ fn map_swap(chain: Chain, swap: &Payment, fee: Option<&Payment>) -> Option<Trans
     let from_asset = map_asset_id(chain, swap.source_asset_type.as_deref()?, swap.source_asset_issuer.as_ref(), swap.source_asset_code.as_ref())?;
     let to_asset = map_asset_id(chain, swap.asset_type.as_deref()?, swap.asset_issuer.as_ref(), swap.asset_code.as_ref())?;
     let referral_fee = fee.and_then(|payment| {
-        Some(TransactionSwapReferralFee {
+        Some(TransactionAssetValue {
             asset_id: map_asset_id(chain, payment.asset_type.as_deref()?, payment.asset_issuer.as_ref(), payment.asset_code.as_ref())?,
             value: payment.amount.clone()?,
         })
@@ -88,21 +88,20 @@ fn map_asset_transfer(chain: Chain, payment: &Payment) -> Option<TransactionAsse
     };
 
     Some(TransactionAssetTransfer {
-        asset_id,
+        asset: TransactionAssetValue::new(asset_id, payment.get_value()?),
         from: payment.from_address()?,
         to: payment.to_address()?,
-        value: payment.get_value()?,
     })
 }
 
 fn map_transfers(chain: Chain, payment: &Payment, asset_transfers: Vec<TransactionAssetTransfer>) -> Option<Transaction> {
-    let moves_value = asset_transfers.iter().any(|transfer| transfer.value != BigUint::ZERO);
-    let asset_transfers = asset_transfers.into_iter().filter(|transfer| !moves_value || transfer.value != BigUint::ZERO).collect::<Vec<_>>();
+    let moves_value = asset_transfers.iter().any(|transfer| transfer.asset.value != BigUint::ZERO);
+    let asset_transfers = asset_transfers.into_iter().filter(|transfer| !moves_value || transfer.asset.value != BigUint::ZERO).collect::<Vec<_>>();
     let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
 
     Some(Transaction::new(
         payment.transaction_hash.clone(),
-        transfer.asset_id,
+        transfer.asset.asset_id,
         transfer.from,
         transfer.to,
         None,
@@ -110,7 +109,7 @@ fn map_transfers(chain: Chain, payment: &Payment, asset_transfers: Vec<Transacti
         payment.get_state(),
         payment.fee_charged(),
         chain.as_asset_id(),
-        transfer.value,
+        transfer.asset.value,
         payment.get_memo(),
         metadata,
         payment.created_at,
@@ -264,10 +263,9 @@ mod tests {
             assert_eq!(
                 transaction.asset_transfers_metadata().unwrap().asset_transfers,
                 recipients.map(|(to, value)| TransactionAssetTransfer {
-                    asset_id: STELLAR_USDC_ASSET_ID.clone(),
+                    asset: TransactionAssetValue::new(STELLAR_USDC_ASSET_ID.clone(), BigUint::from(value)),
                     from: sender.to_string(),
                     to: to.to_string(),
-                    value: BigUint::from(value),
                 }),
                 "the zero XLM account creation is dropped beside the USDC it carries"
             );
@@ -312,11 +310,11 @@ mod tests {
             swap(None),
             TransactionSwapMetadata::new(Chain::Stellar.as_asset_id(), BigUint::from(20_034_027u32), usdc.clone(), BigUint::from(3_432_692u32), SwapProvider::StellarDex)
         );
-        assert_eq!((xlm_fee.from_value, xlm_fee.to_value), (BigUint::from(20_134_197u32), BigUint::from(3_432_692u32)), "the XLM paid includes Gem's fee");
-        assert_eq!((usdc_fee.from_value, usdc_fee.to_value), (BigUint::from(20_034_027u32), BigUint::from(3_415_529u32)), "the USDC kept excludes Gem's fee");
+        assert_eq!((xlm_fee.from.value, xlm_fee.to.value), (BigUint::from(20_134_197u32), BigUint::from(3_432_692u32)), "the XLM paid includes Gem's fee");
+        assert_eq!((usdc_fee.from.value, usdc_fee.to.value), (BigUint::from(20_034_027u32), BigUint::from(3_415_529u32)), "the USDC kept excludes Gem's fee");
         assert_eq!(
             usdc_fee.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: usdc,
                 value: BigUint::from(17_163u32),
             })
@@ -343,7 +341,7 @@ mod tests {
             let metadata = transactions[0].swap_metadata().unwrap();
 
             assert_eq!((transactions.len(), &transactions[0].state), (1, &TransactionState::Failed));
-            assert_eq!((metadata.from_value, metadata.to_value), (BigUint::from(from_value), BigUint::from(to_value)));
+            assert_eq!((metadata.from.value, metadata.to.value), (BigUint::from(from_value), BigUint::from(to_value)));
         }
     }
 

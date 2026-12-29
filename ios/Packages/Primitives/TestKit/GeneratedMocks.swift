@@ -885,6 +885,18 @@ public extension Transaction {
     }
 }
 
+public extension TransactionAssetValue {
+    static func mock(
+        assetId: AssetId = .mock(),
+        value: String = "0",
+    ) -> TransactionAssetValue {
+        TransactionAssetValue(
+            assetId: assetId,
+            value: value,
+        )
+    }
+}
+
 public extension TransactionExtended {
     static func mock(
         recordId: UInt64 = 0,
@@ -935,18 +947,14 @@ public extension TransactionListItem {
 
 public extension TransactionSwapMetadata {
     static func mock(
-        fromAsset: AssetId = .mock(),
-        fromValue: String = "0",
-        toAsset: AssetId = .mock(),
-        toValue: String = "0",
+        from: TransactionAssetValue = .mock(),
+        to: TransactionAssetValue = .mock(),
         provider: String? = nil,
-        referralFee: TransactionSwapReferralFee? = nil,
+        referralFee: TransactionAssetValue? = nil,
     ) -> TransactionSwapMetadata {
         TransactionSwapMetadata(
-            fromAsset: fromAsset,
-            fromValue: fromValue,
-            toAsset: toAsset,
-            toValue: toValue,
+            from: from,
+            to: to,
             provider: provider,
             referralFee: referralFee,
         )

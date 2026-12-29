@@ -36,7 +36,7 @@ mod tests {
     use num_bigint::BigUint;
     use primitives::hex;
     use primitives::{
-        Address, Asset, AssetId, AssetType, Chain, SwapProvider, TransactionFee, TransactionInputType, TransactionLoadMetadata, TransactionSwapReferralFee,
+        Address, Asset, AssetId, AssetType, Chain, SwapProvider, TransactionAssetValue, TransactionFee, TransactionInputType, TransactionLoadMetadata,
         asset_constants::{STELLAR_USDC_ASSET_ID, STELLAR_USDC_TOKEN_ID},
         swap::{STELLAR_REFERRAL_ADDRESS, SwapData},
     };
@@ -183,7 +183,7 @@ mod tests {
             destination_min: 168_300_000,
             path: vec![AssetId::from_token(Chain::Stellar, EURC_TOKEN_ID)],
             change_trust,
-            fee: Some(TransactionSwapReferralFee {
+            fee: Some(TransactionAssetValue {
                 asset_id: fee_asset,
                 value: BigUint::from(5_000_000u32),
             }),

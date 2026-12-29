@@ -84,3 +84,4 @@ notification_action_freeze = फ़्रीज़
 notification_action_unfreeze = अनफ़्रीज़
 notification_action_smart_contract = स्मार्ट कॉन्ट्रैक्ट
 notification_transaction_failed_title = ❌ {$action}: असफल
+notification_transaction_refunded_title = ↩️ {$action}: वापस कर दिया गया

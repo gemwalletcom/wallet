@@ -4,7 +4,7 @@ use crate::{DEEPBOOK_ORDER_FILLED_EVENT, SUI_COIN_TYPE, SUI_STAKE_EVENT, SUI_UNS
 use chain_primitives::{BalanceDiff, SwapMapper};
 use num_bigint::{BigUint, Sign};
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{AssetId, SwapProvider, Transaction, TransactionSmartContractMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, chain::Chain, swap::SUI_REFERRAL_ADDRESS};
+use primitives::{AssetId, SwapProvider, Transaction, TransactionAssetValue, TransactionSmartContractMetadata, TransactionState, TransactionSwapMetadata, TransactionType, chain::Chain, swap::SUI_REFERRAL_ADDRESS};
 
 const CHAIN: Chain = Chain::Sui;
 
@@ -42,7 +42,7 @@ fn map_transaction_type(events: &[Event], move_call_packages: &[String], balance
 
     if events.is_empty() && balance_changes.len() >= 2 {
         let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(map_asset_transfers(balance_changes, fee, sender)?)?;
-        return Some((transfer.asset_id, transfer.from, transfer.to, TransactionType::Transfer, transfer.value, metadata));
+        return Some((transfer.asset.asset_id, transfer.from, transfer.to, TransactionType::Transfer, transfer.asset.value, metadata));
     }
 
     if let Some(event) = single_event(events, SUI_STAKE_EVENT) {
@@ -56,8 +56,8 @@ fn map_transaction_type(events: &[Event], move_call_packages: &[String], balance
         && let Some(swap) = map_owner_swap(balance_changes, sender, fee, provider)
     {
         let swap = swap.with_referral_fee(map_referral_fee(balance_changes, sender));
-        let asset_id = swap.from_asset.clone();
-        return Some((asset_id, sender.to_string(), sender.to_string(), TransactionType::Swap, swap.from_value.clone(), serde_json::to_value(&swap).ok()));
+        let asset_id = swap.from.asset_id.clone();
+        return Some((asset_id, sender.to_string(), sender.to_string(), TransactionType::Swap, swap.from.value.clone(), serde_json::to_value(&swap).ok()));
     }
 
     if let Some(event) = single_event(events, SUI_UNSTAKE_EVENT) {
@@ -141,10 +141,9 @@ fn map_asset_transfers(balance_changes: &[BalanceChange], fee: &BigUint, sender:
                 (&to_change.coin_type, sender?.to_string())
             };
             Some(TransactionAssetTransfer {
-                asset_id: map_asset_id(coin_type),
+                asset: TransactionAssetValue::new(map_asset_id(coin_type), to_change.amount.magnitude().clone()),
                 from,
                 to: to_change.owner.get_address_owner()?,
-                value: to_change.amount.magnitude().clone(),
             })
         })
         .collect()
@@ -187,14 +186,14 @@ pub fn map_swap_from_balance_changes(balance_changes: Vec<BalanceChange>, fee: &
     SwapMapper::map_swap(&balance_diffs, fee, &native_asset_id, Some(provider))
 }
 
-fn map_referral_fee(balance_changes: &[BalanceChange], owner: &str) -> Option<TransactionSwapReferralFee> {
+fn map_referral_fee(balance_changes: &[BalanceChange], owner: &str) -> Option<TransactionAssetValue> {
     if owner == SUI_REFERRAL_ADDRESS {
         return None;
     }
     balance_changes
         .iter()
         .find(|change| change.owner.get_address_owner().as_deref() == Some(SUI_REFERRAL_ADDRESS) && change.amount.sign() == Sign::Plus)
-        .map(|change| TransactionSwapReferralFee {
+        .map(|change| TransactionAssetValue {
             asset_id: map_asset_id(&change.coin_type),
             value: change.amount.magnitude().clone(),
         })
@@ -273,12 +272,12 @@ mod tests {
         let usdc = AssetId::from_token(Chain::Sui, "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC");
 
         assert_eq!(transaction.transaction_type, TransactionType::Swap);
-        assert_eq!(metadata.from_asset, usdc);
-        assert_eq!(metadata.from_value, BigUint::from(33679241592u64));
-        assert_eq!(metadata.to_value, BigUint::from(1061434029367596u64));
+        assert_eq!(metadata.from.asset_id, usdc);
+        assert_eq!(metadata.from.value, BigUint::from(33679241592u64));
+        assert_eq!(metadata.to.value, BigUint::from(1061434029367596u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: usdc,
                 value: BigUint::from(168396207u64),
             })
@@ -337,8 +336,8 @@ mod tests {
         assert_eq!((transaction.transaction_type.clone(), transaction.asset_id.clone()), (TransactionType::Transfer, Chain::Sui.as_asset_id()));
         assert_eq!((transaction.from.as_str(), transaction.to.as_str(), transaction.value.clone()), (sender, first_recipient, BigUint::from(44_534_000_000_000u64)));
         assert_eq!(transfers.len(), 12);
-        assert!(transfers.iter().all(|transfer| transfer.from == sender && transfer.asset_id == Chain::Sui.as_asset_id()));
-        assert_eq!(transfers.iter().map(|transfer| &transfer.value).sum::<BigUint>(), BigUint::from(510_974_000_000_000u64));
+        assert!(transfers.iter().all(|transfer| transfer.from == sender && transfer.asset.asset_id == Chain::Sui.as_asset_id()));
+        assert_eq!(transfers.iter().map(|transfer| &transfer.asset.value).sum::<BigUint>(), BigUint::from(510_974_000_000_000u64));
 
         let recipient = transaction.finalize(vec!["0xbd10c9293938aab40d1674eddffdd052ac8ebd687edc86c2070b67a634b06714".to_string()]);
         assert_eq!((recipient.value, recipient.direction), (BigUint::from(87_259_000_000_000u64), primitives::TransactionDirection::Incoming));
@@ -359,10 +358,9 @@ mod tests {
                 (AssetId::from_token(Chain::Sui, "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE"), 401_847_417_270),
             ]
             .map(|(asset_id, value)| TransactionAssetTransfer {
-                asset_id,
+                asset: TransactionAssetValue::new(asset_id, BigUint::from(value)),
                 from: sender.to_string(),
                 to: recipient.to_string(),
-                value: BigUint::from(value),
             })
         );
     }
@@ -388,10 +386,9 @@ mod tests {
                 ("0xf8da43ad057d5728c89d919b0b2a8e04afb724d569d3b36f94ce6b32b509ebae", 171_478_597),
             ]
             .map(|(to, value)| TransactionAssetTransfer {
-                asset_id: usdc.clone(),
+                asset: TransactionAssetValue::new(usdc.clone(), BigUint::from(value)),
                 from: sender.to_string(),
                 to: to.to_string(),
-                value: BigUint::from(value),
             })
         );
     }
@@ -460,10 +457,10 @@ mod tests {
         assert_eq!(swap.asset_id, AssetId::from_token(Chain::Sui, TOKEN_A));
         assert_eq!(swap.value, BigUint::from(200u64));
         let metadata = swap.swap_metadata().unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_token(Chain::Sui, TOKEN_A));
-        assert_eq!(metadata.from_value, BigUint::from(200u64));
-        assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Sui, TOKEN_B));
-        assert_eq!(metadata.to_value, BigUint::from(150u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_token(Chain::Sui, TOKEN_A));
+        assert_eq!(metadata.from.value, BigUint::from(200u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_token(Chain::Sui, TOKEN_B));
+        assert_eq!(metadata.to.value, BigUint::from(150u64));
 
         let unstake = map_transaction(Digest::mock(
             vec![Event::mock(

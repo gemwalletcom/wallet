@@ -416,6 +416,7 @@ mocks:
   - SwapQuote
   - SwapQuoteData
   - Transaction
+  - TransactionAssetValue
   - TransactionExtended
   - TransactionInputType
   - TransactionListItem

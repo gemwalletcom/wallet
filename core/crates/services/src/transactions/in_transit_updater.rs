@@ -7,7 +7,7 @@ use config_keys::{ConfigKey, ConfigParamKey};
 use futures::{StreamExt, TryStreamExt, stream};
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::swap::{SwapResult, SwapResultRequest};
-use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionState, TransactionSwapMetadata};
+use primitives::{Chain, DateTime, JobConfiguration, Transaction, TransactionState};
 use storage::{DatabaseError, TransactionFilter};
 
 use super::repository::Repository;
@@ -147,9 +147,9 @@ impl InTransitUpdater {
             },
             None => SwapResult::pending(),
         };
-        let to_chain = result.metadata.as_ref().map(|metadata| metadata.to_asset.chain).or(to_chain);
+        let to_chain = result.metadata.as_ref().map(|metadata| metadata.to.asset_id.chain).or(to_chain);
         let to_chain_name = to_chain.as_ref().map(AsRef::as_ref).unwrap_or_default();
-        let Some((state, metadata)) = final_swap_state(&result, transaction.created_at, cutoff) else {
+        let Some(state) = final_swap_state(&result, transaction.created_at, cutoff) else {
             info_with_fields!(
                 "in_transit waiting",
                 chain = chain.as_ref(),
@@ -183,7 +183,7 @@ impl InTransitUpdater {
         }
 
         self.schedule.remove(&transaction.id).await?;
-        let metadata = swap_result_metadata(transaction, metadata, result.reason, state.swap_status().charges_referral_fee());
+        let metadata = swap_result_metadata(transaction, state, result);
         self.save_and_publish(chain, transaction, state, metadata).await?;
         Ok(true)
     }
@@ -244,13 +244,8 @@ async fn due_in_transit_transactions(
     Ok((transactions_to_check, counts))
 }
 
-fn final_swap_state(result: &SwapResult, created_at: DateTime, cutoff: DateTime) -> Option<(TransactionState, Option<TransactionSwapMetadata>)> {
-    let metadata = result.metadata.clone();
-    match result.status.transaction_state() {
-        Some(state) => Some((state, metadata)),
-        None if created_at < cutoff => Some((TransactionState::Failed, metadata)),
-        None => None,
-    }
+fn final_swap_state(result: &SwapResult, created_at: DateTime, cutoff: DateTime) -> Option<TransactionState> {
+    result.status.transaction_state().or_else(|| (created_at < cutoff).then_some(TransactionState::Failed))
 }
 
 fn in_transit_counts(transactions: &[Transaction], vault_addresses: &DepositAddressMap) -> BTreeMap<TransactionQueueGroup, usize> {
@@ -269,7 +264,7 @@ mod tests {
     use crate::testkit::{MemoryCheckScheduleCacher, MemoryConfigRepository, MemoryTransactionsRepository};
     use cacher::CheckScheduleCacher;
     use num_bigint::BigUint;
-    use primitives::{HOUR, MINUTE, SwapProvider, TransactionId, swap::SwapStatus};
+    use primitives::{HOUR, MINUTE, SwapProvider, TransactionId, TransactionSwapMetadata, swap::SwapStatus};
 
     impl DepositAddressLookup for DepositAddressMap {
         async fn get_deposit_address_map(&self, _transactions: &[Transaction]) -> Result<DepositAddressMap, Box<dyn Error + Send + Sync>> {
@@ -387,42 +382,15 @@ mod tests {
     }
 
     #[test]
-    fn test_final_swap_state_completed() {
+    fn test_final_swap_state() {
         let now = DateTime::now();
-        let result = SwapResult {
-            status: SwapStatus::Completed,
-            ..SwapResult::pending()
-        };
-        let Some((state, _)) = final_swap_state(&result, now, now) else {
-            panic!("completed status should resolve");
-        };
-        assert_eq!(state, TransactionState::Confirmed);
-    }
-
-    #[test]
-    fn test_final_swap_state_failed() {
-        let now = DateTime::now();
-        let result = SwapResult {
-            status: SwapStatus::Failed,
-            ..SwapResult::pending()
-        };
-        let Some((state, _)) = final_swap_state(&result, now, now) else {
-            panic!("failed status should resolve");
-        };
-        assert_eq!(state, TransactionState::Failed);
-    }
-
-    #[test]
-    fn test_final_swap_state_refunded() {
-        let now = DateTime::now();
-        let result = SwapResult {
-            status: SwapStatus::Refunded,
-            ..SwapResult::pending()
-        };
-        let Some((state, _)) = final_swap_state(&result, now, now) else {
-            panic!("refunded status should resolve");
-        };
-        assert_eq!(state, TransactionState::Refunded);
+        for (status, state) in [
+            (SwapStatus::Completed, TransactionState::Confirmed),
+            (SwapStatus::Failed, TransactionState::Failed),
+            (SwapStatus::Refunded, TransactionState::Refunded),
+        ] {
+            assert_eq!(final_swap_state(&SwapResult::from(status), now, now), Some(state));
+        }
     }
 
     #[test]
@@ -436,23 +404,6 @@ mod tests {
     fn test_final_swap_state_pending_past_timeout() {
         let cutoff = DateTime::now();
         let created_at = DateTime::now() - HOUR * 2;
-        let Some((state, _)) = final_swap_state(&SwapResult::pending(), created_at, cutoff) else {
-            panic!("timed out pending status should resolve");
-        };
-        assert_eq!(state, TransactionState::Failed);
-    }
-
-    #[test]
-    fn test_final_swap_state_metadata_from_result() {
-        let now = DateTime::now();
-        let result = SwapResult {
-            status: SwapStatus::Completed,
-            metadata: Some(TransactionSwapMetadata::new("bitcoin".into(), BigUint::from(50_000u64), "ethereum".into(), BigUint::from(2_500u64), SwapProvider::Thorchain)),
-            ..SwapResult::pending()
-        };
-        let Some((_, Some(resolved))) = final_swap_state(&result, now, now) else {
-            panic!("completed status should include metadata");
-        };
-        assert_eq!(resolved.from_value, BigUint::from(50_000u64));
+        assert_eq!(final_swap_state(&SwapResult::pending(), created_at, cutoff), Some(TransactionState::Failed));
     }
 }

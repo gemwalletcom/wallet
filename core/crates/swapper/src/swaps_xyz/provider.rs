@@ -7,7 +7,7 @@ use gem_encoding::decode_base64;
 use gem_ton::rpc::client::TonClient;
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetId, Chain, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee, contract_constants::EVM_ZERO_ADDRESS, swap::SwapStatus};
+use primitives::{AssetId, Chain, OptionStringExt, TransactionAssetValue, TransactionSwapMetadata, contract_constants::EVM_ZERO_ADDRESS, swap::SwapStatus};
 
 use super::{
     chain::SwapsXyzChain,
@@ -205,7 +205,7 @@ where
         };
         let metadata = response.action_response.zip(response.dst_tx.and_then(|transaction| transaction.payment_token)).and_then(|(status, amount_out)| {
             let referral_fee = status.application_fee.filter(|_| response.org.as_ref().and_then(|org| org.app_id.as_deref()) == Some(APP_ID)).and_then(|fee| {
-                Some(TransactionSwapReferralFee {
+                Some(TransactionAssetValue {
                     asset_id: AssetId::from_chain(fee.native_chain()?.chain),
                     value: fee.amount,
                 })
@@ -341,7 +341,7 @@ mod tests {
                     BigUint::from(36_580_790_000_u64),
                     SwapperProvider::SwapsXyz
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: Chain::Cosmos.as_asset_id(),
                     value: BigUint::from(145_438_u64)
                 }))
@@ -395,7 +395,7 @@ mod tests {
         let provider = SwapsXyz::with_client(SwapsXyzClient::new(upstream, MockClient::new()), TonClient::new(ton_client));
         let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Ton, "8f7f20d5f727af5c6f632d94ff676c70049a4b5aeaf0be974f8b742b6670b371")).await.unwrap();
         assert_eq!(result.status, SwapStatus::Completed);
-        assert_eq!(result.metadata.unwrap().to_value, BigUint::from(885_912_855_u64));
+        assert_eq!(result.metadata.unwrap().to.value, BigUint::from(885_912_855_u64));
     }
 
     #[tokio::test]

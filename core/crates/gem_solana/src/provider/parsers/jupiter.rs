@@ -59,7 +59,7 @@ impl TransactionParser<ParseContext<'_>, Transaction> for JupiterParser {
 
 pub(super) fn requested_input(context: &ParseContext<'_>) -> Option<(AssetId, BigUint)> {
     let (_, swap) = context.requested_swap(decode_swap_request)?;
-    Some((swap.from_asset, swap.from_value))
+    Some((swap.from.asset_id, swap.from.value))
 }
 
 fn route_arguments(data: &[u8], name: &str) -> Option<RouteArguments> {

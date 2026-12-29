@@ -10,6 +10,7 @@ import struct Gemstone.GemSwapAgain
 import struct Gemstone.GemTransactionDetailRows
 import protocol Gemstone.GemTransactionDetailsServiceProtocol
 import enum Gemstone.GemTransactionHeaderAction
+import struct Gemstone.GemTransactionRefund
 import protocol Gemstone.GemTransactionsServiceProtocol
 import func Gemstone.transactionDetailSections
 import GemstonePrimitives
@@ -127,6 +128,10 @@ extension TransactionSceneViewModel {
 
     func onSelectSwapAgain(_ swap: GemSwapAgain) {
         onHeaderAction?(.swap(fromAssetId: swap.fromAssetId, toAssetId: swap.toAssetId))
+    }
+
+    func onSelectRefund(_ refund: GemTransactionRefund) {
+        onHeaderAction?(.asset(assetId: refund.assetId))
     }
 
     func onSelectShare() {

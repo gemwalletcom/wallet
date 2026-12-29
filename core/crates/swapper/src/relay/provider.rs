@@ -399,7 +399,7 @@ mod swap_integration_tests {
         assert!(data.to.starts_with("bc1q"));
         let result = relay.get_swap_result(&SwapResultRequest::new(Chain::Bitcoin, "86170d400c895f6c05c9f7a2685728965ed58b886208cde3ed526ae08d96635b")).await?;
         assert_eq!(result.status, SwapStatus::Completed);
-        assert_eq!(result.metadata.unwrap().from_asset, AssetId::from_chain(Chain::Bitcoin));
+        assert_eq!(result.metadata.unwrap().from.asset_id, AssetId::from_chain(Chain::Bitcoin));
         Ok(())
     }
 
@@ -570,7 +570,7 @@ mod swap_integration_tests {
 
         let result = relay.get_swap_result(&SwapResultRequest::new(Chain::Ton, "af009bd0bdbca586d75d3c7eade903e99bf03d2ae57168df328e810e2fd04785")).await?;
         assert_eq!(result.status, SwapStatus::Completed);
-        assert_eq!(result.metadata.unwrap().from_asset, AssetId::from_chain(Chain::Ton));
+        assert_eq!(result.metadata.unwrap().from.asset_id, AssetId::from_chain(Chain::Ton));
 
         Ok(())
     }

@@ -17,7 +17,7 @@ use super::{
 };
 use crate::{address::ethereum_address_from_topic, ethereum_address_checksum};
 use primitives::{
-    AssetId, Chain, DateTime, EVMChain, SwapProvider, Transaction as PrimitivesTransaction, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, contract_constants::EVM_NATIVE_TOKEN_ADDRESS, swap::EVM_REFERRAL_ADDRESS,
+    AssetId, Chain, DateTime, EVMChain, SwapProvider, Transaction as PrimitivesTransaction, TransactionAssetValue, TransactionSwapMetadata, TransactionType, contract_constants::EVM_NATIVE_TOKEN_ADDRESS, swap::EVM_REFERRAL_ADDRESS,
 };
 
 use self::{across::AcrossParser, aero::AeroParser, mayan::MayanParser, okx::OkxParser, pancakeswap::PancakeSwapParser, universal_router::UniversalRouterParser, yo::YoParser};
@@ -61,7 +61,7 @@ impl ParseContextExt for ParseContext<'_> {
 
         Some(PrimitivesTransaction::new(
             self.transaction.hash.clone(),
-            metadata.from_asset.clone(),
+            metadata.from.asset_id.clone(),
             from,
             to,
             contract,
@@ -77,7 +77,7 @@ impl ParseContextExt for ParseContext<'_> {
     }
 }
 
-pub(super) fn referral_fee_from_transfers(chain: Chain, receipt: &TransactionReceipt) -> Option<TransactionSwapReferralFee> {
+pub(super) fn referral_fee_from_transfers(chain: Chain, receipt: &TransactionReceipt) -> Option<TransactionAssetValue> {
     receipt
         .logs
         .iter()
@@ -86,14 +86,14 @@ pub(super) fn referral_fee_from_transfers(chain: Chain, receipt: &TransactionRec
         .find_map(|transfer| referral_fee_for_token(chain, &transfer.contract_address, transfer.value))
 }
 
-pub(super) fn referral_fee_for_token(chain: Chain, token: &str, value: BigUint) -> Option<TransactionSwapReferralFee> {
+pub(super) fn referral_fee_for_token(chain: Chain, token: &str, value: BigUint) -> Option<TransactionAssetValue> {
     let token = ethereum_address_checksum(token).ok()?;
     let is_native = token == EVM_NATIVE_TOKEN_ADDRESS || EVMChain::from_chain(chain).and_then(|chain| chain.weth_contract()).is_some_and(|contract| contract.eq_ignore_ascii_case(&token));
     let (asset_id, value) = match is_native {
         true => (AssetId::from_chain(chain), value),
         false => AssetId::from_token(chain, &token).mirror_to_native(value),
     };
-    Some(TransactionSwapReferralFee { asset_id, value })
+    Some(TransactionAssetValue { asset_id, value })
 }
 
 pub(super) fn transfer_swap(context: &ParseContext<'_>, provider: SwapProvider, native_fee: &BigUint) -> Option<TransactionSwapMetadata> {

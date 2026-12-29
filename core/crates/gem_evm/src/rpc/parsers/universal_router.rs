@@ -26,7 +26,7 @@ use crate::{
     },
 };
 use primitives::{
-    AssetId, Chain, SwapProvider, Transaction as PrimitivesTransaction, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, decode_hex,
+    AssetId, Chain, SwapProvider, Transaction as PrimitivesTransaction, TransactionAssetValue, TransactionState, TransactionSwapMetadata, decode_hex,
     swap::{EVM_REFERRAL_ADDRESS, HUNDRED_PERCENT_IN_BPS},
 };
 
@@ -192,7 +192,7 @@ fn decode_execute_swap_call(chain: &Chain, router: Option<Address>, provider: Sw
     let from_value = swapped_value.checked_add(input_fee)?;
     let (to_asset, to_value) = swap_output?;
     let referral_fee = native_referral_value
-        .map(|value| TransactionSwapReferralFee {
+        .map(|value| TransactionAssetValue {
             asset_id: AssetId::from_chain(*chain),
             value: u256_to_biguint(&value),
         })
@@ -296,7 +296,7 @@ mod tests {
     use alloy_sol_types::SolCall;
     use num_bigint::BigUint;
     use primitives::{
-        AssetId, Chain, DateTime, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
+        AssetId, Chain, DateTime, TransactionAssetValue, TransactionState, TransactionSwapMetadata, TransactionType,
         asset_constants::{BASE_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, ETHEREUM_WETH_TOKEN_ID, POLYGON_USDT_TOKEN_ID, UNICHAIN_DAI_TOKEN_ID, UNICHAIN_USDC_TOKEN_ID},
         contract_constants::{ETHEREUM_UNISWAP_V3_UNIVERSAL_ROUTER_CONTRACT, UNICHAIN_UNISWAP_V4_UNIVERSAL_ROUTER_CONTRACT},
         hex::encode_with_0x,
@@ -314,9 +314,9 @@ mod tests {
         let swap_transaction = map_swap(&Chain::Arc, &transaction, &receipt);
         let metadata = swap_transaction.swap_metadata().unwrap();
         assert_eq!(swap_transaction.transaction_type, TransactionType::Swap);
-        assert_eq!(metadata.from_asset, AssetId::from_token(Chain::Arc, "0x258bbb25fB1bc34C87212F8dAB34838854eF2D5D"));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Arc));
-        assert_eq!(metadata.to_value, BigUint::from(502_720_430_000_000_000_000u128));
+        assert_eq!(metadata.from.asset_id, AssetId::from_token(Chain::Arc, "0x258bbb25fB1bc34C87212F8dAB34838854eF2D5D"));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Arc));
+        assert_eq!(metadata.to.value, BigUint::from(502_720_430_000_000_000_000u128));
     }
 
     #[test]
@@ -325,11 +325,11 @@ mod tests {
         let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../../testdata/v3_base_eth_input_fee_tx_receipt.json"));
         let metadata = map_swap(&Chain::Base, &transaction, &receipt).swap_metadata().unwrap();
 
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Base));
-        assert_eq!(metadata.from_value, BigUint::from(3_500_000_000_000_000u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Base));
+        assert_eq!(metadata.from.value, BigUint::from(3_500_000_000_000_000u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Base),
                 value: BigUint::from(17_500_000_000_000u64),
             })
@@ -343,9 +343,9 @@ mod tests {
         let swap_transaction = map_swap(&Chain::SmartChain, &transaction, &receipt);
         let metadata = swap_transaction.swap_metadata().unwrap();
         assert_eq!(swap_transaction.transaction_type, TransactionType::Swap);
-        assert_eq!(metadata.from_value, BigUint::from(1_000_000_000_000_000_000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::SmartChain));
-        assert_eq!(metadata.to_value, BigUint::from(2_893_729_657_423_135u64));
+        assert_eq!(metadata.from.value, BigUint::from(1_000_000_000_000_000_000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::SmartChain));
+        assert_eq!(metadata.to.value, BigUint::from(2_893_729_657_423_135u64));
         assert_eq!(metadata.provider.as_deref(), Some("uniswap_v4"));
     }
 
@@ -458,19 +458,19 @@ mod tests {
         assert_eq!(swap_tx.fee_asset_id, AssetId::from_chain(Chain::Unichain));
         assert_eq!(swap_tx.value, BigUint::from(1000000000000000u64));
 
-        assert_eq!(metadata.from_asset, AssetId { chain: Chain::Unichain, token_id: None });
-        assert_eq!(metadata.from_value, BigUint::from(1000000000000000u64));
+        assert_eq!(metadata.from.asset_id, AssetId { chain: Chain::Unichain, token_id: None });
+        assert_eq!(metadata.from.value, BigUint::from(1000000000000000u64));
         assert_eq!(
-            metadata.to_asset,
+            metadata.to.asset_id,
             AssetId {
                 chain: Chain::Unichain,
                 token_id: Some(UNICHAIN_DAI_TOKEN_ID.to_string())
             }
         );
-        assert_eq!(metadata.to_value, BigUint::parse_bytes(b"2696771430516915192", 10).unwrap());
+        assert_eq!(metadata.to.value, BigUint::parse_bytes(b"2696771430516915192", 10).unwrap());
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Unichain),
                 value: BigUint::from(5000000000000u64),
             })
@@ -493,18 +493,18 @@ mod tests {
         assert_eq!(swap_tx.value, BigUint::from(0u64));
 
         assert_eq!(
-            metadata.from_asset,
+            metadata.from.asset_id,
             AssetId {
                 chain: Chain::Unichain,
                 token_id: Some(UNICHAIN_USDC_TOKEN_ID.to_string())
             }
         );
-        assert_eq!(metadata.from_value, BigUint::from(2132953u64));
-        assert_eq!(metadata.to_asset, AssetId { chain: Chain::Unichain, token_id: None });
-        assert_eq!(metadata.to_value, BigUint::from(1184492338380233u64));
+        assert_eq!(metadata.from.value, BigUint::from(2132953u64));
+        assert_eq!(metadata.to.asset_id, AssetId { chain: Chain::Unichain, token_id: None });
+        assert_eq!(metadata.to.value, BigUint::from(1184492338380233u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Unichain),
                 value: BigUint::from(5952222805930u64),
             })
@@ -521,10 +521,10 @@ mod tests {
 
         assert_eq!(swap_transaction.asset_id, AssetId::from_chain(Chain::Ethereum));
         assert_eq!(swap_transaction.value, BigUint::from(10000000000000u64));
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Ethereum));
-        assert_eq!(metadata.from_value, BigUint::from(10000000000000u64));
-        assert_eq!(metadata.to_asset, ETHEREUM_USDT_ASSET_ID.clone());
-        assert_eq!(metadata.to_value, BigUint::from(19304u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Ethereum));
+        assert_eq!(metadata.from.value, BigUint::from(10000000000000u64));
+        assert_eq!(metadata.to.asset_id, ETHEREUM_USDT_ASSET_ID.clone());
+        assert_eq!(metadata.to.value, BigUint::from(19304u64));
     }
 
     #[test]
@@ -601,7 +601,7 @@ mod tests {
                 BigUint::from(411_427_062_808_996u64),
                 SwapProvider::Aerodrome,
             )
-            .with_referral_fee(Some(TransactionSwapReferralFee {
+            .with_referral_fee(Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Base),
                 value: BigUint::from(2_067_472_677_432u64),
             }))
@@ -672,19 +672,19 @@ mod tests {
         assert_eq!(swap_tx.fee_asset_id, AssetId::from_chain(Chain::Ethereum));
         assert_eq!(swap_tx.value, BigUint::from(18000000000000000u64));
 
-        assert_eq!(metadata.from_asset, AssetId { chain: Chain::Ethereum, token_id: None });
-        assert_eq!(metadata.from_value, BigUint::from(18000000000000000u64));
+        assert_eq!(metadata.from.asset_id, AssetId { chain: Chain::Ethereum, token_id: None });
+        assert_eq!(metadata.from.value, BigUint::from(18000000000000000u64));
         assert_eq!(
-            metadata.to_asset,
+            metadata.to.asset_id,
             AssetId {
                 chain: Chain::Ethereum,
                 token_id: Some("0xcf0C122c6b73ff809C693DB761e7BaeBe62b6a2E".to_string())
             }
         );
-        assert_eq!(metadata.to_value, BigUint::from(512854887193301u64));
+        assert_eq!(metadata.to.value, BigUint::from(512854887193301u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Ethereum),
                 value: BigUint::from(90000000000000u64),
             })
@@ -707,18 +707,18 @@ mod tests {
         assert_eq!(swap_tx.value, BigUint::from(0u64));
 
         assert_eq!(
-            metadata.from_asset,
+            metadata.from.asset_id,
             AssetId {
                 chain: Chain::Base,
                 token_id: Some("0x532f27101965dd16442E59d40670FaF5eBB142E4".to_string())
             }
         );
-        assert_eq!(metadata.from_value, BigUint::parse_bytes(b"1352497738700000000000", 10).unwrap());
-        assert_eq!(metadata.to_asset, AssetId { chain: Chain::Base, token_id: None });
-        assert_eq!(metadata.to_value, BigUint::from(29020434785385862u64));
+        assert_eq!(metadata.from.value, BigUint::parse_bytes(b"1352497738700000000000", 10).unwrap());
+        assert_eq!(metadata.to.asset_id, AssetId { chain: Chain::Base, token_id: None });
+        assert_eq!(metadata.to.value, BigUint::from(29020434785385862u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Base),
                 value: BigUint::from(145831330579828u64),
             })
@@ -740,19 +740,19 @@ mod tests {
         assert_eq!(swap_tx.fee_asset_id, AssetId::from_chain(Chain::Polygon));
         assert_eq!(swap_tx.value, BigUint::parse_bytes(b"372000000000000000000", 10).unwrap());
 
-        assert_eq!(metadata.from_asset, AssetId { chain: Chain::Polygon, token_id: None });
-        assert_eq!(metadata.from_value, BigUint::parse_bytes(b"372000000000000000000", 10).unwrap());
+        assert_eq!(metadata.from.asset_id, AssetId { chain: Chain::Polygon, token_id: None });
+        assert_eq!(metadata.from.value, BigUint::parse_bytes(b"372000000000000000000", 10).unwrap());
         assert_eq!(
-            metadata.to_asset,
+            metadata.to.asset_id,
             AssetId {
                 chain: Chain::Polygon,
                 token_id: Some(POLYGON_USDT_TOKEN_ID.to_string())
             }
         );
-        assert_eq!(metadata.to_value, BigUint::from(78290151u64));
+        assert_eq!(metadata.to.value, BigUint::from(78290151u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_token(Chain::Polygon, POLYGON_USDT_TOKEN_ID),
                 value: BigUint::from(393417u64),
             })
@@ -775,24 +775,24 @@ mod tests {
         assert_eq!(swap_tx.value, BigUint::from(0u64));
 
         assert_eq!(
-            metadata.from_asset,
+            metadata.from.asset_id,
             AssetId {
                 chain: Chain::Ethereum,
                 token_id: Some(TOKEN_USDC_ADDRESS.to_string())
             }
         );
-        assert_eq!(metadata.from_value, BigUint::from(30000000u64));
+        assert_eq!(metadata.from.value, BigUint::from(30000000u64));
         assert_eq!(
-            metadata.to_asset,
+            metadata.to.asset_id,
             AssetId {
                 chain: Chain::Ethereum,
                 token_id: Some("0x45804880De22913dAFE09f4980848ECE6EcbAf78".to_string())
             }
         );
-        assert_eq!(metadata.to_value, BigUint::from(9017156750431593u64));
+        assert_eq!(metadata.to.value, BigUint::from(9017156750431593u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: AssetId::from_token(Chain::Ethereum, TOKEN_USDC_ADDRESS),
                 value: BigUint::from(150000u64),
             })

@@ -4,7 +4,7 @@ use crate::address::StellarAddress;
 use crate::models::swap::StellarSwapData;
 use num_traits::ToPrimitive;
 use primitives::{
-    Address, AssetId, SignerError, SignerInput, TransactionSwapReferralFee,
+    Address, AssetId, SignerError, SignerInput, TransactionAssetValue,
     swap::{STELLAR_REFERRAL_ADDRESS, STELLAR_REFERRAL_FEE_ASSET_IDS},
 };
 use signer::InvalidInput;
@@ -102,7 +102,7 @@ impl StellarTransaction {
     }
 }
 
-fn fee_payment(fee: &TransactionSwapReferralFee, from_asset: &AssetId, to_asset: &AssetId) -> Result<Operation, SignerError> {
+fn fee_payment(fee: &TransactionAssetValue, from_asset: &AssetId, to_asset: &AssetId) -> Result<Operation, SignerError> {
     if (fee.asset_id != *from_asset && fee.asset_id != *to_asset) || !STELLAR_REFERRAL_FEE_ASSET_IDS.contains(&fee.asset_id) {
         return SignerError::invalid_input_err("Stellar fee must be paid in the asset sold or bought that Gem's fee account receives");
     }

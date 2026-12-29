@@ -552,9 +552,9 @@ mod swap_integration_tests {
         assert_eq!(result.status, SwapStatus::Completed);
 
         let metadata = result.metadata.unwrap();
-        assert_eq!(metadata.from_asset, Chain::Doge.as_asset_id());
-        assert!(metadata.from_value > BigUint::ZERO);
-        assert!(metadata.to_value > BigUint::ZERO);
+        assert_eq!(metadata.from.asset_id, Chain::Doge.as_asset_id());
+        assert!(metadata.from.value > BigUint::ZERO);
+        assert!(metadata.to.value > BigUint::ZERO);
         assert_eq!(metadata.provider.unwrap(), "thorchain");
 
         Ok(())

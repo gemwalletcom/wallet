@@ -172,9 +172,10 @@ pub mod hex;
 pub use self::hex::{HexError, decode_hex, decode_hex_array, decode_hex_literal};
 pub mod transaction_metadata_types;
 pub use self::transaction_metadata_types::{
-    TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionSmartContractMetadata, TransactionSwapMetadata, TransactionSwapReferralFee,
+    TransactionAssetValue, TransactionNFTTransferMetadata, TransactionPaymentMetadata, TransactionPerpetualMetadata, TransactionResourceTypeMetadata, TransactionSmartContractMetadata, TransactionSwapMetadata,
     TransactionWalletConnectMetadata,
 };
+mod transaction_swap_metadata_json;
 pub mod wallet_connect_namespace;
 pub use self::wallet_connect_namespace::{WalletConnectCAIP2, WalletConnectCAIP19};
 pub mod account;

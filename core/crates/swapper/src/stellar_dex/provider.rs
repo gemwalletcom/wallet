@@ -81,7 +81,7 @@ mod tests {
     use crate::stellar_dex::testkit::{EURC_TOKEN_ID, TEST_WALLET, eurc, mock_request};
     use gem_client::{ClientError, testkit::MockClient};
     use gem_stellar::models::StellarSwapData;
-    use primitives::{AssetId, TransactionSwapReferralFee, asset_constants::STELLAR_USDC_ASSET_ID};
+    use primitives::{AssetId, TransactionAssetValue, asset_constants::STELLAR_USDC_ASSET_ID};
     use serde_json::json;
     use std::sync::Mutex;
 
@@ -129,7 +129,7 @@ mod tests {
                 destination_min: 76_162_846_857,
                 path: vec![STELLAR_USDC_ASSET_ID.clone()],
                 change_trust: true,
-                fee: Some(TransactionSwapReferralFee {
+                fee: Some(TransactionAssetValue {
                     asset_id: xlm,
                     value: BigUint::from(2_512_562_814u64),
                 }),

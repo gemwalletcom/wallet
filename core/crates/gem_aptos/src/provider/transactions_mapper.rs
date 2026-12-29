@@ -7,7 +7,7 @@ use chain_primitives::{BalanceDiff, SwapMapper};
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use primitives::{Address, AssetId, Chain, DateTime, SwapProvider, Transaction as PrimitivesTransaction, TransactionState, TransactionSwapReferralFee, TransactionType, swap::APTOS_REFERRAL_ADDRESS};
+use primitives::{Address, AssetId, Chain, DateTime, SwapProvider, Transaction as PrimitivesTransaction, TransactionAssetValue, TransactionState, TransactionType, swap::APTOS_REFERRAL_ADDRESS};
 use std::collections::HashSet;
 use std::error::Error;
 
@@ -34,7 +34,7 @@ struct PanoraFeeIntegratorEventData {
     token_amount: BigUint,
 }
 
-fn map_referral_fee(events: &[Event], chain: Chain, sender: &AccountAddress) -> Option<TransactionSwapReferralFee> {
+fn map_referral_fee(events: &[Event], chain: Chain, sender: &AccountAddress) -> Option<TransactionAssetValue> {
     if *sender == AccountAddress::from_hex(APTOS_REFERRAL_ADDRESS).ok()? {
         return None;
     }
@@ -43,7 +43,7 @@ fn map_referral_fee(events: &[Event], chain: Chain, sender: &AccountAddress) -> 
         .filter(|event| event.event_type.contains(PANORA_SWAP_EVENT_ADDRESS) && event.event_type.contains(PANORA_FEE_INTEGRATOR_EVENT))
         .filter_map(|event| serde_json::from_value::<PanoraFeeIntegratorEventData>(event.data.clone()?).ok())
         .find(|data| data.integrator_address == APTOS_REFERRAL_ADDRESS)
-        .map(|data| TransactionSwapReferralFee {
+        .map(|data| TransactionAssetValue {
             asset_id: map_token_address_to_asset_id(chain, &data.token_address),
             value: data.token_amount,
         })
@@ -115,7 +115,7 @@ fn called_contract(transaction: &Transaction) -> Option<String> {
     transaction.payload.as_ref()?.function.as_deref()?.split("::").next().filter(|address| !address.is_empty()).map(str::to_string)
 }
 
-fn map_hyperion_swap(events: &[Event], chain: Chain, owner: &AccountAddress) -> Option<(Vec<BalanceDiff>, Option<TransactionSwapReferralFee>)> {
+fn map_hyperion_swap(events: &[Event], chain: Chain, owner: &AccountAddress) -> Option<(Vec<BalanceDiff>, Option<TransactionAssetValue>)> {
     let pool_swaps = events.iter().filter_map(Event::hyperion_pool_swap).collect::<Vec<_>>();
     let token_in = pool_swaps.first()?.from_token.inner.clone();
     let token_out = pool_swaps.last()?.to_token.inner.clone();
@@ -127,7 +127,7 @@ fn map_hyperion_swap(events: &[Event], chain: Chain, owner: &AccountAddress) -> 
         .iter()
         .filter_map(Event::hyperion_third_party_swap)
         .find(|data| *owner != referral_address && AccountAddress::from_hex(&data.third_party_receiver).ok().as_ref() == Some(&referral_address))
-        .map(|data| TransactionSwapReferralFee {
+        .map(|data| TransactionAssetValue {
             asset_id: map_token_address_to_asset_id(chain, &data.token_in.inner),
             value: data.third_party_fee,
         });
@@ -209,15 +209,15 @@ fn map_swap_transaction(transaction: Transaction, events: Vec<Event>, chain: Cha
     build_swap_transaction(meta, contract, chain, &balance_diffs, provider, referral_fee)
 }
 
-fn build_swap_transaction(meta: TransactionMeta, contract: Option<String>, chain: Chain, balance_diffs: &[BalanceDiff], provider: Option<SwapProvider>, referral_fee: Option<TransactionSwapReferralFee>) -> Option<PrimitivesTransaction> {
+fn build_swap_transaction(meta: TransactionMeta, contract: Option<String>, chain: Chain, balance_diffs: &[BalanceDiff], provider: Option<SwapProvider>, referral_fee: Option<TransactionAssetValue>) -> Option<PrimitivesTransaction> {
     let swap = SwapMapper::map_swap(balance_diffs, &BigUint::from(0u8), &chain.as_asset_id(), provider)?.with_referral_fee(referral_fee);
-    let asset_id = swap.from_asset.clone();
+    let asset_id = swap.from.asset_id.clone();
     let metadata = serde_json::to_value(&swap).ok();
     let to = meta.sender.clone();
 
     Some(PrimitivesTransaction {
         contract,
-        ..build_transaction(meta, asset_id, chain.as_asset_id(), &to, swap.from_value, TransactionType::Swap, metadata)
+        ..build_transaction(meta, asset_id, chain.as_asset_id(), &to, swap.from.value, TransactionType::Swap, metadata)
     })
 }
 
@@ -255,10 +255,9 @@ fn map_batch_transfer(meta: TransactionMeta, payload: &TransactionPayload, event
     let asset_transfers = transfers
         .into_iter()
         .map(|(to, value)| TransactionAssetTransfer {
-            asset_id: asset_id.clone(),
+            asset: TransactionAssetValue::new(asset_id.clone(), value),
             from: meta.sender.encode(),
             to: to.encode(),
-            value,
         })
         .collect();
     let (_, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(asset_transfers)?;
@@ -487,10 +486,9 @@ mod tests {
         assert_eq!(
             mapped.asset_transfers_metadata().unwrap().asset_transfers,
             recipients.map(|(to, value)| TransactionAssetTransfer {
-                asset_id: usdt.clone(),
+                asset: TransactionAssetValue::new(usdt.clone(), BigUint::from(value)),
                 from: sender.to_string(),
                 to: to.to_string(),
-                value: BigUint::from(value),
             })
         );
         for (to, value) in &recipients[1..] {
@@ -513,7 +511,7 @@ mod tests {
 
         assert_eq!((mapped.to.as_str(), mapped.value.clone()), ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", BigUint::from(3_900_000u64)));
         assert_eq!(
-            transfers.iter().map(|transfer| (transfer.to.as_str(), transfer.value.clone())).collect::<Vec<_>>(),
+            transfers.iter().map(|transfer| (transfer.to.as_str(), transfer.asset.value.clone())).collect::<Vec<_>>(),
             [
                 ("0x4b6ae525d90a098b2b8a713c7c16707c7856da2fc1b6886ea16e7f3b4417c654", 3_900_000u64),
                 ("0xc22d90300d4a120122814068d8df4ab46e57ae0d860419a9b4ef1c9754971ead", 5_492_910),
@@ -581,10 +579,10 @@ mod tests {
         assert!(mapped.metadata.is_some());
 
         let metadata = mapped.swap_metadata().unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID));
-        assert_eq!(metadata.from_value, BigUint::from(2346314u64));
-        assert_eq!(metadata.to_asset, Chain::Aptos.as_asset_id());
-        assert_eq!(metadata.to_value, BigUint::from(120590251u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID));
+        assert_eq!(metadata.from.value, BigUint::from(2346314u64));
+        assert_eq!(metadata.to.asset_id, Chain::Aptos.as_asset_id());
+        assert_eq!(metadata.to.value, BigUint::from(120590251u64));
         assert_eq!(metadata.provider.unwrap(), "panora");
         assert_eq!(metadata.referral_fee, None);
     }
@@ -599,10 +597,10 @@ mod tests {
         let mapped = map_transaction(transaction).unwrap();
         let metadata = mapped.swap_metadata().unwrap();
 
-        assert_eq!(metadata.from_asset, Chain::Aptos.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(2346314u64));
-        assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Aptos, usdc));
-        assert_eq!(metadata.to_value, BigUint::from(83u64));
+        assert_eq!(metadata.from.asset_id, Chain::Aptos.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(2346314u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_token(Chain::Aptos, usdc));
+        assert_eq!(metadata.to.value, BigUint::from(83u64));
         assert_eq!(metadata.provider.unwrap(), "panora");
     }
 
@@ -613,12 +611,12 @@ mod tests {
         let metadata = mapped.swap_metadata().unwrap();
 
         assert_eq!(mapped.transaction_type, TransactionType::Swap);
-        assert_eq!(metadata.from_asset, Chain::Aptos.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(500000000u64));
-        assert_eq!(metadata.to_value, BigUint::from(3782787u64));
+        assert_eq!(metadata.from.asset_id, Chain::Aptos.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(500000000u64));
+        assert_eq!(metadata.to.value, BigUint::from(3782787u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::Aptos.as_asset_id(),
                 value: BigUint::from(1249510u64),
             })
@@ -638,16 +636,12 @@ mod tests {
         assert_eq!(
             metadata,
             primitives::TransactionSwapMetadata {
-                from_asset: Chain::Aptos.as_asset_id(),
-                from_value: BigUint::from(100_000_000u64),
-                to_asset: AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID),
-                to_value: BigUint::from(835_326u64),
+                from: TransactionAssetValue::new(Chain::Aptos.as_asset_id(), BigUint::from(100_000_000u64)),
+                to: TransactionAssetValue::new(AssetId::from_token(Chain::Aptos, APTOS_USDT_TOKEN_ID), BigUint::from(835_326u64)),
                 provider: Some(SwapProvider::Hyperion.as_ref().to_string()),
-                referral_fee: Some(TransactionSwapReferralFee {
-                    asset_id: Chain::Aptos.as_asset_id(),
-                    value: BigUint::from(500_000u64),
-                }),
+                referral_fee: Some(TransactionAssetValue::new(Chain::Aptos.as_asset_id(), BigUint::from(500_000u64))),
                 reason: None,
+                refund: None,
             }
         );
     }

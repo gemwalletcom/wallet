@@ -30,10 +30,8 @@ public extension TransactionSceneViewModel {
         let swapMetadata = swapToAsset.flatMap {
             AnyCodableValue.encode(
                 TransactionSwapMetadata.mock(
-                    fromAsset: asset.id,
-                    fromValue: "1000000000000000000",
-                    toAsset: $0.id,
-                    toValue: "200",
+                    from: .mock(assetId: asset.id, value: "1000000000000000000"),
+                    to: .mock(assetId: $0.id, value: "200"),
                     provider: SwapProvider.nearIntents.rawValue,
                 ),
             )

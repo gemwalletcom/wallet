@@ -198,10 +198,10 @@ mod tests {
             assert_eq!(parsed.transaction_type, TransactionType::Swap);
             assert_eq!(parsed.from, from);
             assert_eq!(parsed.to, "0x2A49C84B7173e21f9116B2798735f87531526b36");
-            assert_eq!(metadata.from_asset, POLYGON_USDC_ASSET_ID.clone());
-            assert_eq!(metadata.from_value.to_string(), from_value);
-            assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Polygon));
-            assert_eq!(metadata.to_value.to_string(), to_value);
+            assert_eq!(metadata.from.asset_id, POLYGON_USDC_ASSET_ID.clone());
+            assert_eq!(metadata.from.value.to_string(), from_value);
+            assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Polygon));
+            assert_eq!(metadata.to.value.to_string(), to_value);
             assert_eq!(metadata.provider, Some(SwapProvider::Mayan.as_ref().to_string()));
         }
 
@@ -219,8 +219,8 @@ mod tests {
             };
             let parsed = ProtocolParsers::map_transaction(&Chain::Polygon, &transaction, &receipt, DateTime::default()).unwrap();
             let metadata = parsed.swap_metadata().unwrap();
-            assert_eq!(metadata.from_asset, expected_from);
-            assert_eq!(metadata.to_asset, expected_to);
+            assert_eq!(metadata.from.asset_id, expected_from);
+            assert_eq!(metadata.to.asset_id, expected_to);
         }
 
         let transaction = Transaction {

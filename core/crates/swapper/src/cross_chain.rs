@@ -46,7 +46,10 @@ pub fn in_transit_swap_provider(transaction: &Transaction, deposit_addresses: &D
 }
 
 pub fn to_chain(transaction: &Transaction) -> Option<Chain> {
-    transaction.swap_metadata().map(|metadata| metadata.to_asset.chain).or_else(|| ThorchainMemo::parse(&thorchain_memo(transaction)?)?.to_chain())
+    transaction
+        .swap_metadata()
+        .map(|metadata| metadata.to.asset_id.chain)
+        .or_else(|| ThorchainMemo::parse(&thorchain_memo(transaction)?)?.to_chain())
 }
 
 fn deposit_address_provider(transaction: &Transaction, deposit_addresses: &DepositAddressMap) -> Option<SwapperProvider> {
@@ -184,7 +187,8 @@ mod tests {
         model::{Transaction as EvmTransaction, TransactionReceipt},
     };
     use primitives::{
-        AssetId, TransactionSwapMetadata, TransactionType, TransactionUtxoInput, contract_constants::SOLANA_MAYAN_CPI_PROXY_PROGRAM_ID, testkit::json_rpc::load_json_rpc_result, transaction_metadata_types::TransactionAssetTransfer,
+        AssetId, TransactionAssetValue, TransactionSwapMetadata, TransactionType, TransactionUtxoInput, contract_constants::SOLANA_MAYAN_CPI_PROXY_PROGRAM_ID, testkit::json_rpc::load_json_rpc_result,
+        transaction_metadata_types::TransactionAssetTransfer,
     };
 
     #[test]
@@ -617,10 +621,9 @@ mod tests {
     fn test_is_received_from_vault() {
         let send_addresses = SendAddressMap::from([("0xvault".to_string(), SwapperProvider::Mayan)]);
         let payout = Transaction::mock_with_asset_transfers(vec![TransactionAssetTransfer {
-            asset_id: AssetId::from_chain(Chain::Ethereum),
+            asset: TransactionAssetValue::new(AssetId::from_chain(Chain::Ethereum), 1u32.into()),
             from: "0xvault".to_string(),
             to: "0xuser".to_string(),
-            value: 1u32.into(),
         }]);
         let own_swap = Transaction {
             from: "0xuser".to_string(),

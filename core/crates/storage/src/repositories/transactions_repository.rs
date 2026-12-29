@@ -662,6 +662,24 @@ mod database_integration_tests {
 
         assert_eq!(stored[0].state, TransactionState::Confirmed);
     }
+
+    #[tokio::test]
+    async fn test_a_refunded_swap_is_listed_under_the_returned_asset() {
+        let usdc = Asset::mock_ethereum_usdc();
+        let swap = Transaction::mock_refunded_swap(usdc.id.clone());
+        let listed = Database::mock()
+            .run(move |client| -> Result<_, DatabaseError> {
+                client.add_chains(vec![Chain::Ethereum, Chain::Bitcoin])?;
+                client.add_assets([Asset::mock_eth(), Asset::mock_btc(), usdc.clone()].map(|asset| asset.as_basic_primitive()).to_vec())?;
+                client.add_wallet_addresses(vec![swap.from.clone()])?;
+                client.set_transactions(vec![swap.clone()])?;
+                client.get_transactions_by_device_id("", vec![swap.from], vec![Chain::Ethereum.to_string()], Some(usdc.id), None, 10, 0)
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(listed.len(), 1);
+    }
 }
 
 pub(crate) fn transaction_row_id(client: &mut DatabaseClient, transaction_id: &TransactionId) -> Result<i64, DatabaseError> {

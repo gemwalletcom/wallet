@@ -1,13 +1,13 @@
 use num_bigint::{BigInt, BigUint};
 
-use crate::{AssetBalanceChange, AssetId, Transaction, transaction_metadata_types::TransactionAssetTransfer, transaction_state::TransactionState, transaction_type::TransactionType};
+use crate::{AssetBalanceChange, AssetId, Transaction, TransactionAssetValue, transaction_metadata_types::TransactionAssetTransfer, transaction_state::TransactionState, transaction_type::TransactionType};
 
 impl Transaction {
     pub fn balance_changes(&self, address: &str) -> Vec<AssetBalanceChange> {
         let changes = self.balance_transfers().into_iter().flat_map(|transfer| {
-            let value = BigInt::from(transfer.value);
-            let sent = (transfer.from == address).then(|| (transfer.asset_id.clone(), -value.clone()));
-            let received = (transfer.to == address).then_some((transfer.asset_id, value));
+            let value = BigInt::from(transfer.asset.value);
+            let sent = (transfer.from == address).then(|| (transfer.asset.asset_id.clone(), -value.clone()));
+            let received = (transfer.to == address).then_some((transfer.asset.asset_id, value));
             sent.into_iter().chain(received)
         });
         AssetBalanceChange::combine(changes.map(|(asset_id, value)| AssetBalanceChange {
@@ -30,14 +30,14 @@ impl Transaction {
         match self.transaction_type {
             TransactionType::Transfer | TransactionType::SmartContractCall => {
                 let transfers = self.asset_transfers_metadata().map(|metadata| metadata.asset_transfers).unwrap_or_default();
-                match transfers.iter().any(|transfer| transfer.asset_id == self.asset_id) {
+                match transfers.iter().any(|transfer| transfer.asset.asset_id == self.asset_id) {
                     true => transfers,
                     false => [transfers, vec![transfer(&self.asset_id, &self.from, &self.to, &self.value)]].concat(),
                 }
             }
             TransactionType::Swap => self
                 .swap_metadata()
-                .map(|swap| vec![transfer(&swap.from_asset, &self.from, "", &swap.from_value), transfer(&swap.to_asset, "", &self.from, &swap.to_value)])
+                .map(|swap| vec![transfer(&swap.from.asset_id, &self.from, "", &swap.from.value), transfer(&swap.to.asset_id, "", &self.from, &swap.to.value)])
                 .unwrap_or_default(),
             TransactionType::TransferNFT
             | TransactionType::TokenApproval
@@ -70,10 +70,9 @@ impl Transaction {
 
 fn transfer(asset_id: &AssetId, from: &str, to: &str, value: &BigUint) -> TransactionAssetTransfer {
     TransactionAssetTransfer {
-        asset_id: asset_id.clone(),
+        asset: TransactionAssetValue::new(asset_id.clone(), value.clone()),
         from: from.to_string(),
         to: to.to_string(),
-        value: value.clone(),
     }
 }
 

@@ -71,7 +71,7 @@ struct TransactionStoreTests {
                     assetId: btc,
                     type: .swap,
                     metadata: .encode(TransactionSwapMetadata.mock(
-                        fromAsset: btc, fromValue: "100", toAsset: eth, toValue: "200",
+                        from: .mock(assetId: btc, value: "100"), to: .mock(assetId: eth, value: "200"),
                     )),
                 ),
                 assetIds: [btc, eth],
@@ -85,7 +85,7 @@ struct TransactionStoreTests {
                     assetId: btc,
                     type: .swap,
                     metadata: .encode(TransactionSwapMetadata.mock(
-                        fromAsset: btc, fromValue: "100", toAsset: sol, toValue: "300",
+                        from: .mock(assetId: btc, value: "100"), to: .mock(assetId: sol, value: "300"),
                     )),
                 ),
                 assetIds: [btc, sol],
@@ -114,14 +114,14 @@ struct TransactionStoreTests {
             assetId: ethereum,
             type: .swap,
             state: .pending,
-            metadata: .encode(TransactionSwapMetadata.mock(fromAsset: ethereum, fromValue: "100", toAsset: bitcoin, toValue: "200")),
+            metadata: .encode(TransactionSwapMetadata.mock(from: .mock(assetId: ethereum, value: "100"), to: .mock(assetId: bitcoin, value: "200"))),
         )
         let target = Transaction.mock(
             id: targetId,
             assetId: ethereum,
             type: .swap,
             fee: "42",
-            metadata: .encode(TransactionSwapMetadata.mock(fromAsset: ethereum, fromValue: "100", toAsset: solana, toValue: "300")),
+            metadata: .encode(TransactionSwapMetadata.mock(from: .mock(assetId: ethereum, value: "100"), to: .mock(assetId: solana, value: "300"))),
         )
         let moved = [
             TransactionAssets.mock(source, assetIds: [ethereum, bitcoin]),

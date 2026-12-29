@@ -44,18 +44,18 @@ impl StoreTransactionsSwapsConsumer {
         if !fee.is_enabled {
             return Ok(None);
         }
-        let from = self.asset_value(&metadata.from_asset, &metadata.from_value, at, config.primary_price_max_age).await?;
-        let to = self.asset_value(&metadata.to_asset, &metadata.to_value, at, config.primary_price_max_age).await?;
+        let from = self.asset_value(&metadata.from.asset_id, &metadata.from.value, at, config.primary_price_max_age).await?;
+        let to = self.asset_value(&metadata.to.asset_id, &metadata.to.value, at, config.primary_price_max_age).await?;
         let to_amount_usd = to.amount_usd.filter(|value| is_output_within_input_value(*value, from.amount_usd, config.max_output_to_input_value));
         let from_amount_usd = from.amount_usd.filter(|value| is_input_within_output_value(*value, to_amount_usd, config.max_input_to_output_value));
         let referral_fee_amount_usd = fee.amount_usd.filter(|value| is_fee_within_swap_value(*value, from_amount_usd.or(to_amount_usd)));
         Ok(Some(TransactionSwapRecord {
             provider,
             status,
-            from_asset_id: metadata.from_asset,
+            from_asset_id: metadata.from.asset_id,
             from_amount: from.amount,
             from_amount_usd,
-            to_asset_id: metadata.to_asset,
+            to_asset_id: metadata.to.asset_id,
             to_amount: to.amount,
             to_amount_usd,
             referral_fee_asset_id: referral_fee.asset_id,

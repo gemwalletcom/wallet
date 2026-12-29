@@ -1,6 +1,6 @@
 use num_bigint::BigUint;
 use primitives::{
-    AssetId, Chain, TransactionSwapMetadata, TransactionSwapReferralFee,
+    AssetId, Chain, TransactionAssetValue, TransactionSwapMetadata,
     swap::{SwapStatus, THORCHAIN_REFERRAL_ADDRESS},
 };
 
@@ -45,7 +45,7 @@ pub fn map_swap_result(response: &TransactionStatus) -> SwapResult {
     }
 }
 
-fn map_referral_fee(response: &TransactionStatus, memo: &str, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
+fn map_referral_fee(response: &TransactionStatus, memo: &str, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionAssetValue> {
     let memo = ThorchainMemo::parse(memo)?;
     if memo.affiliate.as_deref() != Some(THORCHAIN_REFERRAL_ADDRESS) {
         return None;
@@ -58,11 +58,11 @@ fn map_referral_fee(response: &TransactionStatus, memo: &str, from_asset: &Asset
         .filter_map(|transaction| transaction.coins.first())
         .find(|coin| coin.asset == RUNE_ASSET);
     match payout {
-        Some(coin) => Some(TransactionSwapReferralFee {
+        Some(coin) => Some(TransactionAssetValue {
             asset_id: Chain::Thorchain.as_asset_id(),
             value: coin.amount.parse().ok()?,
         }),
-        None if response.swap_status() == SwapStatus::Completed => Some(TransactionSwapReferralFee {
+        None if response.swap_status() == SwapStatus::Completed => Some(TransactionAssetValue {
             asset_id: from_asset.clone(),
             value: bps_of(from_value, memo.affiliate_bps.filter(|bps| *bps > 0)?),
         }),
@@ -90,12 +90,10 @@ mod tests {
             map_swap_result(&response),
             SwapResult {
                 metadata: Some(
-                    TransactionSwapMetadata::new(Chain::Litecoin.as_asset_id(), BigUint::from(160661010u64), TRON_USDT_ASSET_ID.clone(), BigUint::from(79158429u64), SwapProvider::Thorchain).with_referral_fee(Some(
-                        TransactionSwapReferralFee {
-                            asset_id: Chain::Thorchain.as_asset_id(),
-                            value: BigUint::from(107275600u64)
-                        }
-                    ))
+                    TransactionSwapMetadata::new(Chain::Litecoin.as_asset_id(), BigUint::from(160661010u64), TRON_USDT_ASSET_ID.clone(), BigUint::from(79158429u64), SwapProvider::Thorchain).with_referral_fee(Some(TransactionAssetValue {
+                        asset_id: Chain::Thorchain.as_asset_id(),
+                        value: BigUint::from(107275600u64)
+                    }))
                 ),
                 ..SwapResult::from(SwapStatus::Completed)
             }
@@ -117,7 +115,7 @@ mod tests {
                         BigUint::from(1243680000000000u64),
                         SwapProvider::Thorchain
                     )
-                    .with_referral_fee(Some(TransactionSwapReferralFee {
+                    .with_referral_fee(Some(TransactionAssetValue {
                         asset_id: Chain::Thorchain.as_asset_id(),
                         value: BigUint::from(3352043u64)
                     }))
@@ -155,7 +153,7 @@ mod tests {
                         BigUint::from(43070556u64),
                         SwapProvider::Thorchain
                     )
-                    .with_referral_fee(Some(TransactionSwapReferralFee {
+                    .with_referral_fee(Some(TransactionAssetValue {
                         asset_id: Chain::Thorchain.as_asset_id(),
                         value: BigUint::from(15555500u64)
                     }))
@@ -181,7 +179,7 @@ mod tests {
                         BigUint::from(12973781u64),
                         SwapProvider::Thorchain
                     )
-                    .with_referral_fee(Some(TransactionSwapReferralFee {
+                    .with_referral_fee(Some(TransactionAssetValue {
                         asset_id: Chain::Thorchain.as_asset_id(),
                         value: BigUint::from(15742200u64)
                     }))
@@ -206,7 +204,7 @@ mod tests {
                         BigUint::from(43070556u64),
                         SwapProvider::Thorchain
                     )
-                    .with_referral_fee(Some(TransactionSwapReferralFee {
+                    .with_referral_fee(Some(TransactionAssetValue {
                         asset_id: Chain::Thorchain.as_asset_id(),
                         value: BigUint::from(15555500u64)
                     }))
@@ -231,7 +229,7 @@ mod tests {
                         BigUint::from(2096315169517u64),
                         SwapProvider::Thorchain
                     )
-                    .with_referral_fee(Some(TransactionSwapReferralFee {
+                    .with_referral_fee(Some(TransactionAssetValue {
                         asset_id: ETHEREUM_USDT_ASSET_ID.clone(),
                         value: BigUint::from(41830000u64),
                     }))
@@ -274,7 +272,7 @@ mod tests {
 
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::Thorchain.as_asset_id(),
                 value: BigUint::from(683105u64),
             })
@@ -286,10 +284,10 @@ mod tests {
         let response = status(include_str!("testdata/tx_status_bnb_to_rune_memo_affiliate.json"));
         let metadata = map_swap_result(&response).metadata.unwrap();
 
-        assert_eq!(metadata.from_value, BigUint::from(10000000000000000u64));
+        assert_eq!(metadata.from.value, BigUint::from(10000000000000000u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::SmartChain.as_asset_id(),
                 value: BigUint::from(50000000000000u64),
             })

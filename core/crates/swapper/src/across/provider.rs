@@ -597,8 +597,8 @@ mod tests {
             };
             let metadata = deposit.swap_metadata(supported_asset_for_token).unwrap();
 
-            assert_eq!(metadata.to_asset, to_asset);
-            assert_eq!(metadata.to_value, u256_to_biguint(&to_value), "{to_asset}");
+            assert_eq!(metadata.to.asset_id, to_asset);
+            assert_eq!(metadata.to.value, u256_to_biguint(&to_value), "{to_asset}");
             assert!(metadata.referral_fee.is_some(), "{to_asset}");
         }
     }
@@ -821,10 +821,10 @@ mod tests {
             let metadata = result.metadata.unwrap();
 
             assert_eq!(result.status, SwapStatus::Completed);
-            assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Arc));
-            assert_eq!(metadata.from_value, BigUint::from(5_000_000_000_000_000_000u64));
-            assert_eq!(metadata.to_asset, ETHEREUM_USDC_ASSET_ID.clone());
-            assert_eq!(metadata.to_value, BigUint::from(4_959_437u64));
+            assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Arc));
+            assert_eq!(metadata.from.value, BigUint::from(5_000_000_000_000_000_000u64));
+            assert_eq!(metadata.to.asset_id, ETHEREUM_USDC_ASSET_ID.clone());
+            assert_eq!(metadata.to.value, BigUint::from(4_959_437u64));
 
             Ok(())
         }
@@ -844,8 +844,8 @@ mod tests {
 
             let metadata = result.metadata.unwrap();
             assert_eq!(metadata.provider, Some("across".to_string()));
-            assert!(metadata.from_value > BigUint::ZERO);
-            assert!(metadata.to_value > BigUint::ZERO);
+            assert!(metadata.from.value > BigUint::ZERO);
+            assert!(metadata.to.value > BigUint::ZERO);
 
             Ok(())
         }

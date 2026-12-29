@@ -84,3 +84,4 @@ notification_action_freeze = Geler
 notification_action_unfreeze = Dégeler
 notification_action_smart_contract = Contrat intelligent
 notification_transaction_failed_title = ❌ {$action} : Échoué
+notification_transaction_refunded_title = ↩️ {$action} : Remboursé

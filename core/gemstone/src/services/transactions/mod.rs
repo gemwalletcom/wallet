@@ -13,7 +13,7 @@ use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, Transacti
 pub use details::GemTransactionDetailsService;
 pub use model::{
     GemAmountSign, GemSwapAgain, GemSwapProgress, GemSwapProgressStep, GemTransactionAmount, GemTransactionDetailRow, GemTransactionDetailRows, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction,
-    GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow, GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionTitle,
+    GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRefund, GemTransactionRow, GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionTitle,
 };
 
 use crate::api::{GemApiError, GemDeviceApiClient};
@@ -41,8 +41,8 @@ pub struct GemTransactionsService {
 #[uniffi::export]
 pub fn transaction_swap_pair(transaction: Transaction) -> Option<GemSwapPair> {
     transaction.swap_metadata().map(|metadata| GemSwapPair {
-        from_asset_id: metadata.from_asset,
-        to_asset_id: metadata.to_asset,
+        from_asset_id: metadata.from.asset_id,
+        to_asset_id: metadata.to.asset_id,
     })
 }
 
@@ -199,8 +199,8 @@ mod tests {
         assert_eq!(
             transaction_swap_pair(swap.clone()),
             Some(GemSwapPair {
-                from_asset_id: TransactionSwapMetadata::mock().from_asset,
-                to_asset_id: TransactionSwapMetadata::mock().to_asset,
+                from_asset_id: TransactionSwapMetadata::mock().from.asset_id,
+                to_asset_id: TransactionSwapMetadata::mock().to.asset_id,
             })
         );
         let unreadable = Transaction {

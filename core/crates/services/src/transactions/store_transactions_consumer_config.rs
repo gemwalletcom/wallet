@@ -53,7 +53,7 @@ impl StoreTransactionsConsumerConfig {
     fn outdated_timeout(&self, transaction: &Transaction) -> Duration {
         if transaction.transaction_type == TransactionType::Swap {
             return match transaction.swap_metadata() {
-                Some(metadata) if metadata.from_asset.chain != metadata.to_asset.chain => self.cross_chain_swap_outdated_timeout,
+                Some(metadata) if metadata.from.asset_id.chain != metadata.to.asset_id.chain => self.cross_chain_swap_outdated_timeout,
                 _ => self.swap_outdated_timeout,
             };
         }
@@ -88,7 +88,7 @@ impl StoreTransactionsConsumerConfig {
 mod tests {
     use super::*;
     use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, DateTime, SwapProvider, TransactionSwapMetadata, TransactionType, transaction_metadata_types::TransactionAssetTransfer};
+    use primitives::{AssetId, Chain, DateTime, SwapProvider, TransactionAssetValue, TransactionSwapMetadata, TransactionType, transaction_metadata_types::TransactionAssetTransfer};
 
     #[test]
     fn test_is_transaction_outdated() {
@@ -96,7 +96,7 @@ mod tests {
         let transfer = Transaction::mock_utxo(vec![], vec![]);
         let same_chain_swap = Transaction {
             metadata: serde_json::to_value(TransactionSwapMetadata {
-                to_asset: AssetId::from_chain(Chain::Ethereum),
+                to: TransactionAssetValue::mock(AssetId::from_chain(Chain::Ethereum)),
                 ..TransactionSwapMetadata::mock()
             })
             .ok(),
@@ -161,10 +161,9 @@ mod tests {
     fn test_is_transaction_within_asset_transfer_limit() {
         let config = StoreTransactionsConsumerConfig::mock();
         let transfer = TransactionAssetTransfer {
-            asset_id: AssetId::from_token(Chain::Ethereum, "0xtoken"),
+            asset: TransactionAssetValue::new(AssetId::from_token(Chain::Ethereum, "0xtoken"), BigUint::from(1u8)),
             from: "0xfrom".to_string(),
             to: "0xto".to_string(),
-            value: BigUint::from(1u8),
         };
 
         assert!(config.is_transaction_within_asset_transfer_limit(&Transaction::mock_with_asset_transfers(vec![transfer.clone(); 10])));
@@ -213,10 +212,9 @@ mod tests {
         assert!(!config.should_notify_transaction(&transaction, "0xto", true, &vault_addresses));
 
         let payout = Transaction::mock_with_asset_transfers(vec![TransactionAssetTransfer {
-            asset_id: AssetId::from_chain(Chain::Ethereum),
+            asset: TransactionAssetValue::new(AssetId::from_chain(Chain::Ethereum), BigUint::from(1u8)),
             from: "0xvault".to_string(),
             to: "0xuser".to_string(),
-            value: BigUint::from(1u8),
         }]);
         let payout_addresses = SendAddressMap::from([("0xvault".to_string(), SwapProvider::Mayan)]);
         assert!(!config.should_notify_transaction(&payout, "0xuser", true, &payout_addresses));
