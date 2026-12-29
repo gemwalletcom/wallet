@@ -20,6 +20,7 @@ pub struct GemPortfolioRequest {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct GemPortfolioLoad {
     pub period: ChartPeriod,
+    pub asset_id: Option<AssetId>,
     pub periods: Vec<ChartPeriod>,
     pub state: GemLoadState,
     pub data: Option<PortfolioData>,
@@ -29,27 +30,26 @@ impl GemPortfolioLoad {
     fn loading(period: ChartPeriod) -> Self {
         Self {
             period,
+            asset_id: None,
             periods: rules::wallet_periods(),
             state: GemLoadState::Loading,
             data: None,
         }
     }
 
-    fn reloading(&self, period: ChartPeriod) -> Self {
-        Self {
-            periods: self.periods.clone(),
-            ..Self::loading(period)
-        }
-    }
-
-    fn received(&self, period: ChartPeriod, state: GemLoadState, data: Option<PortfolioData>) -> Self {
+    fn received(&self, request: GemPortfolioRequest, state: GemLoadState, data: Option<PortfolioData>) -> Self {
+        let value = self.data.clone().filter(|_| self.period == request.period && self.asset_id == request.asset_id);
         let shown = GemLoad {
-            state: self.state.clone(),
-            value: self.data.clone(),
+            state: match value {
+                Some(_) => GemLoadState::Data,
+                None => GemLoadState::Loading,
+            },
+            value,
         }
         .data(state.into_result(data));
         Self {
-            period,
+            period: request.period,
+            asset_id: request.asset_id,
             periods: match shown.value.as_ref().map(|data| data.available_periods.clone()) {
                 Some(periods) if !periods.is_empty() => periods,
                 _ => self.periods.clone(),
@@ -98,6 +98,7 @@ pub struct GemPortfolioSession {
     pub period: ChartPeriod,
     pub chart_type: PortfolioChartType,
     pub wallet: GemPortfolioLoad,
+    pub wallet_loads: Vec<GemPortfolioLoad>,
     pub perpetuals: GemPortfolioLoad,
     pub assets: Vec<GemPortfolioAsset>,
     pub asset_id: Option<AssetId>,
@@ -151,17 +152,21 @@ impl GemPortfolioSession {
         }
         Self {
             period,
-            wallet: self.wallet.reloading(period),
-            perpetuals: self.perpetuals.reloading(period),
+            wallet_loads: vec![],
             zoom: GemChartZoom::default(),
             ..self.clone()
         }
     }
 
     pub fn on_select_asset(&self, asset_id: AssetId) -> Self {
+        let asset_id = Some(asset_id).filter(|asset_id| self.asset_id.as_ref() != Some(asset_id));
+        let wallet = self.wallet_loads.iter().find(|load| load.asset_id == asset_id).map(|load| GemPortfolioLoad {
+            state: GemLoadState::Loading,
+            ..load.clone()
+        });
         Self {
-            asset_id: Some(asset_id).filter(|asset_id| self.asset_id.as_ref() != Some(asset_id)),
-            wallet: self.wallet.reloading(self.period),
+            asset_id,
+            wallet: wallet.unwrap_or_else(|| self.wallet.clone()),
             zoom: GemChartZoom::default(),
             ..self.clone()
         }
@@ -179,10 +184,15 @@ impl GemPortfolioSession {
             return self.clone();
         }
         let portfolio_type = result.request.portfolio_type;
-        let received = self.with_load(portfolio_type, self.load(portfolio_type).received(result.request.period, result.state, result.data));
+        let load = self.load(portfolio_type).received(result.request, result.state, result.data);
         let received = match portfolio_type {
-            PortfolioType::Wallet => Self { assets: result.assets, ..received },
-            PortfolioType::Perpetuals => received,
+            PortfolioType::Wallet => Self {
+                wallet_loads: self.with_wallet_load(&load),
+                wallet: load,
+                assets: result.assets,
+                ..self.clone()
+            },
+            PortfolioType::Perpetuals => Self { perpetuals: load, ..self.clone() },
         };
         if let Some(asset_id) = received.asset_id.clone().filter(|asset_id| !received.assets.iter().any(|asset| asset.asset_id == *asset_id)) {
             return received.on_select_asset(asset_id);
@@ -203,7 +213,7 @@ impl GemPortfolioSession {
             portfolio_type: self.portfolio_type,
             period: self.period,
             currency: self.currency.clone(),
-            asset_id: self.asset_id.clone(),
+            asset_id: self.asset_id(self.portfolio_type),
         }
     }
 
@@ -212,7 +222,7 @@ impl GemPortfolioSession {
             return false;
         }
         let load = self.load(self.portfolio_type);
-        self.is_refreshing || load.state == GemLoadState::Loading || load.period != self.period
+        self.is_refreshing || load.state == GemLoadState::Loading || load.period != self.period || load.asset_id != self.asset_id(self.portfolio_type)
     }
 
     pub fn view_state(&self) -> GemPortfolioViewState {
@@ -241,6 +251,7 @@ impl GemPortfolioSession {
             period,
             chart_type,
             wallet: GemPortfolioLoad::loading(period),
+            wallet_loads: vec![],
             perpetuals: GemPortfolioLoad::loading(period),
             assets: vec![],
             asset_id: None,
@@ -256,10 +267,15 @@ impl GemPortfolioSession {
         }
     }
 
-    fn with_load(&self, portfolio_type: PortfolioType, load: GemPortfolioLoad) -> Self {
+    fn with_wallet_load(&self, load: &GemPortfolioLoad) -> Vec<GemPortfolioLoad> {
+        let others = self.wallet_loads.iter().filter(|other| other.asset_id != load.asset_id);
+        others.chain(Some(load).filter(|load| load.data.is_some())).cloned().collect()
+    }
+
+    fn asset_id(&self, portfolio_type: PortfolioType) -> Option<AssetId> {
         match portfolio_type {
-            PortfolioType::Wallet => Self { wallet: load, ..self.clone() },
-            PortfolioType::Perpetuals => Self { perpetuals: load, ..self.clone() },
+            PortfolioType::Wallet => self.asset_id.clone(),
+            PortfolioType::Perpetuals => None,
         }
     }
 
@@ -271,7 +287,7 @@ impl GemPortfolioSession {
     }
 
     fn accepts(&self, request: &GemPortfolioRequest) -> bool {
-        request.wallet_id == self.wallet_id && request.currency == self.currency && request.period == self.period && request.asset_id == self.asset_id
+        request.wallet_id == self.wallet_id && request.currency == self.currency && request.period == self.period && request.asset_id == self.asset_id(request.portfolio_type)
     }
 
     fn shown_assets(&self) -> Vec<GemPortfolioAsset> {
@@ -297,8 +313,11 @@ impl GemPortfolioSession {
     }
 
     fn phase(&self, load: &GemPortfolioLoad) -> GemPortfolioPhase {
+        if load.period != self.period {
+            return GemPortfolioPhase::Loading;
+        }
         match (&load.state, &load.data) {
-            (GemLoadState::Loading, _) => GemPortfolioPhase::Loading,
+            (GemLoadState::Loading, None) => GemPortfolioPhase::Loading,
             (_, Some(data)) => match self.chart(data) {
                 Some(chart) => GemPortfolioPhase::Data {
                     chart: chart_rules::zoomed_chart(chart, self.zoom),
@@ -434,6 +453,57 @@ mod tests {
         let sold = answer(&selected, &[Chain::Litecoin]);
         assert_eq!(sold.request().asset_id, None, "an asset the wallet no longer holds cannot stay selected");
         assert!(sold.needs_load());
+    }
+
+    #[test]
+    fn test_selecting_an_asset_keeps_the_screen_until_its_chart_lands() {
+        let bitcoin = Chain::Bitcoin.as_asset_id();
+        let portfolio = |volume: f64| PortfolioData {
+            statistics: vec![PortfolioStatistic::Volume { value: volume }],
+            ..data(vec![ChartPeriod::All])
+        };
+        let answer = |session: &GemPortfolioSession, volume: f64| {
+            session.on_result(GemPortfolioResult {
+                assets: vec![asset(Chain::Bitcoin), asset(Chain::Litecoin)],
+                ..loaded(session.request(), portfolio(volume))
+            })
+        };
+        let offline = |session: &GemPortfolioSession| {
+            session.on_result(GemPortfolioResult {
+                assets: vec![asset(Chain::Bitcoin), asset(Chain::Litecoin)],
+                ..failed(session.request(), GemServiceError::Offline)
+            })
+        };
+        let shown = |session: &GemPortfolioSession| (session.view_state().phase, session.view_state().statistics);
+        let all = answer(&session(), 1.0);
+        let selected = all.on_select_asset(bitcoin.clone());
+
+        assert_eq!(shown(&selected), shown(&all), "nothing moves while the chart of the asset loads");
+        assert_eq!(offline(&selected).view_state().phase, GemPortfolioPhase::Failed { error: GemServiceError::Offline });
+        assert_eq!(offline(&selected).view_state().statistics, vec![], "another chart never stands in for the one that failed");
+
+        let asset = answer(&selected, 2.0);
+        assert_ne!(shown(&asset), shown(&all));
+        let back = asset.on_select_asset(bitcoin.clone());
+        assert_eq!(shown(&back), shown(&all), "a chart that was on the screen is back at once");
+        assert!(back.needs_load(), "and is read again");
+        assert_eq!(shown(&offline(&back)), shown(&all));
+        assert_eq!(shown(&answer(&back, 3.0).on_select_asset(bitcoin)), shown(&asset));
+    }
+
+    #[test]
+    fn test_selecting_a_period_loads_the_chart_and_keeps_the_rows() {
+        let shown = session().on_result(loaded(session().request(), data(vec![ChartPeriod::Week, ChartPeriod::All])));
+        let selected = shown.on_select_period(ChartPeriod::Week);
+
+        assert!(selected.needs_load());
+        assert_eq!(selected.view_state().phase, GemPortfolioPhase::Loading);
+        assert_eq!(selected.view_state().statistics, shown.view_state().statistics);
+        assert_eq!(
+            selected.on_result(failed(selected.request(), GemServiceError::Offline)).view_state().statistics,
+            vec![],
+            "the rows of another period never stay"
+        );
     }
 
     #[test]

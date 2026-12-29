@@ -121,6 +121,10 @@ extension PortfolioSceneViewModel {
     func onSelectAsset(_ asset: GemPortfolioAsset) {
         update(session.onSelectAsset(assetId: asset.assetId))
     }
+
+    func onChangeSelection() {
+        Task { await loadIfNeeded() }
+    }
 }
 
 public extension PortfolioSceneViewModel {

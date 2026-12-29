@@ -38,7 +38,6 @@ import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.localization.stringRes
 import com.wallet.core.primitives.PortfolioType
-import uniffi.gemstone.GemChartPhase
 import uniffi.gemstone.PortfolioChartType
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,7 +52,6 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
     val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
     val showSegmentedControl by viewModel.showSegmentedControl.collectAsStateWithLifecycle()
     val selectedChartType by viewModel.selectedChartType.collectAsStateWithLifecycle()
-    val state by viewModel.chartUIState.collectAsStateWithLifecycle()
 
     Scene(
         titleContent = {
@@ -73,11 +71,9 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
         ) {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item { PortfolioChart(viewModel) }
-                if (state.phase is GemChartPhase.Data || state.phase is GemChartPhase.NoData) {
-                    if (statistics.isNotEmpty()) {
-                        item { SubheaderItem(R.string.common_info) }
-                        itemsPositioned(statistics) { position, row -> GemListRowView(row = row, listPosition = position) }
-                    }
+                if (statistics.isNotEmpty()) {
+                    item { SubheaderItem(R.string.common_info) }
+                    itemsPositioned(statistics) { position, row -> GemListRowView(row = row, listPosition = position) }
                 }
                 if (assets.isNotEmpty()) {
                     item { SubheaderItem(R.string.assets_title) }

@@ -38,8 +38,8 @@ public struct PortfolioScene: View {
                     }
                 }
             }
-            .task(id: model.selectedType) { await model.loadIfNeeded() }
-            .task(id: model.selectedAsset?.assetId) { await model.loadIfNeeded() }
+            .onChange(of: model.selectedType, model.onChangeSelection)
+            .onChange(of: model.selectedAsset?.assetId, model.onChangeSelection)
             .navigationTitle(model.navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarDismissItem()

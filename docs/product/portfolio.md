@@ -50,6 +50,8 @@ The Perpetuals view of the Portfolio follows [Perpetuals](perpetuals.md), and bo
 | The Portfolio opens for the first time | it shows Not Available until the history is read, and the chart at the next refresh, within a minute | collecting the history never holds back the screen, and today's balance is not drawn into the past |
 | A transaction is newer than the history Gem read | it counts at the latest point only, until the history is read again, at most once an hour | |
 | The user taps a coin and picks another period, or switches between Value and PnL | the coin stays picked | |
+| The user taps a coin, or goes back to all coins | the coin is ticked at once, and the chart, All Time High and All Time Low change in place when the new ones are ready; a chart already seen for this period comes back at once | nothing on the screen jumps |
+| The user picks another period | the chart loads, and the sections under it stay where they are | nothing on the screen jumps |
 | The picked coin leaves the wallet | the chart goes back to all coins | |
 | A coin has no price or no balance | Assets leaves it out | |
 | The balance of a coin is zero | its history is read again once an hour | money can come in and go out between two reads |
