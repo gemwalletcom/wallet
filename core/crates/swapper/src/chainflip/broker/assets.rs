@@ -1,8 +1,10 @@
 use num_bigint::BigUint;
+use primitives::Asset;
 use serde::Deserialize;
 use serde_serializers::deserialize_biguint_from_str;
 
 use super::ChainflipAsset;
+use crate::chainflip::client::chainflip_asset;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AssetsResponse {
@@ -44,6 +46,11 @@ impl BrokerAsset {
 impl AssetsResponse {
     pub(crate) fn asset(&self, asset: &ChainflipAsset) -> Option<&BrokerAsset> {
         self.assets.iter().find(|broker_asset| broker_asset.network == asset.chain && broker_asset.ticker == asset.asset)
+    }
+
+    pub(crate) fn asset_by_id(&self, id: &str) -> Option<&'static Asset> {
+        let asset = self.assets.iter().find(|asset| asset.id == id)?;
+        chainflip_asset(&asset.network, &asset.ticker)
     }
 }
 

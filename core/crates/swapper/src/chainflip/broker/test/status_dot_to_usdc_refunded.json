@@ -1,0 +1,18 @@
+{
+  "status": {
+    "state": "completed",
+    "sourceAsset": "dot.hub",
+    "destinationAsset": "usdc.eth",
+    "fillOrKillParams": {
+      "minimumPrice": "0.6696324367978021"
+    },
+    "deposit": {
+      "amountNative": "100000000000"
+    },
+    "refundEgress": {
+      "amountNative": "92677658845",
+      "amount": 9.2677658845,
+      "witnessedAt": 1790000000000
+    }
+  }
+}

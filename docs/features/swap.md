@@ -65,7 +65,7 @@ On-chain providers swap a fixed amount at the exact slippage; only OKX DEX takes
 | [Across](../../core/crates/swapper/src/across/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid; ETH as WETH | 🏗️ (shows Refunded about an hour before the funds arrive) |
 | [THORChain](../../core/crates/swapper/src/thorchain/provider.rs) | Fixed from EVM; flexible otherwise | Exact | ✅ | ✅ | Asset paid less the network fee; whole, or a part beside the payout | ✅ (a whole refund only when the swap set a minimum) |
 | [Mayan](../../core/crates/swapper/src/mayan/provider.rs) | Fixed | Auto | ✅ | ✅ | Swift: asset paid, or the one the order held; MCTP: USDC on the destination network | 🏗️ (Fast MCTP reports less than arrives; a canceled Swift order reports no refund) |
-| [Chainflip](../../core/crates/swapper/src/chainflip/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid less fees; whole, or a part beside the payout | 🏗️ (swap pair missing too; refund shows as a separate transfer) |
+| [Chainflip](../../core/crates/swapper/src/chainflip/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid less fees; whole, or a part beside the payout | ✅ (a rejected deposit only when Chainflip reports its minimum price; refund shows as a separate transfer) |
 | [Swaps.xyz](../../core/crates/swapper/src/swaps_xyz/provider.rs) | Fixed | Exact | ✅ | ✅ (quoted address) | Not reported | 🏗️ (only the transaction is reported; swap pair missing too; refund shows as a separate transfer) |
 | [Bridgers](../../core/crates/swapper/src/bridgers/provider.rs) | Fixed | Exact | ✅ (sender records) | ✅ (router allowlist) | Asset paid | 🏗️ |
 | [Hyperliquid](../../core/crates/swapper/src/hyperliquid/provider/bridge.rs) | Flexible | Exact | ➖ (assumed complete) | ➖ | ➖ | ➖ |

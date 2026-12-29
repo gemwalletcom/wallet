@@ -1,16 +1,12 @@
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
 use primitives::swap::{CHAINFLIP_REFERRAL_ADDRESS, SwapStatus};
-use primitives::{AssetId, TransactionAssetValue, TransactionSwapMetadata};
+use primitives::{TransactionAssetValue, TransactionSwapMetadata};
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
 
 use super::AssetsResponse;
-use crate::chainflip::{
-    chain::ChainflipChain,
-    client::chainflip_asset_to_asset_id,
-    swap_status::{Failure, RefundEgress, map_failure_reason, map_swap_status},
-};
+use crate::chainflip::swap_status::{Failure, FillOrKillParams, RefundEgress, map_failure_reason, map_swap_status};
 use crate::{SwapResult, SwapperProvider};
 
 const BROKER_FEE_TYPE: &str = "broker";
@@ -38,7 +34,8 @@ pub struct BrokerSwapStatus {
     fees: Vec<BrokerSwapFee>,
     deposit: Option<BrokerDeposit>,
     swap_egress: Option<BrokerAmount>,
-    refund_egress: Option<RefundEgress>,
+    refund_egress: Option<BrokerRefundEgress>,
+    fill_or_kill_params: Option<FillOrKillParams>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,9 +78,22 @@ struct BrokerAmount {
     amount_native: BigUint,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrokerRefundEgress {
+    #[serde(deserialize_with = "deserialize_biguint_from_str")]
+    amount_native: BigUint,
+    #[serde(flatten)]
+    egress: RefundEgress,
+}
+
 impl BrokerSwapStatus {
     fn swap_status(&self) -> SwapStatus {
-        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund_egress.as_ref(), self.deposit_failure())
+        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund(), self.deposit_failure())
+    }
+
+    fn refund(&self) -> Option<&RefundEgress> {
+        self.refund_egress.as_ref().map(|refund| &refund.egress)
     }
 
     fn deposit_failure(&self) -> Option<&Failure> {
@@ -96,50 +106,51 @@ impl BrokerSwapStatus {
         let total_bps = channel.broker_commission_bps + channel.affiliate_brokers.iter().map(|broker| broker.commission_bps).sum::<u32>();
         let fee = self.fees.iter().find(|fee| fee.fee_type == BROKER_FEE_TYPE)?;
         Some(TransactionAssetValue {
-            asset_id: asset_id(assets, &fee.asset)?,
+            asset_id: assets.asset_by_id(&fee.asset)?.id.clone(),
             value: &fee.amount_native * referral.commission_bps / total_bps,
         })
     }
 
+    fn swap_metadata(&self, status: &SwapStatus, assets: &AssetsResponse) -> Option<TransactionSwapMetadata> {
+        let from_asset = assets.asset_by_id(&self.source_asset)?;
+        let from_value = self.deposit.as_ref()?.amount_native.clone();
+        let to_asset = assets.asset_by_id(&self.destination_asset)?;
+        let refund = self.refund_egress.as_ref().and_then(|refund| refund.egress.swap_refund(&from_asset.id, &refund.amount_native));
+        let to_value = match status {
+            SwapStatus::Completed => self.swap_egress.as_ref()?.amount_native.clone(),
+            SwapStatus::Refunded | SwapStatus::Failed if refund.is_some() => self.fill_or_kill_params.as_ref()?.minimum_output(&from_value, from_asset, to_asset)?,
+            _ => return None,
+        };
+        Some(
+            TransactionSwapMetadata::new(from_asset.id.clone(), from_value, to_asset.id.clone(), to_value, SwapperProvider::Chainflip)
+                .with_referral_fee(self.referral_fee(assets))
+                .with_refund(refund),
+        )
+    }
+
     pub fn swap_result(&self, assets: &AssetsResponse) -> SwapResult {
         let status = self.swap_status();
-        match status {
-            SwapStatus::AwaitingDeposit | SwapStatus::Pending => {
-                let eta_in_seconds = self.estimated_duration_seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0).and_then(|seconds| seconds.ceil().to_u32());
-                return SwapResult { eta_in_seconds, ..SwapResult::from(status) };
-            }
-            SwapStatus::Failed | SwapStatus::Refunded => {
-                return SwapResult {
-                    reason: map_failure_reason(self.refund_egress.as_ref(), self.deposit_failure()),
-                    ..SwapResult::from(status)
-                };
-            }
-            SwapStatus::Completed => {}
+        let metadata = self.swap_metadata(&status, assets);
+        let reported = SwapResult { metadata, ..SwapResult::from(status) };
+        match reported.status {
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending => SwapResult {
+                eta_in_seconds: self.estimated_duration_seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0).and_then(|seconds| seconds.ceil().to_u32()),
+                ..reported
+            },
+            SwapStatus::Failed | SwapStatus::Refunded => SwapResult {
+                reason: map_failure_reason(self.refund(), self.deposit_failure()),
+                ..reported
+            },
+            SwapStatus::Completed => reported,
         }
-
-        let metadata = (|| {
-            let from_asset = asset_id(assets, &self.source_asset)?;
-            let to_asset = asset_id(assets, &self.destination_asset)?;
-            let from_value = self.deposit.as_ref()?.amount_native.clone();
-            let to_value = self.swap_egress.as_ref()?.amount_native.clone();
-            Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Chainflip).with_referral_fee(self.referral_fee(assets)))
-        })();
-
-        SwapResult { metadata, ..SwapResult::from(status) }
     }
-}
-
-fn asset_id(assets: &AssetsResponse, id: &str) -> Option<AssetId> {
-    let asset = assets.assets.iter().find(|asset| asset.id == id)?;
-    let chain = asset.network.parse::<ChainflipChain>().ok()?.to_chain();
-    chainflip_asset_to_asset_id(chain, &asset.ticker)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::Chain;
     use primitives::swap::SwapFailureReason;
+    use primitives::{Chain, known_assets::ETHEREUM_USDC};
 
     fn status(json: &str) -> BrokerSwapStatus {
         serde_json::from_str::<BrokerStatusResponse>(json).unwrap().status
@@ -147,18 +158,16 @@ mod tests {
 
     #[test]
     fn test_swap_result_completed() {
-        let status = status(include_str!("./test/status_dot_to_sol.json"));
-        let result = status.swap_result(&AssetsResponse::mock());
-
-        assert_eq!(result.status, SwapStatus::Completed);
-        let metadata = result.metadata.unwrap();
-        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Polkadot));
-        assert_eq!(metadata.from.value, BigUint::from(100_000_000_000u64));
-        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Solana));
-        assert_eq!(metadata.to.value, BigUint::from(102_923_756u64));
-        let referral_fee = metadata.referral_fee.unwrap();
-        assert_eq!(referral_fee.asset_id, primitives::known_assets::ETHEREUM_USDC.id.clone());
-        assert_eq!(referral_fee.value, BigUint::from(47_576u32));
+        assert_eq!(
+            status(include_str!("./test/status_dot_to_sol.json")).swap_result(&AssetsResponse::mock()),
+            SwapResult {
+                metadata: Some(
+                    TransactionSwapMetadata::new(Chain::Polkadot.as_asset_id(), 100000000000u64.into(), Chain::Solana.as_asset_id(), 102923756u64.into(), SwapperProvider::Chainflip)
+                        .with_referral_fee(Some(TransactionAssetValue::new(ETHEREUM_USDC.id.clone(), 47576u64.into())))
+                ),
+                ..SwapResult::from(SwapStatus::Completed)
+            }
+        );
     }
 
     #[test]
@@ -171,9 +180,6 @@ mod tests {
                 ..SwapResult::from(SwapStatus::Pending)
             }
         );
-
-        let refunded = status(r#"{"id":1,"status":{"state":"completed","sourceAsset":"dot.hub","destinationAsset":"eth.eth","deposit":{"amountNative":"50000000000"},"refundEgress":{"amountNative":"49800000000"}}}"#);
-        assert_eq!(refunded.swap_result(&AssetsResponse::mock()), SwapResult::from(SwapStatus::Refunded));
 
         let rejected = status(include_str!("./test/status_dot_to_eth_rejected_refunded.json"));
         assert_eq!(
@@ -189,11 +195,28 @@ mod tests {
     }
 
     #[test]
-    fn test_a_partly_filled_swap_with_a_refund_is_completed() {
-        let partial = status(
-            r#"{"id":1,"status":{"state":"completed","sourceAsset":"dot.hub","destinationAsset":"eth.eth","deposit":{"amountNative":"50000000000"},"swapEgress":{"amountNative":"1000"},"refundEgress":{"amountNative":"25000000000"}}}"#,
+    fn test_swap_result_refunds() {
+        let refund = Some(TransactionAssetValue::new(Chain::Polkadot.as_asset_id(), 92677658845u64.into()));
+        let refunded = status(include_str!("./test/status_dot_to_usdc_refunded.json"));
+        assert_eq!(
+            refunded.swap_result(&AssetsResponse::mock()),
+            SwapResult {
+                metadata: Some(TransactionSwapMetadata::new(Chain::Polkadot.as_asset_id(), 100000000000u64.into(), ETHEREUM_USDC.id.clone(), 6696324u64.into(), SwapperProvider::Chainflip).with_refund(refund.clone())),
+                ..SwapResult::from(SwapStatus::Refunded)
+            }
         );
 
-        assert_eq!(partial.swap_result(&AssetsResponse::mock()).status, SwapStatus::Completed, "the part that filled was paid out");
+        let partial = BrokerSwapStatus {
+            swap_egress: Some(BrokerAmount { amount_native: 1000u64.into() }),
+            ..refunded
+        };
+        assert_eq!(
+            partial.swap_result(&AssetsResponse::mock()),
+            SwapResult {
+                metadata: Some(TransactionSwapMetadata::new(Chain::Polkadot.as_asset_id(), 100000000000u64.into(), ETHEREUM_USDC.id.clone(), 1000u64.into(), SwapperProvider::Chainflip).with_refund(refund)),
+                ..SwapResult::from(SwapStatus::Completed)
+            },
+            "the part that filled was paid out"
+        );
     }
 }
