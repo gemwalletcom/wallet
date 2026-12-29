@@ -29,7 +29,6 @@ BUILD_FLAG=""
 if [ "$BUILD_MODE" = "release" ]; then
     PROFILE="release"
     BUILD_FLAG="--release"
-    export RUSTC_WRAPPER="$IOS_DIR/scripts/rustc-remap-paths.sh"
 fi
 
 if [ "$PROFILE" = "debug" ] && [ -z "${CI:-}" ]; then
