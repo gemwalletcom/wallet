@@ -56,6 +56,25 @@ impl TransactionsPayload {
         }
     }
 
+    pub fn batches(mut self, max_bytes: usize) -> Result<Vec<Self>, serde_json::Error> {
+        let mut batches: Vec<Vec<Transaction>> = vec![];
+        let mut batch_bytes = 0;
+        for transaction in std::mem::take(&mut self.transactions) {
+            let bytes = serde_json::to_vec(&transaction)?.len();
+            match batches.last_mut() {
+                Some(batch) if batch_bytes + bytes <= max_bytes => {
+                    batch_bytes += bytes;
+                    batch.push(transaction);
+                }
+                _ => {
+                    batch_bytes = bytes;
+                    batches.push(vec![transaction]);
+                }
+            }
+        }
+        Ok(batches.into_iter().map(|transactions| Self { transactions, ..self.clone() }).collect())
+    }
+
     pub fn should_notify_devices(&self) -> bool {
         self.notify_devices
     }
@@ -288,7 +307,7 @@ impl fmt::Display for PricesPayload {
 #[cfg(test)]
 mod tests {
     use super::{FetchTransactionsPayload, NotificationsPayload, TransactionsPayload, WalletStreamEvent, WalletStreamPayload};
-    use primitives::{Chain, TransactionIdRequest};
+    use primitives::{Chain, Transaction, TransactionIdRequest};
     use push_notification::{GorushNotification, PushNotification, PushNotificationTypes};
 
     fn notification(device_id: usize) -> GorushNotification {
@@ -335,6 +354,21 @@ mod tests {
         let device_ids: Vec<String> = batches.iter().flat_map(|batch| batch.notifications.iter().map(|n| n.device_id.clone())).collect();
         assert_eq!(device_ids, (0..12).map(|id| id.to_string()).collect::<Vec<_>>());
         assert!(NotificationsPayload::batches(vec![], 10).is_empty(), "no notifications publish no payload");
+    }
+
+    #[test]
+    fn test_transactions_payload_batches_stay_within_the_message_size() {
+        let transactions: Vec<Transaction> = [10, 10, 10, 5_000, 10]
+            .into_iter()
+            .map(|size| Transaction::mock().with_data(Some("a".repeat(size))))
+            .collect();
+        let max_bytes = serde_json::to_vec(&transactions[0]).unwrap().len() * 2;
+
+        let batches = TransactionsPayload::new_with_notify(Chain::Ethereum, vec![7], transactions.clone()).batches(max_bytes).unwrap();
+
+        assert_eq!(batches.iter().map(|batch| batch.transactions.len()).collect::<Vec<_>>(), [2, 1, 1, 1]);
+        assert!(batches.iter().all(|batch| batch.should_notify_devices() && batch.blocks == [7]));
+        assert_eq!(batches.into_iter().flat_map(|batch| batch.transactions).collect::<Vec<_>>(), transactions);
     }
 
     #[test]

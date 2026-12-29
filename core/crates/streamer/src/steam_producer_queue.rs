@@ -96,7 +96,9 @@ impl StreamProducerQueue for StreamProducer {
         if count == 0 {
             return Ok(0);
         }
-        self.publish_with_routing_key(QueueName::StoreTransactions, payload.chain.as_ref(), &payload).await?;
+        for batch in payload.batches(self.max_message_bytes)? {
+            self.publish_with_routing_key(QueueName::StoreTransactions, batch.chain.as_ref(), &batch).await?;
+        }
         Ok(count)
     }
 
