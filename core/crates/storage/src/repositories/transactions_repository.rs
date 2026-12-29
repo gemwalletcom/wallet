@@ -669,8 +669,8 @@ mod database_integration_tests {
         let swap = Transaction::mock_refunded_swap(usdc.id.clone());
         let listed = Database::mock()
             .run(move |client| -> Result<_, DatabaseError> {
-                client.add_chains(vec![Chain::Ethereum, Chain::Bitcoin])?;
-                client.add_assets([Asset::mock_eth(), Asset::mock_btc(), usdc.clone()].map(|asset| asset.as_basic_primitive()).to_vec())?;
+                client.add_chains(vec![Chain::Bitcoin, Chain::Ethereum])?;
+                client.add_assets([Asset::mock_btc(), Asset::mock_eth(), usdc.clone()].map(|asset| asset.as_basic_primitive()).to_vec())?;
                 client.add_wallet_addresses(vec![swap.from.clone()])?;
                 client.set_transactions(vec![swap.clone()])?;
                 client.get_transactions_by_device_id("", vec![swap.from], vec![Chain::Ethereum.to_string()], Some(usdc.id), None, 10, 0)
