@@ -17,7 +17,7 @@ impl Services {
         FeeEstimatesClient::new(self.chain(user_agent), assets, prices, Arc::new(PostgresRepository::new(self.database())), Arc::new(cacher))
     }
 
-    pub fn nodes_status(&self) -> NodesStatusClient {
-        NodesStatusClient::default()
+    pub fn nodes_status(&self, user_agent: &str) -> Result<NodesStatusClient, reqwest::Error> {
+        NodesStatusClient::new(user_agent)
     }
 }

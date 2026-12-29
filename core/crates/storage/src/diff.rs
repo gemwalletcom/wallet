@@ -1,5 +1,4 @@
-use std::collections::HashSet;
-use std::hash::Hash;
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone)]
 pub struct DiffResult<T> {
@@ -7,9 +6,9 @@ pub struct DiffResult<T> {
     pub missing: Vec<T>,
 }
 
-pub fn compare<T: Clone + Eq + Hash>(source: Vec<T>, target: Vec<T>) -> DiffResult<T> {
-    let source_set: HashSet<T> = source.iter().cloned().collect();
-    let target_set: HashSet<T> = target.iter().cloned().collect();
+pub fn compare<T: Clone + Ord>(source: Vec<T>, target: Vec<T>) -> DiffResult<T> {
+    let source_set: BTreeSet<T> = source.into_iter().collect();
+    let target_set: BTreeSet<T> = target.into_iter().collect();
 
     let different: Vec<T> = source_set.difference(&target_set).cloned().collect();
     let missing: Vec<T> = target_set.difference(&source_set).cloned().collect();

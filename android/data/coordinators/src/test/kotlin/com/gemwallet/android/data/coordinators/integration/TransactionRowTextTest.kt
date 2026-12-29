@@ -7,6 +7,7 @@ import com.gemwallet.android.serializer.jsonEncoder
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.testkit.mockTransaction
+import com.gemwallet.android.testkit.mockTransactionAssetValue
 import com.gemwallet.android.testkit.mockTransactionListItem
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.TransactionDirection
@@ -89,10 +90,8 @@ class TransactionRowTextTest {
     @Test
     fun testValue_swapInvalidValues() {
         val swapMetadata = TransactionSwapMetadata(
-            fromAsset = btcAsset.id,
-            toAsset = ethAsset.id,
-            fromValue = "1.5",
-            toValue = "",
+            from = mockTransactionAssetValue(btcAsset.id, "1.5"),
+            to = mockTransactionAssetValue(ethAsset.id, ""),
         )
         val transaction = mockTransaction(
             type = TransactionType.Swap,

@@ -13,7 +13,7 @@ use crate::{
     contracts::IERC20,
     u256::u256_to_biguint,
 };
-use primitives::{AssetId, Chain, SwapProvider, TransactionSwapMetadata, TransactionSwapReferralFee, swap::EVM_REFERRAL_ADDRESS};
+use primitives::{AssetId, Chain, SwapProvider, TransactionAssetValue, TransactionSwapMetadata, swap::EVM_REFERRAL_ADDRESS};
 use std::str::FromStr;
 
 pub struct RelayData {
@@ -32,9 +32,9 @@ pub struct RelayData {
 }
 
 impl RelayData {
-    fn referral_fee(&self, to_asset: &AssetId) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(&self, to_asset: &AssetId) -> Option<TransactionAssetValue> {
         let amount = self.referral_fee_amount()?;
-        Some(TransactionSwapReferralFee {
+        Some(TransactionAssetValue {
             asset_id: to_asset.clone(),
             value: u256_to_biguint(&(amount * AcrossAsset::from_asset(to_asset)?.scale)),
         })

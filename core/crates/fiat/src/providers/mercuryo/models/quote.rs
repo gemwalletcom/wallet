@@ -10,6 +10,13 @@ pub struct Quote {
     pub fiat_amount: f64,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum QuoteData {
+    Quote(Quote),
+    Empty { currency: String, fiat_currency: String },
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct QuoteQuery {
     pub from: String,
@@ -28,4 +35,19 @@ pub struct QuoteSellQuery {
     pub amount: f64,
     pub network: String,
     pub widget_id: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::providers::mercuryo::models::Response;
+
+    #[test]
+    fn test_quote_data() {
+        let quote: Response<QuoteData> = serde_json::from_str(include_str!("../../../../testdata/mercuryo/quote_buy.json")).unwrap();
+        let empty: Response<QuoteData> = serde_json::from_str(include_str!("../../../../testdata/mercuryo/quote_buy_empty.json")).unwrap();
+
+        assert!(matches!(quote.data, QuoteData::Quote(quote) if quote.amount == 0.064093));
+        assert!(matches!(empty.data, QuoteData::Empty { currency, fiat_currency } if currency == "ETH" && fiat_currency == "USD"));
+    }
 }

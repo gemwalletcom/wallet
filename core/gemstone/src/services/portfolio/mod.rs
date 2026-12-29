@@ -5,8 +5,7 @@ pub mod store;
 
 use std::sync::Arc;
 
-use primitives::currency::Currency;
-use primitives::{Chain, ChartPeriod, PortfolioAssets, PortfolioAssetsRequest, PortfolioData, PortfolioType, Wallet, WalletId, WalletType};
+use primitives::{Chain, ChartPeriod, PortfolioAsset, PortfolioAssetsRequest, PortfolioData, PortfolioType, Wallet, WalletId, WalletType};
 
 use crate::api::{GemApiError, GemDeviceApiClient};
 use crate::models::state::GemLoadState;
@@ -15,7 +14,7 @@ use crate::services::perpetual::GemPerpetualService;
 use crate::services::preferences::GemPreferencesService;
 use crate::services::price::GemPriceService;
 
-pub use model::GemPortfolioValues;
+pub use model::{GemPortfolioAsset, GemPortfolioValues};
 pub use session::{GemPortfolioRequest, GemPortfolioResult, GemPortfolioSession, GemPortfolioViewState};
 pub use store::GemPortfolioStore;
 
@@ -40,31 +39,37 @@ impl GemPortfolioService {
     }
 
     pub async fn refresh(&self, wallet: Wallet, request: GemPortfolioRequest) -> GemPortfolioResult {
-        let data = self.portfolio_data(wallet, request.portfolio_type, request.period).await;
+        let (data, assets) = match request.portfolio_type {
+            PortfolioType::Wallet => self.wallet_portfolio(wallet.id, &request).await,
+            PortfolioType::Perpetuals => (self.perpetual_portfolio(wallet, request.period).await, vec![]),
+        };
         GemPortfolioResult {
             request,
             state: GemLoadState::of(&data),
             data: data.ok(),
+            assets,
         }
     }
 }
 
 impl GemPortfolioService {
-    pub async fn portfolio_data(&self, wallet: Wallet, portfolio_type: PortfolioType, period: ChartPeriod) -> Result<PortfolioData, GemServiceError> {
-        match portfolio_type {
-            PortfolioType::Wallet => Ok(rules::wallet_portfolio_data(self.sync_wallet_values(wallet.id, period, self.preferences.get_currency()).await?)),
-            PortfolioType::Perpetuals => Ok(rules::perpetual_portfolio_data(self.perpetual.get_portfolio(wallet).await?, period)),
-        }
+    async fn wallet_portfolio(&self, wallet_id: WalletId, request: &GemPortfolioRequest) -> (Result<PortfolioData, GemServiceError>, Vec<GemPortfolioAsset>) {
+        let assets = match self.store.get_portfolio_assets(wallet_id.clone()).await {
+            Ok(assets) => assets,
+            Err(error) => return (Err(error), vec![]),
+        };
+        let selected = assets.iter().filter(|data| request.asset_id.as_ref().is_none_or(|asset_id| *asset_id == data.asset.id)).map(rules::portfolio_asset).collect();
+        let values = self.wallet_values(wallet_id, selected, request.period).await;
+        (values.map(rules::wallet_portfolio_data), rules::portfolio_asset_rows(&assets, &request.currency))
     }
 
-    async fn sync_wallet_values(&self, wallet_id: WalletId, period: ChartPeriod, currency: Currency) -> Result<GemPortfolioValues, GemServiceError> {
-        let portfolio = self.get_wallet_portfolio(wallet_id, period).await?;
-        let rate = self.price.required_rate(currency).await?;
+    async fn perpetual_portfolio(&self, wallet: Wallet, period: ChartPeriod) -> Result<PortfolioData, GemServiceError> {
+        Ok(rules::perpetual_portfolio_data(self.perpetual.get_portfolio(wallet).await?, period))
+    }
+
+    async fn wallet_values(&self, wallet_id: WalletId, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<GemPortfolioValues, GemServiceError> {
+        let portfolio = self.api.client.get_portfolio(wallet_id.id(), period, PortfolioAssetsRequest { assets }).await.map_err(GemApiError::from)?;
+        let rate = self.price.required_rate(self.preferences.get_currency()).await?;
         Ok(rules::converted_portfolio(portfolio, rate.rate))
-    }
-
-    async fn get_wallet_portfolio(&self, wallet_id: WalletId, period: ChartPeriod) -> Result<PortfolioAssets, GemServiceError> {
-        let assets = self.store.get_portfolio_assets(wallet_id.clone()).await?.iter().map(rules::portfolio_asset).collect();
-        Ok(self.api.client.get_portfolio(wallet_id.id(), period, PortfolioAssetsRequest { assets }).await.map_err(GemApiError::from)?)
     }
 }

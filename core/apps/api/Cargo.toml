@@ -48,6 +48,7 @@ security = { path = "../../crates/security" }
 gem_auth = { path = "../../crates/gem_auth" }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 rewards = { path = "../../crates/rewards" }
 reqwest = { workspace = true }
 signer = { path = "../../crates/signer" }

@@ -61,7 +61,7 @@ fun AssetListItem(asset: AssetInfoDataAggregate, listPosition: ListPosition, mod
 }
 
 @Composable
-fun AssetListItem(row: GemAssetItemRow, listPosition: ListPosition, modifier: Modifier = Modifier, hideBalance: Boolean = false, onAction: ((AssetItemAction) -> Unit)? = null, accessory: (@Composable () -> Unit)? = null) {
+fun AssetListItem(row: GemAssetItemRow, listPosition: ListPosition, modifier: Modifier = Modifier, isSelected: Boolean = false, hideBalance: Boolean = false, onAction: ((AssetItemAction) -> Unit)? = null, accessory: (@Composable () -> Unit)? = null) {
     val hidden = hideBalance && row.masksBalance
     val trailing: (@Composable () -> Unit)? = when (val value = row.trailing) {
         is GemAssetItemTrailing.Value -> getBalanceInfo(value.value, value.extra, hidden)
@@ -91,7 +91,7 @@ fun AssetListItem(row: GemAssetItemRow, listPosition: ListPosition, modifier: Mo
         minHeight = ListItemDefaults.iconMinHeight,
         contentPadding = assetListItemContentPadding(),
         titleSubtitleSpacing = space0,
-        leading = @Composable { AssetIcon(row.icon) },
+        leading = @Composable { AssetIcon(row.icon, isSelected = isSelected) },
         title = @Composable { AssetItemTitle(row) },
         subtitle = row.subtitle?.let { { AssetItemSubtitle(row) } },
         trailing = if (trailing == null && accessory == null) {

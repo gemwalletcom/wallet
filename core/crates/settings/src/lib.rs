@@ -91,7 +91,6 @@ pub struct Fiat {
     pub banxa: Banxa,
     pub paybis: Paybis,
     pub flashnet: Flashnet,
-    pub fonbnk: Fonbnk,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -169,14 +168,6 @@ pub struct Mercuryo {
 pub struct Flashnet {
     pub url: String,
     pub key: Key,
-    pub webhook: SecretKeySettings,
-}
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct Fonbnk {
-    pub url: String,
-    pub key: Key,
-    pub widget: UrlSecretKeySettings,
     pub webhook: SecretKeySettings,
 }
 
@@ -514,13 +505,6 @@ pub struct Okx {
 
 #[cfg(any(test, debug_assertions))]
 pub mod testkit;
-
-pub fn service_user_agent(service: &str, sub_service: Option<&str>) -> String {
-    match sub_service {
-        Some(sub) => format!("{}_{}", service, sub),
-        None => service.to_string(),
-    }
-}
 
 #[cfg(test)]
 mod tests {

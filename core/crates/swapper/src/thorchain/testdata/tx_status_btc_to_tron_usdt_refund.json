@@ -1,0 +1,78 @@
+{
+  "tx": {
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "chain": "BTC",
+    "from_address": "bc1qsender",
+    "to_address": "btc-vault",
+    "coins": [
+      {
+        "asset": "BTC.BTC",
+        "amount": "20000000"
+      }
+    ],
+    "gas": [
+      {
+        "asset": "BTC.BTC",
+        "amount": "666"
+      }
+    ],
+    "memo": "=:TRON.USDT:TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb:969000000000/1/0:g1:50"
+  },
+  "planned_out_txs": [
+    {
+      "chain": "BTC",
+      "to_address": "bc1qsender",
+      "coin": {
+        "asset": "BTC.BTC",
+        "amount": "19998608"
+      },
+      "refund": true
+    }
+  ],
+  "out_txs": [
+    {
+      "id": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "chain": "BTC",
+      "from_address": "btc-vault",
+      "to_address": "bc1qsender",
+      "coins": [
+        {
+          "asset": "BTC.BTC",
+          "amount": "19998608"
+        }
+      ],
+      "gas": [
+        {
+          "asset": "BTC.BTC",
+          "amount": "1689"
+        }
+      ],
+      "memo": "REFUND:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "stages": {
+    "inbound_observed": {
+      "final_count": 93,
+      "completed": true
+    },
+    "inbound_confirmation_counted": {
+      "remaining_confirmation_seconds": 0,
+      "completed": true
+    },
+    "inbound_finalised": {
+      "completed": true
+    },
+    "swap_status": {
+      "pending": false
+    },
+    "swap_finalised": {
+      "completed": true
+    },
+    "outbound_delay": {
+      "completed": true
+    },
+    "outbound_signed": {
+      "completed": true
+    }
+  }
+}

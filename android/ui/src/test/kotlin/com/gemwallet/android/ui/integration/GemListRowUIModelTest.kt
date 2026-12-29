@@ -73,6 +73,7 @@ class GemListRowUIModelTest {
         assertEquals("Solana", spent.title)
         assertEquals("-0.100005 SOL", spent.subtitle)
         assertEquals(GemValueTone.NEGATIVE.textStyle(), spent.subtitleStyle)
+        assertEquals(ListItemImage.Asset(mockGemAssetIcon(), ListItemImageStyle.Glyph), spent.image)
         assertEquals("+0.100005 SOL", row(0.100005, GemValueTone.POSITIVE).subtitle)
     }
 

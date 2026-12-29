@@ -309,17 +309,21 @@ pub fn balance_change_amount(value: &BigInt, asset: &Asset) -> GemFormattedNumbe
     }
 }
 
+pub fn asset_change_row(value: &BigInt, asset: &Asset) -> GemListRow {
+    GemListRow::AssetChange {
+        name: asset.name.clone(),
+        icon: crate::services::assets::icon::asset_icon(&asset.id),
+        amount: balance_change_amount(value, asset),
+    }
+}
+
 pub fn balance_change_rows(changes: &[SimulationBalanceChange], assets: &[Asset]) -> Vec<GemListRow> {
     changes
         .iter()
         .filter(|change| change.value != GemBigInt::ZERO)
         .filter_map(|change| {
             let asset = assets.iter().find(|asset| asset.id == change.asset_id)?;
-            Some(GemListRow::AssetChange {
-                name: asset.name.clone(),
-                icon: crate::services::assets::icon::asset_icon(&asset.id),
-                amount: balance_change_amount(&change.value, asset),
-            })
+            Some(asset_change_row(&change.value, asset))
         })
         .collect()
 }

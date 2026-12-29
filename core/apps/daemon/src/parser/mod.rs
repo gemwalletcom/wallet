@@ -296,7 +296,7 @@ pub async fn run(settings: Settings, chain: Option<Chain>, health_state: Arc<Hea
         let shutdown = shutdown.clone();
         let settings = settings.clone();
 
-        let provider = chain_providers::ProviderFactory::new_from_settings_with_user_agent(chain, &settings, &settings::service_user_agent("parser", None));
+        let provider = chain_providers::ProviderFactory::new_from_settings_with_user_agent(chain, &settings, &gem_reqwest::service_user_agent(gem_reqwest::Service::Parser, None));
 
         let stream_producer = services.stream_producer(format!("parser_{chain}").as_str(), shutdown.clone()).await?;
 

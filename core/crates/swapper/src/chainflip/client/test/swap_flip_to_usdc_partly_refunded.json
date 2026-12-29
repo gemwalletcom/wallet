@@ -1,0 +1,20 @@
+{
+  "state": "COMPLETED",
+  "srcAsset": "FLIP",
+  "srcChain": "Ethereum",
+  "destAsset": "USDC",
+  "destChain": "Ethereum",
+  "deposit": {
+    "amount": "20000000000000000000000"
+  },
+  "swapEgress": {
+    "amount": "391068240"
+  },
+  "refundEgress": {
+    "amount": "17997308869248418043866",
+    "witnessedAt": 1790000000000
+  },
+  "fillOrKillParams": {
+    "minPrice": "0.19211"
+  }
+}

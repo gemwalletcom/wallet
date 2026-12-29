@@ -213,7 +213,7 @@ mod swap_integration_tests {
     use super::*;
     use crate::bridgers::testkit::{TEST_EVM_WALLET, TEST_XRP_WALLET, mock_arc_to_bsc_usdt_request, mock_base_usdc_to_ton_usdt_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
     use gem_reqwest::NativeProvider;
-    use primitives::{Chain, TransactionSwapMetadata, TransactionSwapReferralFee, asset_constants::TON_USDT_ASSET_ID};
+    use primitives::{Chain, TransactionAssetValue, TransactionSwapMetadata, asset_constants::TON_USDT_ASSET_ID};
 
     #[tokio::test]
     async fn test_bridgers_quote_and_quote_data() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -255,7 +255,7 @@ mod swap_integration_tests {
                         BigUint::from(20_397_000_000_000_000u64),
                         SwapperProvider::Bridgers,
                     )
-                    .with_referral_fee(Some(TransactionSwapReferralFee {
+                    .with_referral_fee(Some(TransactionAssetValue {
                         asset_id: AssetId::from_chain(Chain::Stable),
                         value: BigUint::from(75_000_000_000_000_000u64),
                     }))
@@ -281,7 +281,7 @@ mod swap_integration_tests {
                     BigUint::from(21_898_000_000_000_000u64),
                     SwapperProvider::Bridgers
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: TON_USDT_ASSET_ID.clone(),
                     value: BigUint::from(80_000u64),
                 }))
@@ -305,7 +305,7 @@ mod swap_integration_tests {
                     BigUint::from(17_495_000_000_000_000u64),
                     SwapperProvider::Bridgers
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: AssetId::from_chain(Chain::Xrp),
                     value: BigUint::from(50_000u64),
                 }))

@@ -5,6 +5,7 @@ remote:
   - TransactionListItem
   - TransactionDirection
   - Transaction
+  - TransactionsResponse
   - PriceProvider
   - Price
   - Account
@@ -323,6 +324,7 @@ mocks:
   - GemPerpetualPositionAction
   - GemPerpetualTransferData
   - GemPickerOption
+  - GemPortfolioAsset
   - GemPrecision
   - GemProviderKind
   - GemProviderRow
@@ -415,6 +417,7 @@ mocks:
   - SwapQuote
   - SwapQuoteData
   - Transaction
+  - TransactionAssetValue
   - TransactionExtended
   - TransactionInputType
   - TransactionListItem

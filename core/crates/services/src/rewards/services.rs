@@ -8,7 +8,7 @@ use chain_providers::ProviderFactory;
 use config_keys::ConfigKey;
 use gem_evm::rpc::{EthereumClient, EthereumProvider};
 use gem_jsonrpc::JsonRpcClient;
-use gem_reqwest::ReqwestClient;
+use gem_reqwest::{ReqwestClient, Service, service_user_agent};
 use primitives::{ChainType, EVMChain};
 use rewards::{AbuseIPDBClient, EvmClientProvider, IpApiClient, IpCheckProvider, TransferRedemptionService, WalletConfig};
 use streamer::{ShutdownReceiver, StreamProducer, StreamProducerQueue};
@@ -63,7 +63,11 @@ impl Services {
             .collect::<Result<HashMap<_, _>, String>>()?;
         let settings = self.settings.clone();
         let client_provider: EvmClientProvider = Arc::new(move |chain: EVMChain| {
-            let client = ReqwestClient::new(ProviderFactory::get_chain_url(chain.to_chain(), &settings), gem_reqwest::builder().build().ok()?);
+            let client = ReqwestClient::new_with_user_agent(
+                ProviderFactory::get_chain_url(chain.to_chain(), &settings),
+                gem_reqwest::builder().build().ok()?,
+                service_user_agent(Service::Consumer, Some("rewards")),
+            );
             Some(EthereumProvider::new_rpc_only(EthereumClient::new(JsonRpcClient::new(client), chain)))
         });
         Ok(TransferRedemptionService::new(wallets, client_provider))

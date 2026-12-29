@@ -35,8 +35,9 @@ impl BalancesChangesRepository for DatabaseClient {
         };
         let asset_ids = changes.iter().map(|change| change.asset_id.to_string()).collect::<HashSet<_>>();
         let assets = asset_rows(self, asset_ids.into_iter().collect())?.into_iter().map(|asset| asset.id).collect::<HashSet<_>>();
-        let changes = changes.into_iter().filter(|change| assets.contains(&change.asset_id.to_string())).collect();
-        let changes = diff::compare(changes, self.get_balance_changes(vec![address.to_string()])?);
+        let is_listed = |change: &AssetBalanceChange| assets.contains(&change.asset_id.to_string());
+        let stored = self.get_balance_changes(vec![address.to_string()])?;
+        let changes = diff::compare(changes.into_iter().filter(is_listed).collect(), stored.into_iter().filter(is_listed).collect());
         let deleted = changes.missing.into_iter().try_fold(0, |deleted, change| {
             let key = (wallet_address.id, AssetId::from(change.asset_id), DateTimeRow::from(change.created_at));
             Ok::<_, DatabaseError>(deleted + diesel::delete(balances_changes::table.find(key)).execute(&mut self.connection)?)
@@ -49,7 +50,7 @@ impl BalancesChangesRepository for DatabaseClient {
 
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
-    use primitives::{Asset, AssetBalanceChange, Chain};
+    use primitives::{Asset, AssetBalanceChange, AssetId, Chain};
 
     use crate::{AssetsRepository, BalancesChangesRepository, ChainsRepository, Database, DatabaseError, WalletsRepository};
 
@@ -60,8 +61,14 @@ mod database_integration_tests {
         let received = AssetBalanceChange::mock(asset.id.clone(), 100, 1_700_000_000);
         let sent = AssetBalanceChange::mock(asset.id.clone(), -60, 1_700_086_400);
         let corrected = AssetBalanceChange::mock(asset.id.clone(), -70, 1_700_086_400);
-        let unknown_asset = AssetBalanceChange::mock(Asset::mock_eth().id, 100, 1_700_000_000);
-        let updates = vec![vec![received.clone(), unknown_asset, sent], vec![received.clone(), corrected.clone()], vec![received.clone(), corrected.clone()], vec![corrected.clone()]];
+        let unknown_asset = AssetBalanceChange::mock(AssetId::from_token(Chain::Bitcoin, "unknown"), 100, 1_700_000_000);
+        let updates = vec![
+            vec![received.clone(), unknown_asset, sent],
+            vec![received.clone(), corrected.clone()],
+            vec![received.clone(), corrected.clone()],
+            vec![corrected.clone()],
+            vec![],
+        ];
 
         let (unknown_address, writes, stored) = Database::mock()
             .run(move |client| -> Result<_, DatabaseError> {
@@ -76,7 +83,11 @@ mod database_integration_tests {
             .unwrap();
 
         assert_eq!(unknown_address, 0);
-        assert_eq!(writes, vec![2, 2, 0, 1], "only what changed is written, and an asset Gem does not list is left out");
+        assert_eq!(
+            writes,
+            vec![2, 2, 0, 1, 0],
+            "only what changed is written, an asset Gem does not list is left out, and an asset missing from the answer keeps its history"
+        );
         assert_eq!(stored, vec![corrected]);
     }
 }

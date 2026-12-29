@@ -7,6 +7,8 @@ mod notification_mock;
 pub mod parser_state_mock;
 #[cfg(test)]
 mod price_mock;
+#[cfg(all(test, feature = "database_integration_tests"))]
+pub mod rewards_user_mock;
 #[cfg(test)]
 mod scan_address_mock;
 pub mod tag_mock;

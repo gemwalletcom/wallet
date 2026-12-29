@@ -1,7 +1,7 @@
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
 use primitives::{
-    Asset, AssetId, TransactionSwapMetadata, TransactionSwapReferralFee,
+    Asset, AssetId, TransactionAssetValue, TransactionSwapMetadata,
     known_assets::{HYPERCORE_PERPETUAL_USDC, HYPERCORE_SPOT_USDC},
     swap::{EVM_REFERRAL_ADDRESS, HUNDRED_PERCENT_IN_BPS, SOLANA_REFERRAL_ADDRESS, SUI_REFERRAL_ADDRESS},
 };
@@ -40,7 +40,7 @@ impl MayanTransactionResult {
         Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Mayan).with_referral_fee(referral_fee))
     }
 
-    fn referral_fee(&self, from_asset: &AssetId, from_value: &BigUint, to_asset: &AssetId, to_value: &BigUint) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(&self, from_asset: &AssetId, from_value: &BigUint, to_asset: &AssetId, to_value: &BigUint) -> Option<TransactionAssetValue> {
         let referrer = self.referrer_address.as_deref()?;
         if ![EVM_REFERRAL_ADDRESS, SOLANA_REFERRAL_ADDRESS, SUI_REFERRAL_ADDRESS].iter().any(|address| address.eq_ignore_ascii_case(referrer)) {
             return None;
@@ -53,7 +53,7 @@ impl MayanTransactionResult {
             }
             _ => (from_asset.clone(), bps_of(from_value, referrer_bps)),
         };
-        Some(TransactionSwapReferralFee { asset_id, value })
+        Some(TransactionAssetValue { asset_id, value })
     }
 }
 
@@ -167,7 +167,7 @@ mod tests {
                 None,
             ),
         ] {
-            let referral_fee = referral_fee.map(|(asset_id, value)| TransactionSwapReferralFee { asset_id, value: value.parse().unwrap() });
+            let referral_fee = referral_fee.map(|(asset_id, value)| TransactionAssetValue { asset_id, value: value.parse().unwrap() });
             assert_eq!(
                 map_swap_result(&result(json), None),
                 SwapResult {
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn test_map_swap_result_with_output_token_decimals() {
         let grass = result(include_str!("test/base_usdc_to_grass_swift.json"));
-        assert_eq!(map_swap_result(&grass, Some(8)).metadata.unwrap().to_value, "442972740000".parse::<BigUint>().unwrap());
+        assert_eq!(map_swap_result(&grass, Some(8)).metadata.unwrap().to.value, "442972740000".parse::<BigUint>().unwrap());
 
         let usdt = result(include_str!("test/eth_to_arbitrum_usdt_swift_v1_decimal_output.json"));
 
@@ -196,7 +196,7 @@ mod tests {
                     "4696204".parse().unwrap(),
                     SwapperProvider::Mayan
                 )
-                .with_referral_fee(Some(TransactionSwapReferralFee {
+                .with_referral_fee(Some(TransactionAssetValue {
                     asset_id: ARBITRUM_USDT_ASSET_ID.clone(),
                     value: "23718".parse().unwrap(),
                 }))
@@ -210,12 +210,10 @@ mod tests {
         assert_eq!(
             map_swap_result(&result, Some(18)).metadata,
             Some(
-                TransactionSwapMetadata::new(ETHEREUM_USDT_ASSET_ID.clone(), "280000000".parse().unwrap(), to_asset.clone(), "447930094673253720688".parse().unwrap(), SwapperProvider::Mayan).with_referral_fee(Some(
-                    TransactionSwapReferralFee {
-                        asset_id: to_asset,
-                        value: "2262273205420473336".parse().unwrap(),
-                    }
-                ))
+                TransactionSwapMetadata::new(ETHEREUM_USDT_ASSET_ID.clone(), "280000000".parse().unwrap(), to_asset.clone(), "447930094673253720688".parse().unwrap(), SwapperProvider::Mayan).with_referral_fee(Some(TransactionAssetValue {
+                    asset_id: to_asset,
+                    value: "2262273205420473336".parse().unwrap(),
+                }))
             )
         );
     }
@@ -228,7 +226,7 @@ mod tests {
         assert_eq!(refunded.status, SwapStatus::Refunded);
         let metadata = refunded.metadata.unwrap();
         assert_eq!(
-            (metadata.to_asset, metadata.to_value),
+            (metadata.to.asset_id, metadata.to.value),
             (Chain::Solana.as_asset_id(), BigUint::from(501_325_950u64)),
             "a refund keeps the asset it was meant to reach"
         );

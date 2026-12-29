@@ -7,9 +7,8 @@ use crate::{CacheKey, CacherClient};
 pub enum ThrottledTask<'a> {
     FetchAssets { asset_id: &'a str },
     FetchNftAsset { asset_id: &'a str },
-    FetchTransaction { chain: &'a str, hash: &'a str },
     FetchCoinAddresses { chain: &'a str, address: &'a str },
-    FetchBalanceChanges { wallet_id: i32 },
+    FetchBalanceChanges { chain: &'a str, address: &'a str },
     FetchTokenAddresses { chain: &'a str, address: &'a str },
     FetchNftAssetsAddresses { chain: &'a str, address: &'a str },
     FetchAddressTransactions { chain: &'a str, address: &'a str },
@@ -23,9 +22,8 @@ impl<'a> ThrottledTask<'a> {
         match self {
             Self::FetchAssets { asset_id } => CacheKey::FetchAssets(asset_id),
             Self::FetchNftAsset { asset_id } => CacheKey::FetchNftAsset(asset_id),
-            Self::FetchTransaction { chain, hash } => CacheKey::FetchTransaction(chain, hash),
             Self::FetchCoinAddresses { chain, address } => CacheKey::FetchCoinAddresses(chain, address),
-            Self::FetchBalanceChanges { wallet_id } => CacheKey::FetchBalanceChanges(wallet_id),
+            Self::FetchBalanceChanges { chain, address } => CacheKey::FetchBalanceChanges(chain, address),
             Self::FetchTokenAddresses { chain, address } => CacheKey::FetchTokenAddresses(chain, address),
             Self::FetchNftAssetsAddresses { chain, address } => CacheKey::FetchNftAssetsAddresses(chain, address),
             Self::FetchAddressTransactions { chain, address } => CacheKey::FetchAddressTransactions(chain, address),

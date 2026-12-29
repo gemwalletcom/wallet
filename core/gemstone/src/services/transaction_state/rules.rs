@@ -5,7 +5,7 @@ use crate::payment::payment_record_hash;
 use crate::services::collections::unique;
 
 pub fn destination_chain(transaction: &Transaction, state: TransactionState) -> Option<Chain> {
-    (state == TransactionState::InTransit).then(|| transaction.swap_metadata().map(|metadata| metadata.to_asset.chain)).flatten()
+    (state == TransactionState::InTransit).then(|| transaction.swap_metadata().map(|metadata| metadata.to.asset_id.chain)).flatten()
 }
 
 pub fn poll_configuration(transaction: &Transaction) -> JobConfiguration {
@@ -68,24 +68,33 @@ pub fn state_update(state: TransactionState, changes: &[TransactionChange], tran
             TransactionChange::NetworkFee(fee) => update.fee = Some(fee.clone()),
             TransactionChange::Value(value) => update.value = Some(value.clone()),
             TransactionChange::BlockNumber(number) => update.block_number = Some(number.clone()),
-            TransactionChange::Metadata(metadata) => update.metadata = Some(metadata_json(metadata)?),
+            TransactionChange::Metadata(metadata) => update.metadata = Some(metadata_value(metadata)?.to_string()),
             TransactionChange::ConfirmationEtaSeconds(seconds) => update.confirmation_eta_seconds = Some(*seconds),
             TransactionChange::HashChange { .. } => {}
         }
     }
-    if let Some(metadata) = &update.metadata {
-        let mut updated = transaction.clone();
-        updated.metadata = Some(serde_json::from_str(metadata)?);
-        update.asset_ids = Some(updated.asset_ids());
+    if update.metadata.is_some() {
+        update.asset_ids = Some(updated_transaction(transaction.clone(), changes)?.asset_ids());
     }
     Ok(update)
 }
 
-fn metadata_json(metadata: &TransactionMetadata) -> Result<String, serde_json::Error> {
+pub fn updated_transaction(transaction: Transaction, changes: &[TransactionChange]) -> Result<Transaction, serde_json::Error> {
+    let metadata = changes.iter().find_map(|change| match change {
+        TransactionChange::Metadata(metadata) => Some(metadata_value(metadata)),
+        _ => None,
+    });
+    Ok(Transaction {
+        metadata: metadata.transpose()?.or(transaction.metadata),
+        ..transaction
+    })
+}
+
+fn metadata_value(metadata: &TransactionMetadata) -> Result<serde_json::Value, serde_json::Error> {
     match metadata {
-        TransactionMetadata::Swap(swap) => serde_json::to_string(swap),
-        TransactionMetadata::Perpetual(perpetual) => serde_json::to_string(perpetual),
-        TransactionMetadata::Payment(payment) => serde_json::to_string(payment),
+        TransactionMetadata::Swap(swap) => serde_json::to_value(swap),
+        TransactionMetadata::Perpetual(perpetual) => serde_json::to_value(perpetual),
+        TransactionMetadata::Payment(payment) => serde_json::to_value(payment),
     }
 }
 
@@ -104,13 +113,21 @@ pub fn pending_nonces(pending: &[GemPendingTransaction], chain: Chain, sender: &
 }
 
 pub fn assets_to_enable(transactions: &[Transaction]) -> Vec<AssetId> {
-    unique(transactions.iter().flat_map(Transaction::asset_ids).filter(|asset_id| asset_id.chain != Chain::HyperCore))
+    enableable_assets(transactions.iter().flat_map(Transaction::asset_ids))
+}
+
+pub fn refund_assets_to_enable(transaction: &Transaction) -> Vec<AssetId> {
+    enableable_assets(transaction.refund_asset_id().into_iter())
+}
+
+fn enableable_assets(asset_ids: impl Iterator<Item = AssetId>) -> Vec<AssetId> {
+    unique(asset_ids.filter(|asset_id| asset_id.chain != Chain::HyperCore))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{PaymentMerchant, SwapProvider, TransactionId, TransactionPaymentMetadata, TransactionSwapMetadata};
+    use primitives::{PaymentMerchant, SwapProvider, TransactionAssetValue, TransactionId, TransactionPaymentMetadata, TransactionSwapMetadata};
     use std::time::Duration;
 
     #[test]
@@ -200,7 +217,7 @@ mod tests {
         transaction.asset_id = AssetId::from_chain(Chain::Ethereum);
         let swap = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Ethereum), 100u32.into(), AssetId::from_chain(Chain::Solana), 200u32.into(), SwapProvider::NearIntents);
 
-        let update = state_update(TransactionState::Confirmed, &[TransactionChange::Metadata(TransactionMetadata::Swap(swap))], &transaction).unwrap();
+        let update = state_update(TransactionState::Confirmed, &[TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(swap)))], &transaction).unwrap();
 
         let mut asset_ids = update.asset_ids.expect("the swap moved two assets");
         asset_ids.sort_by_key(ToString::to_string);
@@ -210,6 +227,31 @@ mod tests {
             None,
             "an update that leaves the metadata alone moves no assets between rows"
         );
+    }
+
+    #[test]
+    fn test_a_refund_moves_the_transaction_to_the_returned_asset() {
+        let refund_asset_id = AssetId::from_token(Chain::Ethereum, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
+        let refund = |asset_id: AssetId| {
+            vec![TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(
+                TransactionSwapMetadata::mock().with_refund(Some(TransactionAssetValue::mock(asset_id))),
+            )))]
+        };
+        let transaction = Transaction {
+            state: TransactionState::InTransit,
+            ..Transaction::mock_swap()
+        };
+
+        let update = state_update(TransactionState::Refunded, &refund(refund_asset_id.clone()), &transaction).unwrap();
+        assert!(update.asset_ids.unwrap().contains(&refund_asset_id), "the returned asset lists the swap");
+
+        let updated = updated_transaction(transaction.clone(), &refund(refund_asset_id.clone())).unwrap();
+        assert_eq!(refund_assets_to_enable(&updated), vec![refund_asset_id.clone()]);
+        assert!(post_processing(&updated, TransactionState::InTransit, TransactionState::Refunded).unwrap().balance_asset_ids.contains(&refund_asset_id));
+
+        let hypercore = updated_transaction(transaction.clone(), &refund(AssetId::from_chain(Chain::HyperCore))).unwrap();
+        assert_eq!(refund_assets_to_enable(&hypercore), vec![]);
+        assert_eq!(refund_assets_to_enable(&transaction), vec![]);
     }
 
     #[test]

@@ -1,27 +1,15 @@
-use primitives::{
-    Transaction, TransactionState, TransactionSwapMetadata, TransactionType,
-    swap::{SwapFailureReason, SwapResult},
-};
+use primitives::{Transaction, TransactionState, TransactionType, swap::SwapResult};
 use storage::TransactionUpdate;
 
-pub fn swap_result_metadata(transaction: &Transaction, metadata: Option<TransactionSwapMetadata>, reason: Option<SwapFailureReason>, preserve_referral_fee: bool) -> Option<serde_json::Value> {
-    let existing_metadata = transaction.swap_metadata();
-    let referral_fee = preserve_referral_fee.then(|| existing_metadata.clone().and_then(|metadata| metadata.referral_fee)).flatten();
-    metadata
-        .or(existing_metadata)
-        .map(|metadata| match (preserve_referral_fee, metadata.referral_fee.is_some()) {
-            (false, _) => metadata.with_referral_fee(None),
-            (true, true) => metadata,
-            (true, false) => metadata.with_referral_fee(referral_fee),
-        })
-        .and_then(|metadata| serde_json::to_value(TransactionSwapMetadata { reason, ..metadata }).ok())
+pub fn swap_result_metadata(transaction: &Transaction, state: TransactionState, result: SwapResult) -> Option<serde_json::Value> {
+    result.merged_metadata(state, transaction.swap_metadata()).and_then(|metadata| serde_json::to_value(metadata).ok())
 }
 
 pub fn transaction_with_swap_result(transaction: Transaction, result: SwapResult) -> Transaction {
     let Some(state) = result.status.transaction_state() else {
         return transaction;
     };
-    let metadata = swap_result_metadata(&transaction, result.metadata, result.reason, result.status.charges_referral_fee());
+    let metadata = swap_result_metadata(&transaction, state, result);
     transaction_with_swap_state(transaction, state, metadata)
 }
 
@@ -48,11 +36,14 @@ pub fn swap_state_updates(transaction: &Transaction, swap_metadata: Option<&serd
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::{AssetId, Chain, SwapProvider, TransactionSwapReferralFee, swap::SwapStatus};
+    use primitives::{
+        AssetId, Chain, SwapProvider, TransactionAssetValue, TransactionSwapMetadata,
+        swap::{SwapFailureReason, SwapStatus},
+    };
 
     #[test]
     fn test_transaction_with_swap_result() {
-        let metadata = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Solana), 1000u32.into(), AssetId::from_chain(Chain::Ethereum), 20u32.into(), SwapProvider::Mayan).with_referral_fee(Some(TransactionSwapReferralFee {
+        let metadata = TransactionSwapMetadata::new(AssetId::from_chain(Chain::Solana), 1000u32.into(), AssetId::from_chain(Chain::Ethereum), 20u32.into(), SwapProvider::Mayan).with_referral_fee(Some(TransactionAssetValue {
             asset_id: AssetId::from_chain(Chain::Solana),
             value: 5u32.into(),
         }));

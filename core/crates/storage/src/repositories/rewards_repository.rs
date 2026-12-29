@@ -2,32 +2,30 @@ use diesel::prelude::*;
 use diesel::result::Error as DieselError;
 use diesel::sql_types::Text;
 use primitives::rewards::RewardStatus as PrimitiveRewardStatus;
-use primitives::{Chain, DAY, DateTime, DurationExt, ReferralLeader, ReferralLeaderboard, RewardEvent, TransactionState as PrimitiveTransactionState};
-use std::time::Duration;
+use primitives::{Chain, DAY, DateTime, ReferralLeader, ReferralLeaderboard, RewardEvent};
 
 use crate::models::{NewRewardEventRow, NewRewardReferralRow, NewRewardsRow, NewUsernameRow, ReferralAttemptRow, RewardEventRow, RewardReferralRow, RewardsRow, UsernameRow};
-use crate::repositories::transactions_repository::{TransactionFilter, transactions_by_wallet_since};
-use crate::repositories::wallets_repository::{device_multicoin_wallet_ids, device_rows_by_wallet_id, first_subscription_date_by_wallet_id, wallet_row_by_id};
+use crate::repositories::transactions_repository::confirmed_transactions_count_since;
+use crate::repositories::wallets_repository::{device_multicoin_wallet_ids, first_subscription_dates, last_activity_date, wallet_row_by_id};
+use crate::repositories::{Condition, QueryFilter, matching};
 use crate::sql_types::{DateTimeRow, RewardEventType, RewardStatus, UsernameStatus};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
 #[derive(Debug, Clone)]
-enum ReferralUpdate {
-    VerifiedAt(DateTime),
-}
-
-#[derive(Debug, Clone)]
-enum RewardsUpdate {
-    Status(RewardStatus),
-    VerifyAfter(DateTime),
-    ClearVerifyAfter,
-}
-
-#[derive(Debug, Clone)]
 pub enum RewardsFilter {
-    Username(String),
     Statuses(Vec<PrimitiveRewardStatus>),
 }
+
+impl QueryFilter<crate::schema::rewards::table> for RewardsFilter {
+    fn condition(self) -> Condition<crate::schema::rewards::table> {
+        use crate::schema::rewards::dsl::*;
+        match self {
+            RewardsFilter::Statuses(values) => Box::new(status.eq_any(values.into_iter().map(RewardStatus::from).collect::<Vec<_>>())),
+        }
+    }
+}
+
+const LEADERBOARD_LIMIT: i64 = 10;
 
 diesel::define_sql_function!(fn lower(x: Text) -> Text);
 
@@ -73,28 +71,15 @@ fn get_referral_by_username(client: &mut DatabaseClient, username: &str) -> Resu
         .optional()
 }
 
-fn update_referral(client: &mut DatabaseClient, referral_id: i32, update: ReferralUpdate) -> Result<usize, DieselError> {
+fn set_referral_verified(client: &mut DatabaseClient, referral_id: i32, referrer_username: &str, referrer_status: &PrimitiveRewardStatus, referred_username: &str) -> Result<Vec<RewardEventRow>, DatabaseError> {
     use crate::schema::rewards_referrals::dsl;
-    match update {
-        ReferralUpdate::VerifiedAt(timestamp) => diesel::update(dsl::rewards_referrals.find(referral_id).filter(dsl::verified_at.is_null()))
-            .set(dsl::verified_at.eq(DateTimeRow::from(timestamp)))
-            .execute(&mut client.connection),
+    let updated = diesel::update(dsl::rewards_referrals.find(referral_id).filter(dsl::verified_at.is_null()))
+        .set(dsl::verified_at.eq(DateTimeRow::from(DateTime::now())))
+        .execute(&mut client.connection)?;
+    if updated == 0 {
+        return Ok(vec![]);
     }
-}
-
-fn add_referral_attempt(client: &mut DatabaseClient, attempt: ReferralAttemptRow) -> Result<(), DieselError> {
-    use crate::schema::rewards_referral_attempts::dsl;
-    diesel::insert_into(dsl::rewards_referral_attempts).values(&attempt).execute(&mut client.connection)?;
-    Ok(())
-}
-
-fn count_referrals_since(client: &mut DatabaseClient, referrer_username: &str, since: DateTime) -> Result<i64, DieselError> {
-    use crate::schema::rewards_referrals::dsl;
-    dsl::rewards_referrals
-        .filter(dsl::referrer_username.eq(referrer_username))
-        .filter(dsl::created_at.ge(DateTimeRow::from(since)))
-        .count()
-        .get_result(&mut client.connection)
+    add_referral_verified_events(client, referrer_username, referrer_status, referred_username)
 }
 
 fn get_username(client: &mut DatabaseClient, lookup: UsernameLookup) -> Result<UsernameRow, diesel::result::Error> {
@@ -105,75 +90,32 @@ fn get_username(client: &mut DatabaseClient, lookup: UsernameLookup) -> Result<U
     }
 }
 
-fn create_username(client: &mut DatabaseClient, username: NewUsernameRow) -> Result<UsernameRow, diesel::result::Error> {
-    use crate::schema::usernames::dsl;
-    diesel::insert_into(dsl::usernames).values(&username).returning(UsernameRow::as_returning()).get_result(&mut client.connection)
-}
-
-fn update_username(client: &mut DatabaseClient, wallet_id: i32, new_username: &str) -> Result<UsernameRow, diesel::result::Error> {
-    use crate::schema::usernames::dsl;
-    diesel::update(dsl::usernames.filter(dsl::wallet_id.eq(wallet_id)))
-        .set(dsl::username.eq(new_username))
-        .returning(UsernameRow::as_returning())
-        .get_result(&mut client.connection)
-}
-
-pub(crate) fn get_rewards_by_filter(client: &mut DatabaseClient, filters: Vec<RewardsFilter>) -> Result<Vec<RewardsRow>, DieselError> {
+fn set_rewards_verification(client: &mut DatabaseClient, username: &str, status: RewardStatus, verify_after: Option<DateTime>) -> Result<(), DatabaseError> {
     use crate::schema::rewards::dsl;
-    let mut query = dsl::rewards.into_boxed();
-
-    for filter in filters {
-        match filter {
-            RewardsFilter::Username(username) => {
-                query = query.filter(dsl::username.eq(username));
-            }
-            RewardsFilter::Statuses(statuses) => {
-                query = query.filter(dsl::status.eq_any(statuses.into_iter().map(RewardStatus::from).collect::<Vec<_>>()));
-            }
-        }
-    }
-
-    query.select(RewardsRow::as_select()).load(&mut client.connection)
+    diesel::update(dsl::rewards.filter(dsl::username.eq(username)))
+        .set((dsl::status.eq(status), dsl::verify_after.eq(verify_after.map(DateTimeRow::from))))
+        .execute(&mut client.connection)?;
+    Ok(())
 }
 
-fn create_rewards(client: &mut DatabaseClient, rewards: NewRewardsRow) -> Result<RewardsRow, DieselError> {
-    use crate::schema::rewards::dsl;
-    diesel::insert_into(dsl::rewards).values(&rewards).returning(RewardsRow::as_returning()).get_result(&mut client.connection)
-}
-
-fn update_rewards(client: &mut DatabaseClient, username: &str, update: RewardsUpdate) -> Result<usize, DieselError> {
-    use crate::schema::rewards::dsl;
-    let target = dsl::rewards.filter(dsl::username.eq(username));
-    match update {
-        RewardsUpdate::Status(status) => diesel::update(target).set(dsl::status.eq(status)).execute(&mut client.connection),
-        RewardsUpdate::VerifyAfter(dt) => diesel::update(target).set(dsl::verify_after.eq(DateTimeRow::from(dt))).execute(&mut client.connection),
-        RewardsUpdate::ClearVerifyAfter => diesel::update(target).set(dsl::verify_after.eq(None::<DateTimeRow>)).execute(&mut client.connection),
-    }
-}
-
-fn add_event(client: &mut DatabaseClient, new_event: NewRewardEventRow, points: i32) -> Result<RewardEventRow, DieselError> {
+fn add_event(client: &mut DatabaseClient, username: &str, event_type: RewardEventType) -> Result<RewardEventRow, DieselError> {
     use crate::schema::{rewards, rewards_events};
     use diesel::Connection;
 
-    if points < 0 {
-        return Err(DieselError::RollbackTransaction);
-    }
-
+    let points = event_type.points();
     client.connection.transaction(|conn| {
-        let event = diesel::insert_into(rewards_events::table).values(&new_event).returning(RewardEventRow::as_returning()).get_result(conn)?;
+        let event = diesel::insert_into(rewards_events::table)
+            .values(NewRewardEventRow { username: username.to_string(), event_type })
+            .returning(RewardEventRow::as_returning())
+            .get_result(conn)?;
 
-        diesel::update(rewards::table.filter(rewards::username.eq(&new_event.username)))
+        diesel::update(rewards::table.filter(rewards::username.eq(username)))
             .set(rewards::points.eq(rewards::points + points))
             .returning(rewards::username)
             .get_result::<String>(conn)?;
 
         Ok(event)
     })
-}
-
-fn get_event(client: &mut DatabaseClient, event_id: i32) -> Result<RewardEventRow, DieselError> {
-    use crate::schema::rewards_events::dsl;
-    dsl::rewards_events.filter(dsl::id.eq(event_id)).select(RewardEventRow::as_select()).first(&mut client.connection)
 }
 
 fn get_top_referrers_since(client: &mut DatabaseClient, event_types: &[RewardEventType], since: DateTime, limit: i64) -> Result<Vec<(String, i64)>, DieselError> {
@@ -193,45 +135,8 @@ fn get_top_referrers_since(client: &mut DatabaseClient, event_types: &[RewardEve
         .load(&mut client.connection)
 }
 
-fn disable_rewards(client: &mut DatabaseClient, username: &str, reason: &str, comment: &str) -> Result<i32, DieselError> {
-    use crate::schema::{rewards, rewards_events};
-    use diesel::Connection;
-
-    client.connection.transaction(|conn| {
-        diesel::update(rewards::table.filter(rewards::username.eq(username)))
-            .set((rewards::status.eq(RewardStatus::Disabled), rewards::disable_reason.eq(reason), rewards::comment.eq(comment)))
-            .execute(conn)?;
-
-        let event_id = diesel::insert_into(rewards_events::table)
-            .values(NewRewardEventRow {
-                username: username.to_string(),
-                event_type: RewardEventType::Disabled,
-            })
-            .returning(rewards_events::id)
-            .get_result(conn)?;
-
-        Ok(event_id)
-    })
-}
-
-fn create_username_and_rewards(client: &mut DatabaseClient, wallet_id: i32, address: &str, device_id: i32) -> Result<RewardsRow, DatabaseError> {
-    create_username(
-        client,
-        NewUsernameRow {
-            username: address.to_string(),
-            wallet_id,
-            status: UsernameStatus::Unverified,
-        },
-    )?;
-    Ok(create_rewards(client, NewRewardsRow::new(address.to_string(), device_id))?)
-}
-
-fn find_username(client: &mut DatabaseClient, lookup: UsernameLookup<'_>) -> Result<Option<UsernameRow>, DatabaseError> {
-    match get_username(client, lookup) {
-        Ok(username) => Ok(Some(username)),
-        Err(diesel::result::Error::NotFound) => Ok(None),
-        Err(error) => Err(error.into()),
-    }
+fn find_username(client: &mut DatabaseClient, lookup: UsernameLookup<'_>) -> Result<Option<UsernameRow>, DieselError> {
+    get_username(client, lookup).optional()
 }
 
 fn require_username(client: &mut DatabaseClient, lookup: UsernameLookup<'_>) -> Result<UsernameRow, DatabaseError> {
@@ -242,14 +147,13 @@ fn require_username(client: &mut DatabaseClient, lookup: UsernameLookup<'_>) -> 
 }
 
 pub(crate) fn require_rewards(client: &mut DatabaseClient, username: &str) -> Result<RewardsRow, DatabaseError> {
-    get_rewards_by_filter(client, vec![RewardsFilter::Username(username.to_string())])?
-        .into_iter()
-        .next()
+    use crate::schema::rewards::dsl;
+    dsl::rewards
+        .find(username)
+        .select(RewardsRow::as_select())
+        .first(&mut client.connection)
+        .optional()?
         .ok_or_else(|| DatabaseError::not_found("Rewards", username.to_string()))
-}
-
-fn require_reward_event(client: &mut DatabaseClient, event_id: i32) -> Result<RewardEventRow, DatabaseError> {
-    get_event(client, event_id).or_not_found_internal(event_id.to_string())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -332,126 +236,14 @@ impl From<RewardsRow> for RewardsRecord {
     }
 }
 
-fn referred_username(client: &mut DatabaseClient, wallet_id: i32) -> Result<String, DatabaseError> {
-    match find_username(client, UsernameLookup::WalletId(wallet_id))? {
-        Some(username) => Ok(username.username),
-        None => {
-            let wallet = wallet_row_by_id(client, wallet_id)?;
-            Ok(wallet.wallet_id.address().to_string())
-        }
-    }
+fn add_referral_verified_events(client: &mut DatabaseClient, referrer_username: &str, referrer_status: &PrimitiveRewardStatus, referred_username: &str) -> Result<Vec<RewardEventRow>, DatabaseError> {
+    let referrer_event = (*referrer_status != PrimitiveRewardStatus::Attribution).then_some((referrer_username, RewardEventType::InviteNew));
+    let events = referrer_event.into_iter().chain([(referred_username, RewardEventType::Joined)]);
+    Ok(events.map(|(username, event_type)| add_event(client, username, event_type)).collect::<Result<Vec<_>, _>>()?)
 }
 
-fn ensure_wallet_reward_identity(client: &mut DatabaseClient, wallet_id: i32, device_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
-    let wallet_address = wallet_row_by_id(client, wallet_id)?.wallet_id.address().to_string();
-
-    let username = match find_username(client, UsernameLookup::WalletId(wallet_id))? {
-        Some(username) => {
-            if require_rewards(client, &username.username).is_err() {
-                create_rewards(client, NewRewardsRow::new(username.username.clone(), device_id))?;
-            }
-            username.username
-        }
-        None => {
-            create_username_and_rewards(client, wallet_id, &wallet_address, device_id)?;
-            require_username(client, UsernameLookup::WalletId(wallet_id))?.username
-        }
-    };
-    Ok(RewardIdentityRecord { username, wallet_address })
-}
-
-fn add_referral_verified_event_rows(client: &mut DatabaseClient, referrer_username: &str, referrer_status: &PrimitiveRewardStatus, referred_username: &str) -> Result<Vec<RewardEventRow>, DatabaseError> {
-    let mut events = Vec::new();
-    if *referrer_status != PrimitiveRewardStatus::Attribution {
-        events.push(add_event(
-            client,
-            NewRewardEventRow {
-                username: referrer_username.to_string(),
-                event_type: RewardEventType::InviteNew,
-            },
-            RewardEventType::InviteNew.points(),
-        )?);
-    }
-
-    let referred_event = add_event(
-        client,
-        NewRewardEventRow {
-            username: referred_username.to_string(),
-            event_type: RewardEventType::Joined,
-        },
-        RewardEventType::Joined.points(),
-    )?;
-    events.push(referred_event);
-
-    Ok(events)
-}
-
-fn add_referral_verified_events(client: &mut DatabaseClient, referrer_username: &str, referrer_status: &PrimitiveRewardStatus, referred_username: &str) -> Result<Vec<RewardEvent>, DatabaseError> {
-    Ok(add_referral_verified_event_rows(client, referrer_username, referrer_status, referred_username)?
-        .into_iter()
-        .map(|event| event.as_primitive())
-        .collect())
-}
-
-fn add_referral_pending_events(client: &mut DatabaseClient, referrer_username: &str, referrer_status: &PrimitiveRewardStatus) -> Result<Vec<RewardEvent>, DatabaseError> {
-    if *referrer_status == PrimitiveRewardStatus::Attribution {
-        return Ok(vec![]);
-    }
-    let event = add_event(
-        client,
-        NewRewardEventRow {
-            username: referrer_username.to_string(),
-            event_type: RewardEventType::InvitePending,
-        },
-        RewardEventType::InvitePending.points(),
-    )?;
-    Ok(vec![event.as_primitive()])
-}
-
-fn add_referral_with_events(
-    client: &mut DatabaseClient,
-    referrer_username: &str,
-    referred_username: &str,
-    device_id: i32,
-    risk_signal_id: Option<i32>,
-    verified_at: Option<DateTime>,
-    referrer_status: &PrimitiveRewardStatus,
-) -> Result<Vec<RewardEvent>, DatabaseError> {
-    add_referral(
-        client,
-        NewRewardReferralRow {
-            referrer_username: referrer_username.to_string(),
-            referred_username: referred_username.to_string(),
-            referred_device_id: device_id,
-            risk_signal_id,
-            verified_at: verified_at.map(Into::into),
-        },
-    )?;
-
-    if verified_at.is_some() {
-        add_referral_verified_events(client, referrer_username, referrer_status, referred_username)
-    } else {
-        add_referral_pending_events(client, referrer_username, referrer_status)
-    }
-}
-
-fn complete_referral(client: &mut DatabaseClient, referred_username: &str) -> Result<Vec<i32>, DatabaseError> {
-    let Some(referral) = get_referral_by_username(client, referred_username)? else {
-        return Ok(vec![]);
-    };
-
-    if referral.verified_at.is_some() {
-        return Ok(vec![]);
-    }
-
-    if update_referral(client, referral.id, ReferralUpdate::VerifiedAt(DateTime::now()))? == 0 {
-        return Ok(vec![]);
-    }
-    let referrer_status = *require_rewards(client, &referral.referrer_username)?.status;
-    Ok(add_referral_verified_event_rows(client, &referral.referrer_username, &referrer_status, referred_username)?
-        .into_iter()
-        .map(|event| event.id)
-        .collect())
+fn reward_events(rows: Vec<RewardEventRow>) -> Vec<RewardEvent> {
+    rows.iter().map(RewardEventRow::as_primitive).collect()
 }
 
 pub trait RewardsRepository {
@@ -495,7 +287,8 @@ impl RewardsRepository for DatabaseClient {
     }
 
     fn get_reward_event(&mut self, event_id: i32) -> Result<RewardEvent, DatabaseError> {
-        let event = require_reward_event(self, event_id)?;
+        use crate::schema::rewards_events::dsl;
+        let event = dsl::rewards_events.find(event_id).select(RewardEventRow::as_select()).first(&mut self.connection).or_not_found_internal(event_id.to_string())?;
         Ok(event.as_primitive())
     }
 
@@ -506,21 +299,35 @@ impl RewardsRepository for DatabaseClient {
     }
 
     fn get_or_add_reward_identity(&mut self, wallet_id: i32, device_id: i32) -> Result<RewardIdentityRecord, DatabaseError> {
-        ensure_wallet_reward_identity(self, wallet_id, device_id)
+        let wallet_address = wallet_row_by_id(self, wallet_id)?.wallet_id.address().to_string();
+        let username = match find_username(self, UsernameLookup::WalletId(wallet_id))? {
+            Some(username) => username.username,
+            None => {
+                diesel::insert_into(crate::schema::usernames::table)
+                    .values(NewUsernameRow {
+                        username: wallet_address.clone(),
+                        wallet_id,
+                        status: UsernameStatus::Unverified,
+                    })
+                    .execute(&mut self.connection)?;
+                wallet_address.clone()
+            }
+        };
+        diesel::insert_into(crate::schema::rewards::table)
+            .values(NewRewardsRow::new(username.clone(), device_id))
+            .on_conflict_do_nothing()
+            .execute(&mut self.connection)?;
+        Ok(RewardIdentityRecord { username, wallet_address })
     }
 
     fn set_username(&mut self, wallet_id: i32, username: &str) -> Result<i32, DatabaseError> {
-        update_username(self, wallet_id, username).or_not_found_internal(wallet_id.to_string())?;
-
-        let event = add_event(
-            self,
-            NewRewardEventRow {
-                username: username.to_string(),
-                event_type: RewardEventType::CreateUsername,
-            },
-            RewardEventType::CreateUsername.points(),
-        )?;
-        Ok(event.id)
+        use crate::schema::usernames::dsl;
+        diesel::update(dsl::usernames.filter(dsl::wallet_id.eq(wallet_id)))
+            .set(dsl::username.eq(username))
+            .returning(UsernameRow::as_returning())
+            .get_result(&mut self.connection)
+            .or_not_found_internal(wallet_id.to_string())?;
+        Ok(add_event(self, username, RewardEventType::CreateUsername)?.id)
     }
 
     fn get_referral_code(&mut self, code: &str) -> Result<Option<String>, DatabaseError> {
@@ -546,13 +353,15 @@ impl RewardsRepository for DatabaseClient {
     }
 
     fn get_referral_use_facts(&mut self, wallet_id: i32, device_id: i32) -> Result<ReferralUseFactsRecord, DatabaseError> {
-        let referred_username = referred_username(self, wallet_id)?;
+        let referred_username = match find_username(self, UsernameLookup::WalletId(wallet_id))? {
+            Some(username) => username.username,
+            None => wallet_row_by_id(self, wallet_id)?.wallet_id.address().to_string(),
+        };
         let referred_status = self.get_rewards_verification(&referred_username).ok().map(|verification| verification.status);
-        let wallet_first_subscription_at = first_subscription_date_by_wallet_id(self, wallet_id)?;
-        let device_wallets = device_multicoin_wallet_ids(self, device_id, Chain::Ethereum)?
-            .into_iter()
-            .map(|wallet_id| Ok((wallet_id, first_subscription_date_by_wallet_id(self, wallet_id)?)))
-            .collect::<Result<Vec<_>, DatabaseError>>()?;
+        let device_wallet_ids = device_multicoin_wallet_ids(self, device_id, Chain::Ethereum)?;
+        let first_subscriptions = first_subscription_dates(self, [device_wallet_ids.clone(), vec![wallet_id]].concat())?;
+        let wallet_first_subscription_at = first_subscriptions.get(&wallet_id).copied();
+        let device_wallets = device_wallet_ids.into_iter().map(|wallet_id| (wallet_id, first_subscriptions.get(&wallet_id).copied())).collect();
         let device_referral = get_referral_by_referred_device_id(self, device_id)?.map(ReferralRecord::from);
         Ok(ReferralUseFactsRecord {
             referred_username,
@@ -568,22 +377,15 @@ impl RewardsRepository for DatabaseClient {
     }
 
     fn delete_rewards_verification_delay(&mut self, username: &str) -> Result<(), DatabaseError> {
-        update_rewards(self, username, RewardsUpdate::Status(RewardStatus::Unverified))?;
-        update_rewards(self, username, RewardsUpdate::ClearVerifyAfter)?;
-        Ok(())
+        set_rewards_verification(self, username, RewardStatus::Unverified, None)
     }
 
     fn set_rewards_verification_delay(&mut self, username: &str, verify_after: DateTime) -> Result<(), DatabaseError> {
-        update_rewards(self, username, RewardsUpdate::VerifyAfter(verify_after))?;
-        update_rewards(self, username, RewardsUpdate::Status(RewardStatus::Pending))?;
-        Ok(())
+        set_rewards_verification(self, username, RewardStatus::Pending, Some(verify_after))
     }
 
     fn update_referral_verified(&mut self, referral_id: i32, referrer_username: &str, referrer_status: &PrimitiveRewardStatus, referred_username: &str) -> Result<Vec<RewardEvent>, DatabaseError> {
-        if update_referral(self, referral_id, ReferralUpdate::VerifiedAt(DateTime::now()))? == 0 {
-            return Ok(vec![]);
-        }
-        add_referral_verified_events(self, referrer_username, referrer_status, referred_username)
+        Ok(reward_events(set_referral_verified(self, referral_id, referrer_username, referrer_status, referred_username)?))
     }
 
     fn add_referral(
@@ -595,20 +397,37 @@ impl RewardsRepository for DatabaseClient {
         verified_at: Option<DateTime>,
         referrer_status: &PrimitiveRewardStatus,
     ) -> Result<Vec<RewardEvent>, DatabaseError> {
-        add_referral_with_events(self, referrer_username, referred_username, device_id, risk_signal_id, verified_at, referrer_status)
+        add_referral(
+            self,
+            NewRewardReferralRow {
+                referrer_username: referrer_username.to_string(),
+                referred_username: referred_username.to_string(),
+                referred_device_id: device_id,
+                risk_signal_id,
+                verified_at: verified_at.map(Into::into),
+            },
+        )?;
+
+        let events = if verified_at.is_some() {
+            add_referral_verified_events(self, referrer_username, referrer_status, referred_username)?
+        } else if *referrer_status != PrimitiveRewardStatus::Attribution {
+            vec![add_event(self, referrer_username, RewardEventType::InvitePending)?]
+        } else {
+            vec![]
+        };
+        Ok(reward_events(events))
     }
 
     fn add_referral_attempt(&mut self, referrer_username: &str, wallet_id: i32, device_id: i32, risk_signal_id: Option<i32>, reason: &str) -> Result<(), DatabaseError> {
-        add_referral_attempt(
-            self,
-            ReferralAttemptRow {
+        diesel::insert_into(crate::schema::rewards_referral_attempts::table)
+            .values(ReferralAttemptRow {
                 referrer_username: referrer_username.to_string(),
                 wallet_id,
                 device_id,
                 risk_signal_id,
                 reason: reason.to_string(),
-            },
-        )?;
+            })
+            .execute(&mut self.connection)?;
         Ok(())
     }
 
@@ -629,36 +448,49 @@ impl RewardsRepository for DatabaseClient {
     }
 
     fn get_referrals_count_since(&mut self, referrer_username: &str, since: DateTime) -> Result<i64, DatabaseError> {
-        Ok(count_referrals_since(self, referrer_username, since)?)
+        use crate::schema::rewards_referrals::dsl;
+        Ok(dsl::rewards_referrals
+            .filter(dsl::referrer_username.eq(referrer_username))
+            .filter(dsl::created_at.ge(DateTimeRow::from(since)))
+            .count()
+            .get_result(&mut self.connection)?)
     }
 
     fn get_rewards_leaderboard(&mut self) -> Result<ReferralLeaderboard, DatabaseError> {
-        let current = DateTime::now();
-        let limit = 10;
-        let invite_types = [RewardEventType::InviteNew];
-        let points_per_referral = RewardEventType::InviteNew.points() as i64;
-
-        let map_entry = |(username, referrals): (String, i64)| ReferralLeader {
-            username,
-            referrals: referrals as i32,
-            points: (referrals * points_per_referral) as i32,
+        let points_per_referral = i64::from(RewardEventType::InviteNew.points());
+        let now = DateTime::now();
+        let leaders = |duration| -> Result<Vec<ReferralLeader>, DatabaseError> {
+            let referrers = get_top_referrers_since(self, &[RewardEventType::InviteNew], now - duration, LEADERBOARD_LIMIT)?;
+            Ok(referrers
+                .into_iter()
+                .map(|(username, referrals)| ReferralLeader {
+                    username,
+                    referrals: referrals as i32,
+                    points: (referrals * points_per_referral) as i32,
+                })
+                .collect())
         };
-
-        let daily = get_top_referrers_since(self, &invite_types, current - DAY, limit)?.into_iter().map(map_entry).collect();
-
-        let weekly = get_top_referrers_since(self, &invite_types, current - Duration::days(7), limit)?.into_iter().map(map_entry).collect();
-
-        let monthly = get_top_referrers_since(self, &invite_types, current - Duration::days(30), limit)?.into_iter().map(map_entry).collect();
-
-        Ok(ReferralLeaderboard { daily, weekly, monthly })
+        let [daily, weekly, monthly] = [DAY, DAY * 7, DAY * 30].map(leaders);
+        Ok(ReferralLeaderboard {
+            daily: daily?,
+            weekly: weekly?,
+            monthly: monthly?,
+        })
     }
 
     fn set_rewards_disabled(&mut self, username: &str, reason: &str, comment: &str) -> Result<i32, DatabaseError> {
-        Ok(disable_rewards(self, username, reason, comment)?)
+        use crate::schema::rewards::dsl;
+        self.transaction(|client| {
+            diesel::update(dsl::rewards.filter(dsl::username.eq(username)))
+                .set((dsl::status.eq(RewardStatus::Disabled), dsl::disable_reason.eq(reason), dsl::comment.eq(comment)))
+                .execute(&mut client.connection)?;
+            Ok(add_event(client, username, RewardEventType::Disabled)?.id)
+        })
     }
 
     fn get_usernames_by_filter(&mut self, filters: Vec<RewardsFilter>) -> Result<Vec<String>, DatabaseError> {
-        Ok(get_rewards_by_filter(self, filters)?.into_iter().map(|row| row.username).collect())
+        use crate::schema::rewards::dsl;
+        Ok(dsl::rewards.filter(matching(filters)).select(dsl::username).load(&mut self.connection)?)
     }
 
     fn get_eligible_wallet_id(&mut self, username: &str, eligibility: RewardsEligibilityConfig) -> Result<Option<i32>, DatabaseError> {
@@ -673,45 +505,119 @@ impl RewardsRepository for DatabaseClient {
             return Ok(None);
         }
 
-        let Some(first_subscription_at) = first_subscription_date_by_wallet_id(self, username_row.wallet_id)? else {
+        let wallet_id = username_row.wallet_id;
+        let first_subscription_at = first_subscription_dates(self, vec![wallet_id])?.remove(&wallet_id).filter(|created_at| *created_at <= eligibility.activity_cutoff);
+        let Some(first_subscription_at) = first_subscription_at else {
             return Ok(None);
         };
 
-        if first_subscription_at > eligibility.activity_cutoff {
+        if last_activity_date(self, wallet_id)?.is_none_or(|last_activity_at| last_activity_at < eligibility.activity_cutoff) {
             return Ok(None);
         }
 
-        let Some(latest_activity_at) = device_rows_by_wallet_id(self, username_row.wallet_id)?.into_iter().map(|device| device.updated_at).max() else {
-            return Ok(None);
-        };
-
-        if *latest_activity_at < eligibility.activity_cutoff {
-            return Ok(None);
-        }
-
-        let transactions_current = transactions_by_wallet_since(self, username_row.wallet_id, first_subscription_at, vec![TransactionFilter::States(vec![PrimitiveTransactionState::Confirmed])])?.len() as i64;
-
-        if transactions_current < eligibility.transactions_required {
-            return Ok(None);
-        }
-
-        Ok(Some(username_row.wallet_id))
+        let transactions_count = confirmed_transactions_count_since(self, wallet_id, first_subscription_at)?;
+        Ok((transactions_count >= eligibility.transactions_required).then_some(wallet_id))
     }
 
     fn update_rewards_verified(&mut self, username: &str) -> Result<Vec<i32>, DatabaseError> {
-        update_rewards(self, username, RewardsUpdate::Status(RewardStatus::Verified))?;
+        use crate::schema::rewards::dsl;
+        diesel::update(dsl::rewards.filter(dsl::username.eq(username))).set(dsl::status.eq(RewardStatus::Verified)).execute(&mut self.connection)?;
+        let enabled_event = add_event(self, username, RewardEventType::Enabled)?;
+        let referral_events = match get_referral_by_username(self, username)?.filter(|referral| referral.verified_at.is_none()) {
+            Some(referral) => {
+                let referrer_status = *require_rewards(self, &referral.referrer_username)?.status;
+                set_referral_verified(self, referral.id, &referral.referrer_username, &referrer_status, username)?
+            }
+            None => vec![],
+        };
+        Ok([vec![enabled_event], referral_events].concat().into_iter().map(|event| event.id).collect())
+    }
+}
 
-        let enabled_event = add_event(
-            self,
-            NewRewardEventRow {
-                username: username.to_string(),
-                event_type: RewardEventType::Enabled,
-            },
-            RewardEventType::Enabled.points(),
-        )?;
+#[cfg(all(test, feature = "database_integration_tests"))]
+mod database_integration_tests {
+    use primitives::rewards::RewardStatus;
+    use primitives::{Asset, Chain, DAY, DateTime, HOUR, Transaction, TransactionId, TransactionState};
 
-        let mut event_ids = vec![enabled_event.id];
-        event_ids.extend(complete_referral(self, username)?);
-        Ok(event_ids)
+    use crate::testkit::rewards_user_mock::RewardsUser;
+    use crate::{AssetsRepository, Database, DatabaseError, RewardsEligibilityConfig, RewardsFilter, RewardsRepository, RewardsVerification, TransactionsRepository};
+
+    #[tokio::test]
+    async fn test_referral_lifecycle() {
+        let verify_after = DateTime::now() + DAY;
+        Database::mock()
+            .run(move |client| {
+                let referrer = RewardsUser::mock(client, "referrer")?;
+                let referred = RewardsUser::mock(client, "referred")?;
+                assert_eq!(client.get_or_add_reward_identity(referred.wallet_id, referred.device_id)?.username, referred.username);
+
+                client.set_rewards_verification_delay(&referred.username, verify_after)?;
+                let delayed = client.get_rewards_verification(&referred.username)?;
+                assert_eq!((delayed.status, delayed.verify_after.is_some()), (RewardStatus::Pending, true));
+
+                let pending = client.add_referral(&referrer.username, &referred.username, referred.device_id, None, None, &RewardStatus::Verified)?;
+                assert_eq!(pending.iter().map(|event| event.username.as_str()).collect::<Vec<_>>(), ["referrer"]);
+                assert_eq!(client.get_referrer_info(&referrer.username)?.referral_count, 1);
+                assert_eq!(client.get_referrer_username(&referred.username)?, Some(referrer.username.clone()));
+                assert_eq!(client.get_referrals_count_since(&referrer.username, DateTime::now() - HOUR)?, 1);
+
+                let facts = client.get_referral_use_facts(referred.wallet_id, referred.device_id)?;
+                assert_eq!(facts.referred_status, Some(RewardStatus::Pending));
+                assert_eq!(facts.device_wallets, [(referred.wallet_id, facts.wallet_first_subscription_at)]);
+                assert!(facts.wallet_first_subscription_at.is_some());
+                assert!(facts.device_referral.is_some_and(|referral| referral.verified_at.is_none()));
+
+                client.delete_rewards_verification_delay(&referred.username)?;
+                assert_eq!(
+                    client.get_rewards_verification(&referred.username)?,
+                    RewardsVerification {
+                        status: RewardStatus::Unverified,
+                        verify_after: None
+                    }
+                );
+
+                assert_eq!(client.update_rewards_verified(&referred.username)?.len(), 3);
+                assert_eq!(client.update_rewards_verified(&referred.username)?.len(), 1);
+                assert_eq!(client.get_rewards_record(&referrer.username)?.points, 100);
+                assert_eq!(client.get_rewards_record(&referred.username)?.points, 110);
+                assert_eq!(client.get_usernames_by_filter(vec![RewardsFilter::Statuses(vec![RewardStatus::Verified])])?, std::slice::from_ref(&referred.username));
+
+                client.set_username(referred.wallet_id, "Renamed")?;
+                assert_eq!(client.get_referral_code("renamed")?, Some("Renamed".to_string()));
+                assert_eq!(client.get_referral_code(&referred.username)?, None);
+                assert_eq!(client.get_reward_identity(referred.wallet_id)?.wallet_address, "referred");
+                Ok::<_, DatabaseError>(())
+            })
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_get_eligible_wallet_id() {
+        Database::mock()
+            .run(|client| {
+                let user = RewardsUser::mock(client, "0xfrom")?;
+                let subscribed_at = client.get_referral_use_facts(user.wallet_id, user.device_id)?.wallet_first_subscription_at.unwrap();
+                client.add_assets(vec![Asset::from_chain(Chain::Ethereum).as_basic_primitive()])?;
+                client.set_transactions(
+                    [("0x1", TransactionState::Confirmed), ("0x2", TransactionState::Confirmed), ("0x3", TransactionState::Pending)]
+                        .map(|(hash, state)| Transaction {
+                            id: TransactionId::new(Chain::Ethereum, hash.to_string()),
+                            state,
+                            created_at: subscribed_at + HOUR,
+                            ..Transaction::mock()
+                        })
+                        .to_vec(),
+                )?;
+                let eligibility = |activity_cutoff, transactions_required| RewardsEligibilityConfig { activity_cutoff, transactions_required };
+
+                assert_eq!(client.get_eligible_wallet_id(&user.username, eligibility(subscribed_at, 2))?, Some(user.wallet_id));
+                assert_eq!(client.get_eligible_wallet_id(&user.username, eligibility(subscribed_at, 3))?, None);
+                assert_eq!(client.get_eligible_wallet_id(&user.username, eligibility(subscribed_at - HOUR, 2))?, None);
+                assert_eq!(client.get_eligible_wallet_id(&user.username, eligibility(subscribed_at + HOUR, 2))?, None);
+                Ok::<_, DatabaseError>(())
+            })
+            .await
+            .unwrap();
     }
 }

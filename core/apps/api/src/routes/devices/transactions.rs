@@ -25,7 +25,6 @@ pub struct TransactionsQuery {
 pub async fn get_transactions(device: AuthenticatedDeviceWallet, Query(query): Query<TransactionsQuery>, State(client): State<Arc<TransactionsClient>>) -> Result<ApiResponse<TransactionsResponse>, ApiError> {
     Ok(client
         .get_transactions_by_wallet_id(
-            &device.record.device.id,
             device.record.id,
             device.wallet_id,
             query.asset_id.map(|asset_id| asset_id.0),

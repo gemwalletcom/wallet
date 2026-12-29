@@ -2,9 +2,9 @@ use std::error::Error;
 use std::sync::Arc;
 
 use config_keys::ConfigParamKey;
+use gem_reqwest::{Service, service_user_agent};
 use job_runner::{JobHandle, ShutdownReceiver};
 use primitives::Chain;
-use settings::service_user_agent;
 
 use crate::model::WorkerService;
 use crate::worker::context::WorkerContext;
@@ -16,7 +16,7 @@ pub async fn jobs(context: WorkerContext, shutdown: ShutdownReceiver) -> Result<
     let stream_producer = services.stream_producer("transactions_worker", shutdown.clone()).await?;
     let transactions = services.transaction_jobs(stream_producer, context.transaction_metrics()).await?;
     let cacher = services.cacher().await?;
-    let fee_estimates = Arc::new(services.fee_estimates(services.assets(), services.prices(cacher.clone()), cacher, &service_user_agent("daemon", Some("fee_estimates"))));
+    let fee_estimates = Arc::new(services.fee_estimates(services.assets(), services.prices(cacher.clone()), cacher, &service_user_agent(Service::Daemon, Some("fee_estimates"))));
 
     context
         .plan_builder(WorkerService::Transactions, &config, shutdown)

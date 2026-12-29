@@ -84,3 +84,4 @@ notification_action_freeze = فریز کردن
 notification_action_unfreeze = لغو فریز
 notification_action_smart_contract = قرارداد هوشمند
 notification_transaction_failed_title = ❌ {$action}: ناموفق
+notification_transaction_refunded_title = ↩️ {$action}: بازپرداخت شد

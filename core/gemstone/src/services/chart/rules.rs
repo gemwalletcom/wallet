@@ -317,11 +317,12 @@ fn render_points(zoom: GemChartZoom) -> usize {
     RENDER_POINTS << zoom.scale.log2().floor() as usize
 }
 
+pub fn has_chart(values: &[ChartDateValue]) -> bool {
+    values.len() >= MIN_CHART_POINTS && values.iter().all(|value| value.value.is_finite())
+}
+
 fn chart_data(values: Vec<ChartDateValue>, value_type: GemChartValueType, base: f64, shows_secondary_value: bool, period: ChartPeriod, currency: Currency) -> Option<GemChartData> {
-    if values.len() < MIN_CHART_POINTS || values.iter().any(|value| !value.value.is_finite()) {
-        return None;
-    }
-    if matches!(value_type, GemChartValueType::PriceChange) && values.windows(2).all(|pair| pair[0].value == pair[1].value) {
+    if !has_chart(&values) {
         return None;
     }
     Some(GemChartData {
@@ -524,11 +525,21 @@ mod tests {
     }
 
     #[test]
-    fn test_change_chart_data_needs_a_series_that_moves() {
-        assert_eq!(
-            change_chart_data(vec![ChartDateValue::mock(1, 5.0), ChartDateValue::mock(2, 5.0), ChartDateValue::mock(3, 5.0)], true, ChartPeriod::Day, Currency::USD),
-            None
-        );
+    fn test_change_chart_data_draws_a_series_that_never_moves() {
+        let flat = |value: f64| change_chart_data(vec![ChartDateValue::mock(1, value), ChartDateValue::mock(2, value)], true, ChartPeriod::Day, Currency::USD).expect("data");
+
+        for value in [-5.0, 0.0, 5.0] {
+            let data = flat(value);
+            assert!(data.bounds.y_min < value && value < data.bounds.y_max);
+            assert_eq!(
+                data.header,
+                Some(GemChartHeader {
+                    value: GemFormattedNumber::signed_currency(0.0, Currency::USD, GemCurrencyStyle::Currency),
+                    secondary_value: Some(GemFormattedNumber::currency(value, Currency::USD, GemCurrencyStyle::Currency)),
+                    change: None,
+                })
+            );
+        }
         assert_eq!(change_chart_data(vec![ChartDateValue::mock(1, 5.0)], true, ChartPeriod::Day, Currency::USD), None);
     }
 

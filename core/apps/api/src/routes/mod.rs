@@ -5,6 +5,8 @@ pub mod public;
 mod root;
 mod webhooks;
 
+pub use root::get_metrics;
+
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};

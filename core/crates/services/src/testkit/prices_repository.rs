@@ -129,10 +129,6 @@ impl Repository for MemoryPricesRepository {
         Ok(points.len())
     }
 
-    async fn update_chart_aggregates(&self, _timeframe: ChartTimeframe) -> Result<usize, DatabaseError> {
-        Ok(0)
-    }
-
     async fn delete_charts(&self, _timeframe: ChartTimeframe, _before: DateTime) -> Result<usize, DatabaseError> {
         Ok(0)
     }

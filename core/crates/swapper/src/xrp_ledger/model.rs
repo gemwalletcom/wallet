@@ -3,7 +3,7 @@ use gem_xrp::{
     models::{Amount, PathAlternative, XrpSwap},
 };
 use num_bigint::BigUint;
-use primitives::TransactionSwapReferralFee;
+use primitives::TransactionAssetValue;
 
 use crate::{
     QuoteRequest, SwapperError, SwapperQuoteAsset,
@@ -47,7 +47,7 @@ pub(super) fn map_swap(request: &QuoteRequest, fee_side: FeeSide, referral_fee: 
         amount: amount.clone(),
         deliver_min: ledger_value(&request.to_asset, &transfer.minimum_output(amount.clone(), request.options.slippage.bps)),
         paths: alternative.paths_computed.clone(),
-        fee: (transfer.value > BigUint::ZERO).then(|| TransactionSwapReferralFee {
+        fee: (transfer.value > BigUint::ZERO).then(|| TransactionAssetValue {
             asset_id: fee_asset.asset_id(),
             value: transfer.value.clone(),
         }),

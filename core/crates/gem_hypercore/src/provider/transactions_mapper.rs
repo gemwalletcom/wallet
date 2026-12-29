@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::error::Error;
 
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetId, Chain, DateTime, SwapProvider, Transaction, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType, asset_constants::HYPERCORE_PERPETUAL_USDC_ASSET_ID};
+use primitives::{AssetId, Chain, DateTime, SwapProvider, Transaction, TransactionAssetValue, TransactionState, TransactionSwapMetadata, TransactionType, asset_constants::HYPERCORE_PERPETUAL_USDC_ASSET_ID};
 
 use crate::config::HypercoreConfig;
 use crate::core::hypercore::recover_l1_action_signer;
@@ -111,9 +111,9 @@ fn map_spot_fill_group(address: &str, fills: Vec<UserFill>, last_fill: &UserFill
     build_fill_transaction(address, &fills, from_asset, TransactionType::Swap, fee, fee_asset_id, from_value, metadata)
 }
 
-fn map_referral_fee(fills: &[UserFill], quote_token: &SpotToken, quote_amount: f64) -> Option<TransactionSwapReferralFee> {
+fn map_referral_fee(fills: &[UserFill], quote_token: &SpotToken, quote_amount: f64) -> Option<TransactionAssetValue> {
     let (asset_id, value) = spot_value(quote_token, builder_fee_amount(fills, quote_amount)?)?;
-    Some(TransactionSwapReferralFee { asset_id, value })
+    Some(TransactionAssetValue { asset_id, value })
 }
 
 pub(crate) fn builder_fee_amount<'a>(fills: impl IntoIterator<Item = &'a UserFill>, quote_amount: f64) -> Option<f64> {
@@ -363,14 +363,14 @@ mod tests {
         assert!(transactions[0].asset_ids().contains(&AssetId::from_chain(Chain::HyperCore)));
 
         let metadata = transactions[0].swap_metadata().unwrap();
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::HyperCore));
-        assert_eq!(metadata.from_value, BigUint::from(30000000u64));
-        assert_eq!(metadata.to_asset, HYPERCORE_SPOT_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.to_value, BigUint::from(1182450000u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::HyperCore));
+        assert_eq!(metadata.from.value, BigUint::from(30000000u64));
+        assert_eq!(metadata.to.asset_id, HYPERCORE_SPOT_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.to.value, BigUint::from(1182450000u64));
         assert_eq!(metadata.provider.as_deref(), Some("hyperliquid"));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: HYPERCORE_SPOT_USDC_ASSET_ID.clone(),
                 value: BigUint::from(532102u64),
             })
@@ -392,10 +392,10 @@ mod tests {
         assert!(transactions[0].asset_ids().contains(&AssetId::from_chain(Chain::HyperCore)));
 
         let metadata = transactions[0].swap_metadata().unwrap();
-        assert_eq!(metadata.from_asset, HYPERCORE_SPOT_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.from_value, BigUint::from(1197900000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::HyperCore));
-        assert_eq!(metadata.to_value, BigUint::from(30000000u64));
+        assert_eq!(metadata.from.asset_id, HYPERCORE_SPOT_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.from.value, BigUint::from(1197900000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::HyperCore));
+        assert_eq!(metadata.to.value, BigUint::from(30000000u64));
         assert_eq!(metadata.provider.as_deref(), Some("hyperliquid"));
         assert_eq!(metadata.referral_fee, None);
     }

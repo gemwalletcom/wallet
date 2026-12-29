@@ -178,7 +178,7 @@ impl FiatClient {
             providers: db_providers,
         } = self.repository.get_quote_context(asset.id.clone(), country_code).await?;
         let quote_timeout = self.config.get_duration(ConfigKey::FiatQuoteTimeout).await?;
-        let fiat_mapping_map = fiat_mapping(asset, request.quote_type, country_code, fiat_assets);
+        let fiat_mapping_map = fiat_mapping(asset, request.quote_type, fiat_assets);
         if !is_country_allowed(&providers_countries, country_code, request.provider_id.as_deref()) {
             return Err(FiatQuoteError::RegionUnavailable.into());
         }
@@ -307,7 +307,7 @@ impl FiatClient {
     }
 }
 
-fn fiat_mapping(asset: &Asset, quote_type: FiatQuoteType, country_code: &str, fiat_assets: Vec<FiatAsset>) -> FiatMappingMap {
+fn fiat_mapping(asset: &Asset, quote_type: FiatQuoteType, fiat_assets: Vec<FiatAsset>) -> FiatMappingMap {
     fiat_assets
         .into_iter()
         .filter(|fiat_asset| match quote_type {
@@ -323,7 +323,6 @@ fn fiat_mapping(asset: &Asset, quote_type: FiatQuoteType, country_code: &str, fi
                         symbol: fiat_asset.symbol,
                         network: fiat_asset.network,
                     },
-                    country_code: country_code.to_string(),
                     unsupported_countries: fiat_asset.unsupported_countries,
                     buy_limits: fiat_asset.buy_limits,
                     sell_limits: fiat_asset.sell_limits,

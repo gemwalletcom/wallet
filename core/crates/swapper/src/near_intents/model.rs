@@ -136,6 +136,7 @@ pub struct SwapTransaction {
     pub destination_asset: String,
     pub amount_in: String,
     pub amount_out: String,
+    pub refunded_amount: Option<String>,
     #[serde(default)]
     pub destination_chain_tx_hashes: Vec<String>,
     #[serde(default)]
@@ -168,8 +169,9 @@ pub struct StatusResponse {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StatusSwapDetails {
-    amount_in: Option<String>,
+    deposited_amount: Option<String>,
     amount_out: Option<String>,
+    refunded_amount: Option<String>,
     destination_chain_tx_hashes: Vec<StatusTransaction>,
     refund_reason: Option<String>,
 }
@@ -209,8 +211,9 @@ impl From<StatusResponse> for SwapTransaction {
             status: response.status,
             origin_asset: quote_request.origin_asset,
             destination_asset: quote_request.destination_asset,
-            amount_in: response.swap_details.amount_in.unwrap_or(quote.amount_in),
+            amount_in: response.swap_details.deposited_amount.unwrap_or(quote.amount_in),
             amount_out: response.swap_details.amount_out.unwrap_or(quote.amount_out),
+            refunded_amount: response.swap_details.refunded_amount,
             destination_chain_tx_hashes: response.swap_details.destination_chain_tx_hashes.into_iter().map(|transaction| transaction.hash).collect(),
             app_fees: quote_request.app_fees,
             refund_reason: response.swap_details.refund_reason,

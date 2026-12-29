@@ -1,14 +1,13 @@
-use diesel::associations::HasTable;
 use diesel::dsl::count_star;
+use diesel::helper_types::InnerJoinQuerySource;
 use diesel::prelude::*;
 use diesel::upsert::excluded;
 use primitives::currency::Currency;
-use std::collections::HashSet;
-
 use primitives::{Asset, AssetId, DateTime, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatQuoteType, FiatRate, FiatRateProvider, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate};
 
 use crate::models::*;
-use crate::schema::fiat_providers;
+use crate::repositories::{Condition, QueryFilter, matching};
+use crate::schema::{fiat_assets, fiat_providers, fiat_transactions};
 use crate::sql_types::{AssetId as AssetIdRow, Currency as CurrencyRow, DateTimeRow, FiatProviderNameRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
@@ -22,6 +21,46 @@ pub enum FiatAssetFilter {
     ProviderEnabled(bool),
     ProviderBuyEnabled(bool),
     ProviderSellEnabled(bool),
+}
+
+type FiatAssetsWithProviders = InnerJoinQuerySource<fiat_assets::table, fiat_providers::table>;
+
+impl QueryFilter<FiatAssetsWithProviders> for FiatAssetFilter {
+    fn condition(self) -> Condition<FiatAssetsWithProviders> {
+        match self {
+            FiatAssetFilter::HasAssetId => Box::new(fiat_assets::asset_id.is_not_null()),
+            FiatAssetFilter::IsEnabled(value) => Box::new(fiat_assets::is_enabled.eq(value)),
+            FiatAssetFilter::IsEnabledByProvider(value) => Box::new(fiat_assets::is_enabled_by_provider.eq(value)),
+            FiatAssetFilter::IsBuyEnabled(value) => Box::new(fiat_assets::is_buy_enabled.eq(value)),
+            FiatAssetFilter::IsSellEnabled(value) => Box::new(fiat_assets::is_sell_enabled.eq(value)),
+            FiatAssetFilter::ProviderEnabled(value) => Box::new(fiat_providers::enabled.eq(value)),
+            FiatAssetFilter::ProviderBuyEnabled(value) => Box::new(fiat_providers::buy_enabled.eq(value)),
+            FiatAssetFilter::ProviderSellEnabled(value) => Box::new(fiat_providers::sell_enabled.eq(value)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FiatTransactionFilter {
+    DeviceId(i32),
+    WalletId(i32),
+    Provider(FiatProviderName),
+    ProviderTransactionId(String),
+    WithoutProviderTransactionId,
+    QuoteId(String),
+}
+
+impl QueryFilter<fiat_transactions::table> for FiatTransactionFilter {
+    fn condition(self) -> Condition<fiat_transactions::table> {
+        match self {
+            FiatTransactionFilter::DeviceId(value) => Box::new(fiat_transactions::device_id.eq(value)),
+            FiatTransactionFilter::WalletId(value) => Box::new(fiat_transactions::wallet_id.eq(value)),
+            FiatTransactionFilter::Provider(value) => Box::new(fiat_transactions::provider_id.eq(FiatProviderNameRow::from(value))),
+            FiatTransactionFilter::ProviderTransactionId(value) => Box::new(fiat_transactions::provider_transaction_id.eq(value).assume_not_null()),
+            FiatTransactionFilter::WithoutProviderTransactionId => Box::new(fiat_transactions::provider_transaction_id.is_null()),
+            FiatTransactionFilter::QuoteId(value) => Box::new(fiat_transactions::quote_id.eq(value)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -69,9 +108,8 @@ pub trait FiatRepository {
     fn add_fiat_providers_countries(&mut self, values: Vec<FiatProviderCountry>) -> Result<usize, DatabaseError>;
     fn set_fiat_providers_countries(&mut self, provider: FiatProviderName, values: Vec<FiatProviderCountry>) -> Result<usize, DatabaseError>;
     fn get_fiat_providers_countries(&mut self, country_code: &str) -> Result<Vec<FiatProviderCountry>, DatabaseError>;
-    fn get_fiat_transactions_by_device_id(&mut self, device_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError>;
-    fn get_fiat_transactions_by_device_and_wallet_id(&mut self, device_id: i32, wallet_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError>;
-    fn get_fiat_transactions_count_by_device_and_wallet_id(&mut self, device_id: i32, wallet_id: i32) -> Result<i64, DatabaseError>;
+    fn get_fiat_transactions_by_filter(&mut self, filters: Vec<FiatTransactionFilter>) -> Result<Vec<FiatTransaction>, DatabaseError>;
+    fn get_fiat_transactions_count(&mut self, filters: Vec<FiatTransactionFilter>) -> Result<i64, DatabaseError>;
     fn get_fiat_asset_ids_by_filter(&mut self, filters: Vec<FiatAssetFilter>) -> Result<Vec<AssetId>, DatabaseError>;
     fn get_fiat_assets_popular(&mut self, from: DateTime, limit: i64) -> Result<Vec<AssetId>, DatabaseError>;
     fn get_fiat_assets_for_asset_id(&mut self, asset_id: &AssetId) -> Result<Vec<FiatAsset>, DatabaseError>;
@@ -108,115 +146,23 @@ fn add_fiat_assets(client: &mut DatabaseClient, values: Vec<FiatAssetRow>) -> Re
         .execute(&mut client.connection)
 }
 
-fn add_fiat_providers(client: &mut DatabaseClient, values: Vec<FiatProviderRow>) -> Result<usize, diesel::result::Error> {
-    use crate::schema::fiat_providers::dsl::*;
-    diesel::insert_into(fiat_providers).values(values).on_conflict_do_nothing().execute(&mut client.connection)
-}
-
 fn add_fiat_providers_countries(client: &mut DatabaseClient, values: Vec<FiatProviderCountryRow>) -> Result<usize, diesel::result::Error> {
     use crate::schema::fiat_providers_countries::dsl::*;
+    use diesel::query_dsl::methods::FilterDsl;
     diesel::insert_into(fiat_providers_countries)
         .values(values)
         .on_conflict(id)
         .do_update()
         .set((country.eq(excluded(country)), is_allowed.eq(excluded(is_allowed))))
+        .filter(country.ne(excluded(country)).or(is_allowed.ne(excluded(is_allowed))))
         .execute(&mut client.connection)
 }
 
-fn get_fiat_providers_countries(client: &mut DatabaseClient, country_code: &str) -> Result<Vec<FiatProviderCountryRow>, diesel::result::Error> {
-    use crate::schema::fiat_providers_countries::dsl::*;
-    fiat_providers_countries.filter(country.eq(country_code)).select(FiatProviderCountryRow::as_select()).load(&mut client.connection)
-}
-
-fn get_fiat_transactions_by_device_and_wallet_id(client: &mut DatabaseClient, device_id_value: i32, wallet_id_value: i32) -> Result<Vec<FiatTransactionRow>, diesel::result::Error> {
-    use crate::schema::fiat_transactions;
-
-    fiat_transactions::table
-        .filter(fiat_transactions::device_id.eq(device_id_value))
-        .filter(fiat_transactions::wallet_id.eq(wallet_id_value))
-        .order(fiat_transactions::created_at.desc())
-        .select(FiatTransactionRow::as_select())
-        .load(&mut client.connection)
-}
-
-fn get_fiat_transactions_by_device_id(client: &mut DatabaseClient, device_id_value: i32) -> Result<Vec<FiatTransactionRow>, diesel::result::Error> {
-    use crate::schema::fiat_transactions;
-
-    fiat_transactions::table
-        .filter(fiat_transactions::device_id.eq(device_id_value))
-        .order(fiat_transactions::created_at.desc())
-        .select(FiatTransactionRow::as_select())
-        .load(&mut client.connection)
-}
-
-fn get_fiat_assets_popular(client: &mut DatabaseClient, from: DateTime, limit: i64) -> Result<Vec<AssetIdRow>, diesel::result::Error> {
+fn find_fiat_transaction(client: &mut DatabaseClient, filters: Vec<FiatTransactionFilter>) -> Result<Option<FiatTransactionRow>, diesel::result::Error> {
     use crate::schema::fiat_transactions::dsl::*;
 
     fiat_transactions
-        .filter(created_at.gt(DateTimeRow::from(from)))
-        .select(asset_id)
-        .group_by(asset_id)
-        .order_by(count_star().desc())
-        .limit(limit)
-        .load::<AssetIdRow>(&mut client.connection)
-}
-
-fn get_fiat_assets_for_asset_id(client: &mut DatabaseClient, requested_asset_id: &str) -> Result<Vec<FiatAssetRow>, diesel::result::Error> {
-    use crate::schema::fiat_assets::dsl::*;
-    fiat_assets::table()
-        .inner_join(fiat_providers::table)
-        .filter(fiat_providers::enabled.eq(true))
-        .filter(asset_id.eq(requested_asset_id))
-        .select(FiatAssetRow::as_select())
-        .load(&mut client.connection)
-}
-
-fn set_fiat_rates(client: &mut DatabaseClient, rates: Vec<FiatRateRow>) -> Result<usize, diesel::result::Error> {
-    use crate::schema::fiat_rates::dsl::*;
-    use diesel::query_dsl::methods::FilterDsl;
-    let query = diesel::insert_into(fiat_rates).values(&rates).on_conflict(id).do_update().set(rate.eq(excluded(rate)));
-    query.filter(provider.eq(excluded(provider))).execute(&mut client.connection)
-}
-
-fn get_fiat_rates(client: &mut DatabaseClient) -> Result<Vec<FiatRateRow>, diesel::result::Error> {
-    use crate::schema::fiat_rates::dsl::*;
-    fiat_rates.filter(is_enabled.eq(true)).select(FiatRateRow::as_select()).load(&mut client.connection)
-}
-
-fn get_fiat_rate(client: &mut DatabaseClient, currency: &Currency) -> Result<FiatRateRow, diesel::result::Error> {
-    use crate::schema::fiat_rates::dsl::*;
-    fiat_rates.find(CurrencyRow(currency.clone())).filter(is_enabled.eq(true)).select(FiatRateRow::as_select()).first(&mut client.connection)
-}
-
-fn get_fiat_transaction_by_provider_transaction_id(client: &mut DatabaseClient, provider: &FiatProviderNameRow, provider_transaction_id_value: &str) -> Result<Option<FiatTransactionRow>, diesel::result::Error> {
-    use crate::schema::fiat_transactions::dsl::*;
-
-    fiat_transactions
-        .filter(provider_id.eq(provider))
-        .filter(provider_transaction_id.eq(provider_transaction_id_value))
-        .select(FiatTransactionRow::as_select())
-        .first(&mut client.connection)
-        .optional()
-}
-
-fn get_unlinked_fiat_transaction_for_quote(client: &mut DatabaseClient, provider: &FiatProviderNameRow, target_quote_id: &str) -> Result<Option<FiatTransactionRow>, diesel::result::Error> {
-    use crate::schema::fiat_transactions::dsl::*;
-
-    fiat_transactions
-        .filter(provider_id.eq(provider))
-        .filter(quote_id.eq(target_quote_id))
-        .filter(provider_transaction_id.is_null())
-        .select(FiatTransactionRow::as_select())
-        .first(&mut client.connection)
-        .optional()
-}
-
-fn get_fiat_transaction_for_quote(client: &mut DatabaseClient, provider: &FiatProviderNameRow, target_quote_id: &str) -> Result<Option<FiatTransactionRow>, diesel::result::Error> {
-    use crate::schema::fiat_transactions::dsl::*;
-
-    fiat_transactions
-        .filter(provider_id.eq(provider))
-        .filter(quote_id.eq(target_quote_id))
+        .filter(matching(filters))
         .order((created_at.desc(), id.desc()))
         .select(FiatTransactionRow::as_select())
         .first(&mut client.connection)
@@ -264,7 +210,8 @@ impl FiatRepository for DatabaseClient {
     }
 
     fn add_fiat_providers(&mut self, providers: Vec<FiatProviderName>) -> Result<usize, DatabaseError> {
-        Ok(add_fiat_providers(self, providers.into_iter().map(FiatProviderRow::from_primitive).collect())?)
+        let rows = providers.into_iter().map(FiatProviderRow::from_primitive).collect::<Vec<_>>();
+        Ok(diesel::insert_into(fiat_providers::table).values(rows).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
 
     fn set_fiat_providers_enabled(&mut self, providers: Vec<FiatProviderName>, enabled_value: bool) -> Result<usize, DatabaseError> {
@@ -295,62 +242,60 @@ impl FiatRepository for DatabaseClient {
     }
 
     fn get_fiat_providers_countries(&mut self, country_code: &str) -> Result<Vec<FiatProviderCountry>, DatabaseError> {
-        let result = get_fiat_providers_countries(self, country_code)?;
-        Ok(result.into_iter().map(|x| x.as_primitive()).collect())
+        use crate::schema::fiat_providers_countries::dsl::*;
+        let rows = fiat_providers_countries.filter(country.eq(country_code)).select(FiatProviderCountryRow::as_select()).load(&mut self.connection)?;
+        Ok(rows.into_iter().map(|row| row.as_primitive()).collect())
     }
 
-    fn get_fiat_transactions_by_device_id(&mut self, device_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError> {
-        let result = get_fiat_transactions_by_device_id(self, device_id)?;
-        result.into_iter().map(|row| row.as_primitive()).collect()
+    fn get_fiat_transactions_by_filter(&mut self, filters: Vec<FiatTransactionFilter>) -> Result<Vec<FiatTransaction>, DatabaseError> {
+        fiat_transactions::table
+            .filter(matching(filters))
+            .order(fiat_transactions::created_at.desc())
+            .select(FiatTransactionRow::as_select())
+            .load(&mut self.connection)?
+            .into_iter()
+            .map(|row| row.as_primitive())
+            .collect()
     }
 
-    fn get_fiat_transactions_by_device_and_wallet_id(&mut self, device_id: i32, wallet_id: i32) -> Result<Vec<FiatTransaction>, DatabaseError> {
-        let result = get_fiat_transactions_by_device_and_wallet_id(self, device_id, wallet_id)?;
-        result.into_iter().map(|row| row.as_primitive()).collect()
-    }
-
-    fn get_fiat_transactions_count_by_device_and_wallet_id(&mut self, device_id_value: i32, wallet_id_value: i32) -> Result<i64, DatabaseError> {
-        use crate::schema::fiat_transactions;
-
-        Ok(fiat_transactions::table
-            .filter(fiat_transactions::device_id.eq(device_id_value))
-            .filter(fiat_transactions::wallet_id.eq(wallet_id_value))
-            .count()
-            .get_result(&mut self.connection)?)
+    fn get_fiat_transactions_count(&mut self, filters: Vec<FiatTransactionFilter>) -> Result<i64, DatabaseError> {
+        Ok(fiat_transactions::table.filter(matching(filters)).count().get_result(&mut self.connection)?)
     }
 
     fn get_fiat_asset_ids_by_filter(&mut self, filters: Vec<FiatAssetFilter>) -> Result<Vec<AssetId>, DatabaseError> {
-        use crate::schema::{fiat_assets, fiat_providers};
-
-        let mut query = fiat_assets::table.inner_join(fiat_providers::table).into_boxed();
-
-        for filter in filters {
-            query = match filter {
-                FiatAssetFilter::HasAssetId => query.filter(fiat_assets::asset_id.is_not_null()),
-                FiatAssetFilter::IsEnabled(value) => query.filter(fiat_assets::is_enabled.eq(value)),
-                FiatAssetFilter::IsEnabledByProvider(value) => query.filter(fiat_assets::is_enabled_by_provider.eq(value)),
-                FiatAssetFilter::IsBuyEnabled(value) => query.filter(fiat_assets::is_buy_enabled.eq(value)),
-                FiatAssetFilter::IsSellEnabled(value) => query.filter(fiat_assets::is_sell_enabled.eq(value)),
-                FiatAssetFilter::ProviderEnabled(value) => query.filter(fiat_providers::enabled.eq(value)),
-                FiatAssetFilter::ProviderBuyEnabled(value) => query.filter(fiat_providers::buy_enabled.eq(value)),
-                FiatAssetFilter::ProviderSellEnabled(value) => query.filter(fiat_providers::sell_enabled.eq(value)),
-            };
-        }
-
-        let rows: Vec<FiatAssetRow> = query.select(FiatAssetRow::as_select()).distinct().order(fiat_assets::asset_id.asc()).load(&mut self.connection)?;
-        Ok(rows.into_iter().filter_map(|row| row.asset_id.map(|value| value.0)).collect::<HashSet<_>>().into_iter().collect())
+        let ids = fiat_assets::table
+            .inner_join(fiat_providers::table)
+            .filter(matching(filters))
+            .select(fiat_assets::asset_id)
+            .distinct()
+            .load::<Option<AssetIdRow>>(&mut self.connection)?;
+        Ok(ids.into_iter().flatten().map(Into::into).collect())
     }
 
     fn get_fiat_assets_popular(&mut self, from: DateTime, limit: i64) -> Result<Vec<AssetId>, DatabaseError> {
-        Ok(get_fiat_assets_popular(self, from, limit)?.into_iter().map(Into::into).collect())
+        use crate::schema::fiat_transactions::dsl::*;
+        let ids = fiat_transactions
+            .filter(created_at.gt(DateTimeRow::from(from)))
+            .select(asset_id)
+            .group_by(asset_id)
+            .order_by(count_star().desc())
+            .limit(limit)
+            .load::<AssetIdRow>(&mut self.connection)?;
+        Ok(ids.into_iter().map(Into::into).collect())
     }
 
     fn get_fiat_assets_for_asset_id(&mut self, asset_id: &AssetId) -> Result<Vec<FiatAsset>, DatabaseError> {
-        Ok(get_fiat_assets_for_asset_id(self, &asset_id.to_string())?.iter().map(FiatAssetRow::as_primitive).collect())
+        let rows = fiat_assets::table
+            .inner_join(fiat_providers::table)
+            .filter(fiat_providers::enabled.eq(true))
+            .filter(fiat_assets::asset_id.eq(asset_id.to_string()))
+            .select(FiatAssetRow::as_select())
+            .load(&mut self.connection)?;
+        Ok(rows.iter().map(FiatAssetRow::as_primitive).collect())
     }
 
     fn get_asset_by_fiat_code(&mut self, provider: FiatProviderName, code: &str) -> Result<Asset, DatabaseError> {
-        use crate::schema::{assets, fiat_assets};
+        use crate::schema::assets;
 
         let asset = fiat_assets::table
             .inner_join(assets::table)
@@ -363,23 +308,41 @@ impl FiatRepository for DatabaseClient {
     }
 
     fn set_fiat_rates(&mut self, provider: FiatRateProvider, rates: Vec<FiatRate>) -> Result<usize, DatabaseError> {
-        Ok(set_fiat_rates(self, rates.into_iter().map(|rate| FiatRateRow::from_primitive(rate, provider)).collect())?)
+        use crate::schema::fiat_rates::dsl;
+        use diesel::query_dsl::methods::FilterDsl;
+        let rows = rates.into_iter().map(|rate| FiatRateRow::from_primitive(rate, provider)).collect::<Vec<_>>();
+        Ok(diesel::insert_into(dsl::fiat_rates)
+            .values(&rows)
+            .on_conflict(dsl::id)
+            .do_update()
+            .set(dsl::rate.eq(excluded(dsl::rate)))
+            .filter(dsl::provider.eq(excluded(dsl::provider)).and(dsl::rate.ne(excluded(dsl::rate))))
+            .execute(&mut self.connection)?)
     }
 
     fn set_fiat_rates_enabled(&mut self, currencies: Vec<Currency>, enabled: bool) -> Result<usize, DatabaseError> {
         use crate::schema::fiat_rates::dsl::*;
         let currencies: Vec<CurrencyRow> = currencies.into_iter().map(CurrencyRow).collect();
-        Ok(diesel::update(fiat_rates.filter(id.eq_any(currencies))).set(is_enabled.eq(enabled)).execute(&mut self.connection)?)
+        Ok(diesel::update(fiat_rates.filter(id.eq_any(currencies)).filter(is_enabled.ne(enabled)))
+            .set(is_enabled.eq(enabled))
+            .execute(&mut self.connection)?)
     }
 
     fn get_fiat_rates(&mut self) -> Result<Vec<FiatRate>, DatabaseError> {
-        let result = get_fiat_rates(self)?;
-        Ok(result.into_iter().map(|x| x.as_primitive()).collect())
+        use crate::schema::fiat_rates::dsl::*;
+        let rows = fiat_rates.filter(is_enabled.eq(true)).select(FiatRateRow::as_select()).load(&mut self.connection)?;
+        Ok(rows.into_iter().map(|row| row.as_primitive()).collect())
     }
 
     fn get_fiat_rate(&mut self, currency: &Currency) -> Result<FiatRate, DatabaseError> {
-        let result = get_fiat_rate(self, currency).or_not_found(currency.to_string())?;
-        Ok(result.as_primitive())
+        use crate::schema::fiat_rates::dsl::*;
+        let row = fiat_rates
+            .find(CurrencyRow(currency.clone()))
+            .filter(is_enabled.eq(true))
+            .select(FiatRateRow::as_select())
+            .first(&mut self.connection)
+            .or_not_found(currency.to_string())?;
+        Ok(row.as_primitive())
     }
 
     fn get_fiat_providers(&mut self) -> Result<Vec<FiatProvider>, DatabaseError> {
@@ -396,7 +359,7 @@ impl FiatRepository for DatabaseClient {
     }
 
     fn update_fiat_transaction(&mut self, provider: FiatProviderName, update: FiatTransactionUpdate) -> Result<(FiatTransactionRecord, FiatTransactionRecord), DatabaseError> {
-        let (previous, updated) = update_fiat_transaction(self, &FiatProviderNameRow::from(provider), &update).or_not_found_for::<FiatTransactionRow>(update.transaction_id.clone())?;
+        let (previous, updated) = update_fiat_transaction(self, provider, &update).or_not_found_for::<FiatTransactionRow>(update.transaction_id.clone())?;
         Ok((FiatTransactionRecord::from_row(previous), FiatTransactionRecord::from_row(updated)))
     }
 
@@ -408,7 +371,7 @@ impl FiatRepository for DatabaseClient {
     }
 
     fn get_fiat_transaction_owner(&mut self, provider: FiatProviderName, address: &str) -> Result<FiatTransactionOwner, DatabaseError> {
-        use crate::schema::{fiat_transactions, wallets_addresses};
+        use crate::schema::wallets_addresses;
 
         let row = fiat_transactions::table
             .inner_join(wallets_addresses::table)
@@ -427,37 +390,43 @@ impl FiatRepository for DatabaseClient {
     }
 }
 
-fn update_fiat_transaction(client: &mut DatabaseClient, provider: &FiatProviderNameRow, update: &FiatTransactionUpdate) -> Result<(FiatTransactionRow, FiatTransactionRow), diesel::result::Error> {
-    use crate::schema::fiat_transactions::dsl::*;
-
+fn update_fiat_transaction(client: &mut DatabaseClient, provider: FiatProviderName, update: &FiatTransactionUpdate) -> Result<(FiatTransactionRow, FiatTransactionRow), diesel::result::Error> {
     let linked_id = update.provider_transaction_id.as_deref();
+    let is_provider = FiatTransactionFilter::Provider(provider);
+    let is_linked_to = |id: &str| vec![is_provider.clone(), FiatTransactionFilter::ProviderTransactionId(id.to_string())];
+    let is_quote = vec![is_provider.clone(), FiatTransactionFilter::QuoteId(update.transaction_id.clone())];
 
-    if let Some(existing) = get_fiat_transaction_by_provider_transaction_id(client, provider, &update.transaction_id)? {
+    if let Some(existing) = find_fiat_transaction(client, is_linked_to(&update.transaction_id))? {
         return update_fiat_transaction_by_id(client, existing, update, None);
     }
     if let Some(linked_id) = linked_id {
-        if let Some(existing) = get_fiat_transaction_by_provider_transaction_id(client, provider, linked_id)? {
+        if let Some(existing) = find_fiat_transaction(client, is_linked_to(linked_id))? {
             return update_fiat_transaction_by_id(client, existing, update, None);
         }
-        if let Some(existing) = get_unlinked_fiat_transaction_for_quote(client, provider, &update.transaction_id)? {
+        if let Some(existing) = find_fiat_transaction(client, [is_quote.clone(), vec![FiatTransactionFilter::WithoutProviderTransactionId]].concat())? {
             return update_fiat_transaction_by_id(client, existing, update, Some(linked_id.to_string()));
         }
     }
 
-    let existing = get_fiat_transaction_for_quote(client, provider, &update.transaction_id)?.ok_or(diesel::result::Error::NotFound)?;
+    let existing = find_fiat_transaction(client, is_quote)?.ok_or(diesel::result::Error::NotFound)?;
     let Some(linked_id) = linked_id else {
         return update_fiat_transaction_by_id(client, existing, update, None);
     };
     let new_row = NewFiatTransactionRow::from_existing(&existing, update, linked_id.to_string());
-    let inserted = diesel::insert_into(fiat_transactions).values(&new_row).returning(FiatTransactionRow::as_returning()).get_result(&mut client.connection)?;
+    let inserted = diesel::insert_into(fiat_transactions::table)
+        .values(&new_row)
+        .returning(FiatTransactionRow::as_returning())
+        .get_result(&mut client.connection)?;
     Ok((existing, inserted))
 }
 
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
+    use std::collections::BTreeSet;
+
     use primitives::{Asset, AssetId, Chain, Currency, Device, FiatAsset, FiatProviderCountry, FiatProviderName, FiatRate, FiatRateProvider, FiatTransaction, FiatTransactionStatus, FiatTransactionUpdate};
 
-    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, DevicesRepository, FiatRepository, FiatTransactionOwner, NewWallet, WalletsRepository};
+    use crate::{AssetsRepository, ChainsRepository, Database, DatabaseError, DevicesRepository, FiatAssetFilter, FiatRepository, FiatTransactionFilter, FiatTransactionOwner, NewWallet, WalletsRepository};
 
     const PROVIDER: FiatProviderName = FiatProviderName::MoonPay;
 
@@ -506,6 +475,38 @@ mod database_integration_tests {
         assert_eq!(enabled("test_keep"), Some(true));
         assert_eq!(enabled("test_drop"), Some(false));
         assert_eq!(database.run(|client| client.set_fiat_assets(PROVIDER, vec![])).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn test_get_fiat_asset_ids_by_filter() {
+        let ids = Database::mock()
+            .run(|client| -> Result<_, DatabaseError> {
+                let chains = vec![Chain::Ethereum, Chain::Bitcoin];
+                client.add_chains(chains.clone())?;
+                client.add_assets(chains.into_iter().map(|chain| Asset::from_chain(chain).as_basic_primitive()).collect())?;
+                client.add_fiat_providers(vec![PROVIDER])?;
+                client.set_fiat_providers_enabled(vec![PROVIDER], true)?;
+                let bitcoin = FiatAsset {
+                    asset_id: Some(AssetId::from_chain(Chain::Bitcoin)),
+                    is_sell_enabled: false,
+                    ..fiat_asset("btc")
+                };
+                let unknown = FiatAsset { asset_id: None, ..fiat_asset("unknown") };
+                client.set_fiat_assets(PROVIDER, vec![fiat_asset("eth"), fiat_asset("eth_base"), bitcoin, unknown])?;
+                [
+                    vec![FiatAssetFilter::HasAssetId, FiatAssetFilter::ProviderEnabled(true), FiatAssetFilter::IsBuyEnabled(true)],
+                    vec![FiatAssetFilter::IsSellEnabled(true)],
+                    vec![FiatAssetFilter::ProviderEnabled(false)],
+                ]
+                .into_iter()
+                .map(|filters| Ok(client.get_fiat_asset_ids_by_filter(filters)?.into_iter().collect::<BTreeSet<_>>()))
+                .collect::<Result<Vec<_>, DatabaseError>>()
+            })
+            .await
+            .unwrap();
+
+        let (ethereum, bitcoin) = (AssetId::from_chain(Chain::Ethereum), AssetId::from_chain(Chain::Bitcoin));
+        assert_eq!(ids, [BTreeSet::from([ethereum.clone(), bitcoin]), BTreeSet::from([ethereum]), BTreeSet::new()]);
     }
 
     #[tokio::test]
@@ -590,7 +591,7 @@ mod database_integration_tests {
                 for update in updates {
                     previous.push(client.update_fiat_transaction(PROVIDER, update)?.0.status);
                 }
-                Ok((client.get_fiat_transactions_by_device_id(device_id)?.remove(0), previous))
+                Ok((client.get_fiat_transactions_by_filter(vec![FiatTransactionFilter::DeviceId(device_id)])?.remove(0), previous))
             })
             .await
             .unwrap()

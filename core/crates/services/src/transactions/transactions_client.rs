@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use primitives::{AssetId, DateTime, Transaction, TransactionId, TransactionsResponse};
+use primitives::{AssetId, DateTime, Transaction, TransactionId, TransactionsResponse, WalletId};
 
 use super::repository::{Repository, WalletTransactionsQuery};
 
@@ -14,18 +14,8 @@ impl TransactionsClient {
         Self { repository }
     }
 
-    pub async fn get_transactions_by_wallet_id(
-        &self,
-        device_id: &str,
-        device_row_id: i32,
-        wallet_id: i32,
-        asset_id: Option<AssetId>,
-        since: Option<DateTime>,
-        limit: usize,
-        offset: usize,
-    ) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {
+    pub async fn get_transactions_by_wallet_id(&self, device_row_id: i32, wallet_id: i32, asset_id: Option<AssetId>, since: Option<DateTime>, limit: usize, offset: usize) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {
         let query = WalletTransactionsQuery {
-            device_id: device_id.to_string(),
             device_row_id,
             wallet_id,
             asset_id,
@@ -34,6 +24,10 @@ impl TransactionsClient {
             offset,
         };
         Ok(self.repository.get_wallet_transactions(query).await?)
+    }
+
+    pub async fn get_transactions_by_ids(&self, device_row_id: i32, wallet_id: &WalletId, ids: Vec<TransactionId>) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {
+        Ok(self.repository.get_wallet_transactions_by_ids(device_row_id, wallet_id.clone(), ids).await?)
     }
 
     pub async fn get_transactions_by_device_id(&self, device_id: &str) -> Result<TransactionsResponse, Box<dyn Error + Send + Sync>> {

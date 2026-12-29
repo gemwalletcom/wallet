@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "data": {
+    "currency": "ETH",
+    "amount": "0.064093",
+    "receivable_amount": "0.064093",
+    "fiat_amount": "100.00",
+    "fiat_currency": "EUR",
+    "rate": "1471.75",
+    "kyc_limit_exceeded": false
+  }
+}

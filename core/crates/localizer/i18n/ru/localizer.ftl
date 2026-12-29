@@ -84,3 +84,4 @@ notification_action_freeze = Заморозка
 notification_action_unfreeze = Разморозка
 notification_action_smart_contract = Смарт-контракт
 notification_transaction_failed_title = ❌ {$action}: Ошибка
+notification_transaction_refunded_title = ↩️ {$action}: Возврат средств

@@ -31,7 +31,6 @@ pub(crate) trait Repository: Send + Sync {
     async fn set_tag_asset_ids(&self, tag: String, asset_ids: Vec<AssetId>) -> Result<usize, DatabaseError>;
     async fn get_chart_data(&self, asset_id: AssetId, currency: Currency, period: ChartPeriod, price_max_age: Duration) -> Result<ChartData, DatabaseError>;
     async fn add_charts(&self, timeframe: ChartTimeframe, points: Vec<ChartPoint>) -> Result<usize, DatabaseError>;
-    async fn update_chart_aggregates(&self, timeframe: ChartTimeframe) -> Result<usize, DatabaseError>;
     async fn delete_charts(&self, timeframe: ChartTimeframe, before: DateTime) -> Result<usize, DatabaseError>;
     async fn update_extremes_for_price(&self, price_id: String) -> Result<usize, DatabaseError>;
     async fn get_provider_price_assets(&self, provider: PriceProvider, asset_filters: Vec<AssetFilter>) -> Result<(Vec<PriceAsset>, HashSet<AssetId>), DatabaseError>;
@@ -139,10 +138,6 @@ impl Repository for PostgresRepository {
 
     async fn add_charts(&self, timeframe: ChartTimeframe, points: Vec<ChartPoint>) -> Result<usize, DatabaseError> {
         self.database.run(move |client| client.add_charts(timeframe, points)).await
-    }
-
-    async fn update_chart_aggregates(&self, timeframe: ChartTimeframe) -> Result<usize, DatabaseError> {
-        self.database.run(move |client| client.update_chart_aggregates(timeframe)).await
     }
 
     async fn delete_charts(&self, timeframe: ChartTimeframe, before: DateTime) -> Result<usize, DatabaseError> {

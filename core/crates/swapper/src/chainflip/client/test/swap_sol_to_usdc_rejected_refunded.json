@@ -1,0 +1,22 @@
+{
+  "state": "FAILED",
+  "srcAsset": "SOL",
+  "srcChain": "Solana",
+  "destAsset": "USDC",
+  "destChain": "Arbitrum",
+  "deposit": {
+    "amount": "650000000",
+    "failure": {
+      "reason": {
+        "name": "TransactionRejectedByBroker"
+      }
+    }
+  },
+  "refundEgress": {
+    "amount": "650000000",
+    "witnessedAt": 1790000000000
+  },
+  "fillOrKillParams": {
+    "minPrice": "92.58949121389151344"
+  }
+}

@@ -1,5 +1,11 @@
-use primitives::swap::{SwapFailureReason, SwapStatus};
+use num_bigint::BigUint;
+use primitives::{
+    Asset, AssetId, TransactionAssetValue,
+    swap::{SwapFailureReason, SwapStatus},
+};
 use serde::{Deserialize, Serialize};
+
+use super::price::minimum_output;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +23,23 @@ impl RefundEgress {
         } else {
             SwapStatus::Pending
         }
+    }
+
+    pub(super) fn swap_refund(&self, asset_id: &AssetId, value: &BigUint) -> Option<TransactionAssetValue> {
+        (self.swap_status() == SwapStatus::Refunded).then(|| TransactionAssetValue::new(asset_id.clone(), value.clone()))
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FillOrKillParams {
+    #[serde(alias = "minimumPrice")]
+    min_price: Option<String>,
+}
+
+impl FillOrKillParams {
+    pub(super) fn minimum_output(&self, from_value: &BigUint, from_asset: &Asset, to_asset: &Asset) -> Option<BigUint> {
+        minimum_output(from_value, self.min_price.as_deref()?, from_asset.decimals, to_asset.decimals)
     }
 }
 
@@ -43,8 +66,8 @@ struct FailureReason {
 
 pub(super) fn map_swap_status(state: &str, has_swap_egress: bool, refund: Option<&RefundEgress>, deposit_failure: Option<&Failure>) -> SwapStatus {
     match state.to_ascii_lowercase().as_str() {
-        "completed" if refund.is_some() && !has_swap_egress => SwapStatus::Refunded,
-        "completed" => SwapStatus::Completed,
+        "completed" if has_swap_egress => SwapStatus::Completed,
+        "completed" => refund.map_or(SwapStatus::Completed, RefundEgress::swap_status),
         "failed" if has_swap_egress => SwapStatus::Failed,
         "failed" => match (refund, deposit_failure) {
             (Some(refund), _) => refund.swap_status(),
@@ -62,9 +85,10 @@ pub(super) fn map_failure_reason(refund: Option<&RefundEgress>, deposit_failure:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use primitives::Chain;
 
     #[test]
-    fn test_map_swap_status_failed() {
+    fn test_map_swap_status() {
         let rejected: Failure = serde_json::from_str(r#"{"reason":{"name":"TransactionRejectedByBroker"}}"#).unwrap();
         let below_minimum: Failure = serde_json::from_str(r#"{"reason":{"name":"BelowMinimumDeposit"}}"#).unwrap();
         let scheduled: RefundEgress = serde_json::from_str("{}").unwrap();
@@ -75,6 +99,21 @@ mod tests {
         assert_eq!(map_swap_status("FAILED", false, Some(&scheduled), Some(&rejected)), SwapStatus::Pending, "the refund is not on its chain yet");
         assert_eq!(map_swap_status("FAILED", false, Some(&unsent), Some(&rejected)), SwapStatus::Failed, "nothing was sent back");
         assert_eq!(map_swap_status("FAILED", false, None, Some(&below_minimum)), SwapStatus::Failed, "Chainflip keeps a deposit this small");
+        assert_eq!(map_swap_status("COMPLETED", false, Some(&sent), None), SwapStatus::Refunded);
+        assert_eq!(map_swap_status("COMPLETED", false, Some(&scheduled), None), SwapStatus::Pending, "a final state is never asked for again");
         assert_eq!(map_swap_status("FAILED", true, Some(&sent), None), SwapStatus::Failed, "the refund covers only a part and the payout failed");
+    }
+
+    #[test]
+    fn test_swap_refund() {
+        let asset_id = Chain::Ethereum.as_asset_id();
+        for (egress, expected) in [
+            (r#"{"witnessedAt":1790000000000}"#, Some(TransactionAssetValue::new(asset_id.clone(), 1000u64.into()))),
+            ("{}", None),
+            (r#"{"failure":{"reason":{"name":"BroadcastAborted"}}}"#, None),
+        ] {
+            let egress: RefundEgress = serde_json::from_str(egress).unwrap();
+            assert_eq!(egress.swap_refund(&asset_id, &1000u64.into()), expected, "only a refund seen on its chain is recorded");
+        }
     }
 }

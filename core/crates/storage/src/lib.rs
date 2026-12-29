@@ -28,7 +28,7 @@ pub use self::repositories::{
     devices_repository::{DeviceFilter, DeviceRecord, DeviceUpdate, DevicesRepository},
     features_repository::FeaturesRepository,
     fee_estimates_repository::FeeEstimatesRepository,
-    fiat_repository::{FiatAssetFilter, FiatRepository, FiatTransactionOwner, FiatTransactionRecord},
+    fiat_repository::{FiatAssetFilter, FiatRepository, FiatTransactionFilter, FiatTransactionOwner, FiatTransactionRecord},
     migrations_repository::MigrationsRepository,
     nft_repository::{NftCollectionFilter, NftRepository},
     notifications_repository::{NewNotification, NotificationsRepository},
@@ -41,7 +41,7 @@ pub use self::repositories::{
     releases_repository::ReleasesRepository,
     rewards_redemptions_repository::{RedemptionFilter, RedemptionRecord, RedemptionUpdate, RewardsRedemptionsRepository},
     rewards_repository::{ReferralRecord, ReferralUseFactsRecord, ReferrerInfo, RewardIdentityRecord, RewardsEligibilityConfig, RewardsFilter, RewardsRecord, RewardsRepository, RewardsVerification},
-    risk_signals_repository::{AbuseFacts, AbusePatterns, RiskSignalsRepository},
+    risk_signals_repository::{AbuseFacts, AbusePatterns, RiskSignalField, RiskSignalFilter, RiskSignalsRepository},
     scan_addresses_repository::ScanAddressesRepository,
     scan_detections_repository::ScanDetectionsRepository,
     scan_websites_repository::ScanWebsitesRepository,
@@ -87,8 +87,20 @@ impl Database {
 #[cfg(all(test, feature = "database_integration_tests"))]
 mod database_integration_tests {
     use primitives::Chain;
+    use tokio::join;
 
-    use crate::{ChainsRepository, Database, DatabaseError, ParserStateRepository};
+    use crate::{ChainsRepository, Database, DatabaseError, ParserStateRepository, WalletsRepository};
+
+    #[tokio::test]
+    async fn test_concurrent_writers() {
+        let addresses = (0..5_000).map(|index| format!("0xconcurrent{index}")).collect::<Vec<_>>();
+        let reversed = addresses.iter().rev().cloned().collect::<Vec<_>>();
+        let write = |database: Database, addresses: Vec<String>| async move { database.run(move |client| client.add_wallet_addresses(addresses)).await };
+
+        let (first, second) = join!(write(Database::mock(), addresses), write(Database::mock(), reversed));
+
+        assert_eq!((first.unwrap().len(), second.unwrap().len()), (5_000, 5_000));
+    }
 
     #[tokio::test]
     async fn test_transaction() {

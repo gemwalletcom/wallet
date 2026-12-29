@@ -85,10 +85,10 @@ mod tests {
 
         let swap = SwapMapper::map_swap(&balance_diffs, &fee, &native_asset, Some(SwapProvider::UniswapV3)).unwrap();
 
-        assert_eq!(swap.from_asset, native_asset);
-        assert_eq!(swap.from_value, BigUint::from(4000u64));
-        assert_eq!(swap.to_asset, token_asset);
-        assert_eq!(swap.to_value, BigUint::from(100u64));
+        assert_eq!(swap.from.asset_id, native_asset);
+        assert_eq!(swap.from.value, BigUint::from(4000u64));
+        assert_eq!(swap.to.asset_id, token_asset);
+        assert_eq!(swap.to.value, BigUint::from(100u64));
         assert_eq!(swap.provider, Some(SwapProvider::UniswapV3.as_ref().to_string()));
     }
 
@@ -111,10 +111,10 @@ mod tests {
 
         let swap = SwapMapper::map_swap(&balance_diffs, &fee, &native_asset, Some(SwapProvider::CetusClmm)).unwrap();
 
-        assert_eq!(swap.from_asset, token_asset);
-        assert_eq!(swap.from_value, BigUint::from(20u64));
-        assert_eq!(swap.to_asset, native_asset);
-        assert_eq!(swap.to_value, BigUint::from(10u64));
+        assert_eq!(swap.from.asset_id, token_asset);
+        assert_eq!(swap.from.value, BigUint::from(20u64));
+        assert_eq!(swap.to.asset_id, native_asset);
+        assert_eq!(swap.to.value, BigUint::from(10u64));
     }
 
     #[test]
@@ -137,10 +137,10 @@ mod tests {
 
         let swap = SwapMapper::map_swap(&balance_diffs, &fee, &native_asset, Some(SwapProvider::UniswapV3)).unwrap();
 
-        assert_eq!(swap.from_asset, token_a);
-        assert_eq!(swap.from_value, BigUint::from(200u64));
-        assert_eq!(swap.to_asset, token_b);
-        assert_eq!(swap.to_value, BigUint::from(150u64));
+        assert_eq!(swap.from.asset_id, token_a);
+        assert_eq!(swap.from.value, BigUint::from(200u64));
+        assert_eq!(swap.to.asset_id, token_b);
+        assert_eq!(swap.to.value, BigUint::from(150u64));
     }
 
     #[test]
@@ -203,7 +203,7 @@ mod tests {
 
         let swap = SwapMapper::map_swap(&balance_diffs, &fee, &native_asset, Some(SwapProvider::UniswapV3)).unwrap();
 
-        assert_eq!(swap.from_asset, native_asset);
-        assert_eq!(swap.to_asset, token_asset);
+        assert_eq!(swap.from.asset_id, native_asset);
+        assert_eq!(swap.to.asset_id, token_asset);
     }
 }

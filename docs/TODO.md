@@ -17,7 +17,7 @@ Use [Task Workflow](../skills/task-workflow.md) for execution and [Quality Check
 
 ## Ready next
 
-Nothing is ready without an answer. Waiting on the owner: VM79, VM296 (review first), VM181, VM183, D175 (on hold), X171, CLN455, and everything under [Needs review](#needs-review). Waiting on a date or a release: X168, X170, X172, X173, X174, X176, X527.
+Nothing is ready without an answer. Waiting on the owner: VM79, VM296 (review first), VM181, VM183, D175 (on hold), X171, CLN455, and everything under [Needs review](#needs-review). Waiting on a date or a release: X168, X170, X172, X173, X174, X176, X527, X529.
 
 ## Screen coverage and existing infrastructure
 
@@ -163,6 +163,7 @@ Findings from reviewing commits that nobody has accepted yet, and not all of the
 - **X174** **S** The `/v2/devices` routes ([`v2_router`](../core/apps/api/src/routes/devices/mod.rs)), the path-only signing rule (`SignedPath::PathOnly` in [`middleware.rs`](../core/apps/api/src/auth/device/middleware.rs)) and the `/v2/devices/stream` route go on 2027-01-15, three months after the release whose gemstone client calls `/v3/devices`.
 - **X176** **S** Transaction pushes to apps older than Android 2.114.73 and iOS 2.114.74 still carry the whole `transaction` (`carries_transaction` in [`notification.rs`](../core/crates/push_notification/src/notification.rs)); newer apps open the details by id and load the transaction from the wallet or the server. Three months after iOS 2.114.74 ships, drop the version check and the `transaction` field so every push carries only the ids.
 - **X527** **S** Remove Relay's `/quote/v2` path once apps through 2.114.113 have updated, and by 2027-02-23 at the latest, when Relay retires it. Those apps still quote through it; later apps call `/quote/v3`. Delete the `/v1/swaps/providers/relay/quote` route in [`public/mod.rs`](../core/apps/api/src/routes/public/mod.rs) with `quote_v2` in [`relay_client.rs`](../core/crates/services/src/swap/relay_client.rs), the `Text` deposit address in [`quote.rs`](../core/crates/swapper/src/relay/model/quote.rs), and in the infra repo the `/proxy/swap/relay/quote/v2` nginx rule and the egress `/quote/v2` allowlist entry.
+- **X529** **S** Swap metadata still writes `fromAsset`, `fromValue`, `toAsset` and `toValue` beside `from` and `to` ([`transaction_swap_metadata_json.rs`](../core/crates/primitives/src/transaction_swap_metadata_json.rs)), because apps up to 2.114.117 read only the old fields. Stop writing them three months after the first release past 2.114.117. Reading them stays while the server or an app still holds swaps stored before `from` and `to`.
 - **X170** **S** Dynode's TON `/api/v2/runGetMethod` cache validation in [`proxy/service.rs`](../core/apps/dynode/src/proxy/service.rs) goes on 2027-01-01, together with the Dynode legacy wallet routes.
 - **X171** **S** The connection banner stays off (`CONNECTION_BANNER_ENABLED` in [`constants.rs`](../core/gemstone/src/constants.rs)) until it is polished; turning it on is the owner's call.
 - **X173** **M** `.sol` resolution is paused until the Solana Record Service publishes a supported resolver. SNS resolves `.sns` only; when SRS support ships, add `.sol` as a distinct provider and preserve its ownership independently from `.sns`.

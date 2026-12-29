@@ -11,7 +11,7 @@ use crate::{FiatProvider, FiatWebhookRequest};
 
 use super::{
     client::FlashnetClient,
-    mapper::{map_assets, map_crypto_amount, map_onramp_request, map_redirect_url, map_source_amount, map_webhook},
+    mapper::{map_assets, map_crypto_amount, map_onramp_request, map_redirect_url, map_source_amount, map_webhook, min_crypto_amount},
     model::FlashnetWebhookPayload,
 };
 
@@ -50,6 +50,9 @@ impl FiatProvider for FlashnetClient {
         let amount = map_source_amount(request.amount)?;
         let estimate = self.get_estimate(&chain, &symbol, &amount).await?;
         let crypto_amount = map_crypto_amount(&estimate.estimated_out, request_map.asset.decimals)?;
+        if let Some(minimum) = min_crypto_amount(request_map.asset.chain(), &symbol).filter(|minimum| crypto_amount < *minimum) {
+            return Err(FiatQuoteError::MinimumAmount(minimum).into());
+        }
 
         Ok(FiatQuoteResponse::new(generate_quote_id(), request.amount, crypto_amount))
     }

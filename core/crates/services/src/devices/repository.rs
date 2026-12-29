@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use async_trait::async_trait;
 use primitives::{Chain, ChainAddress, Device, WalletSource, WalletSubscription, WalletSubscriptionChains};
-use storage::{Database, DatabaseError, DeviceRecord, DevicesRepository, FiatRepository, NewWallet, NftRepository, PriceAlertsRepository, TransactionsRepository, WalletRecord, WalletsRepository};
+use storage::{Database, DatabaseError, DeviceRecord, DevicesRepository, FiatRepository, FiatTransactionFilter, NewWallet, NftRepository, PriceAlertsRepository, TransactionsRepository, WalletRecord, WalletsRepository};
 
 use super::DeviceWalletLookup;
 use super::admin_device::AdminWalletOverview;
@@ -138,7 +138,7 @@ impl Repository for PostgresRepository {
                         let addresses = wallet.addresses.into_iter().collect::<Vec<_>>();
                         let overview = AdminWalletOverview {
                             transaction_count: client.get_transactions_count_by_addresses(addresses.clone(), chains.iter().map(|chain| chain.as_ref().to_string()).collect())?,
-                            fiat_transaction_count: client.get_fiat_transactions_count_by_device_and_wallet_id(device_row_id, wallet.record.id)?,
+                            fiat_transaction_count: client.get_fiat_transactions_count(vec![FiatTransactionFilter::DeviceId(device_row_id), FiatTransactionFilter::WalletId(wallet.record.id)])?,
                             nft_count: client.get_nft_assets_count_by_addresses(addresses, chains.clone())?,
                             chains,
                             id: wallet.record.wallet_id.clone(),

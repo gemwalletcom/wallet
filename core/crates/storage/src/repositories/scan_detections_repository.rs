@@ -5,6 +5,7 @@ use diesel::upsert::excluded;
 use primitives::{DateTime, ScanVerdict};
 
 use crate::models::{NewScanDetectionRow, ScanDetectionRow};
+use crate::repositories::in_key_order;
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError};
 
@@ -32,8 +33,12 @@ impl ScanDetectionsRepository for DatabaseClient {
         if values.is_empty() {
             return Ok(0);
         }
+        let rows = in_key_order(values, |value| (value.scan_type, value.chain, value.target.clone()))
+            .into_iter()
+            .map(NewScanDetectionRow::from_primitive)
+            .collect::<Vec<_>>();
         Ok(diesel::insert_into(scan_detections)
-            .values(values.into_iter().map(NewScanDetectionRow::from_primitive).collect::<Vec<_>>())
+            .values(rows)
             .on_conflict((scan_type, chain, target))
             .do_update()
             .set((provider.eq(excluded(provider)), reason.eq(excluded(reason)), updated_at.eq(diesel::dsl::now)))

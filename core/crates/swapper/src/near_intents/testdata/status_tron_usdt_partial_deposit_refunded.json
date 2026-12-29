@@ -1,0 +1,25 @@
+{
+  "status": "REFUNDED",
+  "swapDetails": {
+    "depositedAmount": "17500000",
+    "amountOut": null,
+    "refundedAmount": "16984354",
+    "refundReason": "QUOTE_EXPIRED",
+    "destinationChainTxHashes": [
+      {
+        "hash": "hash_1"
+      }
+    ]
+  },
+  "quoteResponse": {
+    "quoteRequest": {
+      "originAsset": "nep141:tron-d28a265909efecdcee7c5028585214ea0b96f015.omft.near",
+      "destinationAsset": "nep141:eth-0xdac17f958d2ee523a2206206994597c13d831ec7.omft.near",
+      "appFees": []
+    },
+    "quote": {
+      "amountIn": "105051896",
+      "amountOut": "104636436"
+    }
+  }
+}

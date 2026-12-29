@@ -5,12 +5,13 @@
   "destAsset": "USDT",
   "destChain": "Ethereum",
   "deposit": {
-    "amount": "1508475"
-  },
-  "swap": {
-    "swappedOutputAmount": "0"
+    "amount": "710000"
   },
   "refundEgress": {
-    "amount": "1506979"
+    "amount": "708534",
+    "witnessedAt": 1790000000000
+  },
+  "fillOrKillParams": {
+    "minPrice": "48625.395352112678892809"
   }
 }

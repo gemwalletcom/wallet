@@ -70,6 +70,7 @@ pub struct RelayRequestData {
     pub app_fees: Option<RelayRequestAppFees>,
     pub fail_reason: Option<String>,
     pub refund_fail_reason: Option<String>,
+    pub refund_currency_data: Option<RelayCurrencyDetail>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

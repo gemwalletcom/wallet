@@ -1,4 +1,4 @@
-use primitives::{AssetId, TransactionSwapReferralFee};
+use primitives::{AssetId, TransactionAssetValue};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -7,7 +7,7 @@ pub struct StellarSwapData {
     pub destination_min: u64,
     pub path: Vec<AssetId>,
     pub change_trust: bool,
-    pub fee: Option<TransactionSwapReferralFee>,
+    pub fee: Option<TransactionAssetValue>,
     pub max_time: u64,
 }
 

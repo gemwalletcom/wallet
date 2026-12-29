@@ -83,13 +83,13 @@ import com.wallet.core.primitives.SupportMessageImage
 import com.wallet.core.primitives.SupportMessageSender
 import com.wallet.core.primitives.SupportMessageStatus
 import com.wallet.core.primitives.Transaction
+import com.wallet.core.primitives.TransactionAssetValue
 import com.wallet.core.primitives.TransactionDirection
 import com.wallet.core.primitives.TransactionExtended
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.TransactionListItem
 import com.wallet.core.primitives.TransactionState
 import com.wallet.core.primitives.TransactionSwapMetadata
-import com.wallet.core.primitives.TransactionSwapReferralFee
 import com.wallet.core.primitives.TransactionType
 import com.wallet.core.primitives.TransactionUtxoInput
 import com.wallet.core.primitives.TransactionsFilter
@@ -803,6 +803,14 @@ fun mockTransaction(
     createdAt = createdAt,
 )
 
+fun mockTransactionAssetValue(
+    assetId: AssetId = mockAssetId(),
+    value: String = "0",
+) = TransactionAssetValue(
+    assetId = assetId,
+    value = value,
+)
+
 fun mockTransactionExtended(
     recordId: Long = 0,
     transaction: Transaction = mockTransaction(),
@@ -844,17 +852,13 @@ fun mockTransactionListItem(
 )
 
 fun mockTransactionSwapMetadata(
-    fromAsset: AssetId = mockAssetId(),
-    fromValue: String = "0",
-    toAsset: AssetId = mockAssetId(),
-    toValue: String = "0",
+    from: TransactionAssetValue = mockTransactionAssetValue(),
+    to: TransactionAssetValue = mockTransactionAssetValue(),
     provider: String? = null,
-    referralFee: TransactionSwapReferralFee? = null,
+    referralFee: TransactionAssetValue? = null,
 ) = TransactionSwapMetadata(
-    fromAsset = fromAsset,
-    fromValue = fromValue,
-    toAsset = toAsset,
-    toValue = toValue,
+    from = from,
+    to = to,
     provider = provider,
     referralFee = referralFee,
 )
@@ -1787,6 +1791,16 @@ fun mockGemPickerOption(
     label = label,
 )
 
+fun mockGemPortfolioAsset(
+    assetId: String = mockAssetId().toIdentifier(),
+    row: uniffi.gemstone.GemAssetItemRow = mockGemAssetItemRow(),
+    isSelected: Boolean = false,
+) = uniffi.gemstone.GemPortfolioAsset(
+    assetId = assetId,
+    row = row,
+    isSelected = isSelected,
+)
+
 fun mockGemPrecision(): uniffi.gemstone.GemPrecision = uniffi.gemstone.GemPrecision.Fraction(min = 0, max = 0)
 
 fun mockGemProviderKind(): uniffi.gemstone.GemProviderKind = uniffi.gemstone.GemProviderKind.Swap(provider = uniffi.gemstone.SwapProvider.UNISWAP_V3)
@@ -1957,6 +1971,7 @@ fun mockGemTransactionDetailRows(
     header: uniffi.gemstone.GemTransactionHeader = mockGemTransactionHeader(),
     headerAction: uniffi.gemstone.GemTransactionHeaderAction? = null,
     swapProgress: uniffi.gemstone.GemSwapProgress? = null,
+    refund: uniffi.gemstone.GemTransactionRefund? = null,
     swapAgain: uniffi.gemstone.GemSwapAgain? = null,
     estimatedConfirmationSeconds: UInt? = null,
     participant: uniffi.gemstone.GemAddressRow? = null,
@@ -1982,6 +1997,7 @@ fun mockGemTransactionDetailRows(
     header = header,
     headerAction = headerAction,
     swapProgress = swapProgress,
+    refund = refund,
     swapAgain = swapAgain,
     estimatedConfirmationSeconds = estimatedConfirmationSeconds,
     participant = participant,

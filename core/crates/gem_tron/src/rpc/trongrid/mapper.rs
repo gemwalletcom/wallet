@@ -1,9 +1,14 @@
-use std::{collections::HashSet, str::FromStr};
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+};
 
-use super::model::{TronGridAccount, TronGridTransaction};
+use super::model::{TronGridAccount, TronGridAccountTransaction, TronGridInternalTransaction, TronGridInternalTransactionKind, TronGridTokenEvent, TronGridTokenTransaction, TronGridTransaction};
+use crate::models::TronContractType;
+use crate::provider::transactions_mapper::map_transaction_state;
 use chain_traits::TransactionIdRequest;
-use num_bigint::BigUint;
-use primitives::{AssetBalance, AssetId, Chain};
+use num_bigint::{BigInt, BigUint};
+use primitives::{AssetBalance, AssetBalanceChange, AssetId, Chain, TransactionState};
 
 pub struct TronGridMapper;
 
@@ -20,6 +25,23 @@ impl TronGridMapper {
             .collect()
     }
 
+    pub fn map_balance_changes(
+        address: &str,
+        account: TronGridAccount,
+        transactions: Vec<TronGridAccountTransaction>,
+        token_transactions: Vec<TronGridTokenTransaction>,
+        internal_transactions: Vec<TronGridInternalTransaction>,
+    ) -> Vec<AssetBalanceChange> {
+        let coin_changes = transactions.into_iter().filter_map(|transaction| map_transaction_change(address, transaction));
+        let token_changes = token_transactions.into_iter().filter_map(|transaction| map_token_change(address, transaction));
+        let internal_changes = internal_transactions.into_iter().filter_map(|transaction| map_internal_change(address, transaction));
+        let changes = AssetBalanceChange::combine(coin_changes.chain(token_changes).chain(internal_changes));
+
+        let balances = map_balances(account);
+        let totals = AssetBalanceChange::totals(&changes);
+        changes.into_iter().filter(|change| totals[&change.asset_id] == balances.get(&change.asset_id).cloned().unwrap_or_default()).collect()
+    }
+
     pub fn map_transaction_requests(transactions: Vec<TronGridTransaction>, trc20_transactions: Vec<TronGridTransaction>, limit: usize) -> Vec<TransactionIdRequest> {
         let mut transactions = transactions.into_iter().chain(trc20_transactions).collect::<Vec<_>>();
         transactions.sort_unstable_by(|left, right| right.block_timestamp.cmp(&left.block_timestamp).then_with(|| left.transaction_id.cmp(&right.transaction_id)));
@@ -31,6 +53,61 @@ impl TronGridMapper {
             .take(limit)
             .map(|transaction| TransactionIdRequest::new(Chain::Tron, transaction.transaction_id, None))
             .collect()
+    }
+}
+
+fn map_balances(account: TronGridAccount) -> HashMap<AssetId, BigInt> {
+    let frozen = account.frozen_v2.iter().map(|frozen| frozen.amount);
+    let unfrozen = account.unfrozen_v2.iter().map(|unfrozen| unfrozen.unfreeze_amount);
+    let coin = frozen.chain(unfrozen).chain([account.balance]).map(BigInt::from).sum::<BigInt>();
+    let tokens = TronGridMapper::map_asset_balances(account).into_iter().map(|balance| (balance.asset_id, balance.balance.available.into()));
+    tokens.chain([(Chain::Tron.as_asset_id(), coin)]).collect()
+}
+
+fn map_transaction_change(address: &str, transaction: TronGridAccountTransaction) -> Option<AssetBalanceChange> {
+    let result = transaction.ret.first()?;
+    let contract = transaction.raw_data.contract.first()?;
+    let value = &contract.parameter.value;
+    let owner = value.owner_address.as_deref();
+    let state = result.contract_ret.as_deref().map_or(TransactionState::Confirmed, map_transaction_state);
+    let moved = match (state, contract.contract_type) {
+        (TransactionState::Confirmed, Some(TronContractType::Transfer)) => transfer_change(address, owner, value.to_address.as_deref(), value.amount.unwrap_or_default().into()),
+        (TransactionState::Confirmed, Some(TronContractType::TriggerSmart)) => transfer_change(address, owner, value.contract_address.as_deref(), value.call_value.unwrap_or_default().into()),
+        (TransactionState::Confirmed, Some(TronContractType::WithdrawBalance)) => transaction.withdraw_amount.into(),
+        _ => BigInt::ZERO,
+    };
+    Some(AssetBalanceChange {
+        asset_id: Chain::Tron.as_asset_id(),
+        value: moved + transfer_change(address, owner, None, result.fee.into()),
+        created_at: transaction.block_timestamp,
+    })
+}
+
+fn map_token_change(address: &str, transaction: TronGridTokenTransaction) -> Option<AssetBalanceChange> {
+    if transaction.event != TronGridTokenEvent::Transfer {
+        return None;
+    }
+    Some(AssetBalanceChange {
+        asset_id: AssetId::from_token(Chain::Tron, &transaction.token_info.address?),
+        value: transfer_change(address, Some(&transaction.from), Some(&transaction.to), BigInt::from_str(&transaction.value).ok()?),
+        created_at: transaction.block_timestamp,
+    })
+}
+
+fn map_internal_change(address: &str, transaction: TronGridInternalTransaction) -> Option<AssetBalanceChange> {
+    let is_payment = !transaction.data.rejected && transaction.data.note != TronGridInternalTransactionKind::Other;
+    is_payment.then(|| AssetBalanceChange {
+        asset_id: Chain::Tron.as_asset_id(),
+        value: transfer_change(address, transaction.from_address.as_deref(), transaction.to_address.as_deref(), transaction.data.call_value.coin.into()),
+        created_at: transaction.block_timestamp,
+    })
+}
+
+fn transfer_change(address: &str, from: Option<&str>, to: Option<&str>, value: BigInt) -> BigInt {
+    match (from == Some(address), to == Some(address)) {
+        (true, false) => -value,
+        (false, true) => value,
+        _ => BigInt::ZERO,
     }
 }
 

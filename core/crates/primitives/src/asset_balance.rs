@@ -178,7 +178,7 @@ impl Balance {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AssetBalanceChange {
     pub asset_id: AssetId,
     pub value: BigInt,
@@ -194,8 +194,16 @@ impl AssetBalanceChange {
                 values
             })
             .into_iter()
+            .filter(|(_, value)| *value != BigInt::ZERO)
             .map(|((asset_id, created_at), value)| Self { asset_id, value, created_at })
             .collect()
+    }
+
+    pub fn totals(changes: &[Self]) -> HashMap<AssetId, BigInt> {
+        changes.iter().fold(HashMap::new(), |mut totals, change| {
+            *totals.entry(change.asset_id.clone()).or_default() += &change.value;
+            totals
+        })
     }
 }
 

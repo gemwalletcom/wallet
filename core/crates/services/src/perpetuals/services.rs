@@ -4,8 +4,8 @@ use std::sync::Arc;
 use cacher::CacherClient;
 use chain_providers::ChainProviders;
 use config_keys::ConfigKey;
+use gem_reqwest::{Service, service_user_agent};
 use primitives::Chain;
-use settings::service_user_agent;
 use streamer::{StreamProducer, StreamProducerQueue};
 
 use super::repository::{PostgresRepository, Repository};
@@ -45,7 +45,7 @@ impl Services {
         Ok(PerpetualJobs {
             repository: Arc::new(PostgresRepository::new(self.database())),
             addresses: self.cacher().await?,
-            providers: Arc::new(self.chain_providers(&service_user_agent("daemon", Some("perpetual_observer")))),
+            providers: Arc::new(self.chain_providers(&service_user_agent(Service::Daemon, Some("perpetual_observer")))),
             classifier_config: PerpetualPositionClassifierConfig {
                 trigger_bps: config.get_i64(ConfigKey::PerpetualPriorityTriggerBps).await?,
                 liquidation_bps: config.get_i64(ConfigKey::PerpetualPriorityLiquidationBps).await?,

@@ -28,7 +28,7 @@ pub trait NotificationsRepository {
 
 impl NotificationsRepository for DatabaseClient {
     fn get_notifications_by_device_id(&mut self, device_id: &str, from_datetime: Option<DateTime>, limit: usize) -> Result<Vec<NotificationData>, DatabaseError> {
-        let mut query = notifications::table
+        let query = notifications::table
             .inner_join(wallets::table)
             .left_join(assets::table)
             .filter(notifications::wallet_id.eq_any(wallet_ids_by_device_id(device_id)))
@@ -36,9 +36,10 @@ impl NotificationsRepository for DatabaseClient {
             .select((NotificationRow::as_select(), wallets::identifier, Option::<AssetRow>::as_select()))
             .into_boxed();
 
-        if let Some(datetime) = from_datetime {
-            query = query.filter(notifications::created_at.gt(DateTimeRow::from(datetime)));
-        }
+        let query = match from_datetime {
+            Some(datetime) => query.filter(notifications::created_at.gt(DateTimeRow::from(datetime))),
+            None => query,
+        };
 
         let rows: Vec<(NotificationRow, String, Option<AssetRow>)> = query.limit(limit as i64).load(&mut self.connection)?;
         Ok(rows.into_iter().map(|(row, wallet_identifier, asset_row)| row.as_primitive(wallet_identifier, asset_row.map(|a| a.as_primitive()))).collect())

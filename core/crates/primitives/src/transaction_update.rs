@@ -32,6 +32,6 @@ pub enum TransactionChange {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum TransactionMetadata {
     Perpetual(TransactionPerpetualMetadata),
-    Swap(TransactionSwapMetadata),
+    Swap(Box<TransactionSwapMetadata>),
     Payment(TransactionPaymentMetadata),
 }

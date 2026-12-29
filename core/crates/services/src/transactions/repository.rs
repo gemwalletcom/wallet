@@ -2,14 +2,15 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use primitives::{Asset, AssetBasic, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, MAX_QUERY_LIMIT, NFTAssetId, PriceData, ScanAddress, ScanVerdict, Transaction, TransactionId, TransactionsResponse};
+use primitives::{
+    Asset, AssetBasic, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, MAX_QUERY_LIMIT, NFTAssetId, PriceData, ScanAddress, ScanVerdict, Transaction, TransactionId, TransactionState, TransactionsResponse, WalletId,
+};
 use storage::{
     AssetFilter, AssetsRepository, ChartResult, Database, DatabaseError, DevicesRepository, NftRepository, ParserState, ParserStateRepository, PricesRepository, ScanAddressesRepository, ScanDetectionsRepository, TransactionFilter,
     TransactionPerpetualRecord, TransactionSwapRecord, TransactionUpdate, TransactionsPerpetualsRepository, TransactionsRepository, TransactionsSwapsRepository, WalletRecord, WalletsRepository,
 };
 
 pub(crate) struct WalletTransactionsQuery {
-    pub(crate) device_id: String,
     pub(crate) device_row_id: i32,
     pub(crate) wallet_id: i32,
     pub(crate) asset_id: Option<AssetId>,
@@ -36,6 +37,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_device_transactions(&self, device_id: String) -> Result<TransactionsResponse, DatabaseError>;
     async fn get_transaction(&self, id: TransactionId) -> Result<Transaction, DatabaseError>;
     async fn get_wallet_transaction(&self, device_row_id: i32, wallet_id: i32, id: TransactionId) -> Result<(Vec<String>, Transaction), DatabaseError>;
+    async fn get_wallet_transactions_by_ids(&self, device_row_id: i32, wallet_id: WalletId, ids: Vec<TransactionId>) -> Result<TransactionsResponse, DatabaseError>;
     async fn get_transactions_by_hash(&self, hash: String) -> Result<Vec<Transaction>, DatabaseError>;
     async fn get_address_records(&self, address: ChainAddress, detection_max_age: Duration) -> Result<AddressRecords, DatabaseError>;
     async fn get_address_name_records(&self, addresses: Vec<ChainAddress>, asset_ids: Vec<AssetId>) -> Result<(Vec<ScanAddress>, Vec<Asset>), DatabaseError>;
@@ -73,7 +75,7 @@ impl Repository for PostgresRepository {
                 let subscriptions = client.get_subscriptions_by_wallet_id(query.device_row_id, query.wallet_id)?;
                 let addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
                 let chains = subscriptions.iter().map(|subscription| subscription.chain.as_ref().to_string()).collect::<Vec<_>>();
-                let transactions = client.get_transactions_by_device_id(&query.device_id, addresses.clone(), chains, query.asset_id, query.since, query.limit, query.offset)?;
+                let transactions = client.get_transactions_by_addresses(addresses.clone(), chains, query.asset_id, query.since, query.limit, query.offset)?;
                 transactions_response(client, transactions, addresses)
             })
             .await
@@ -89,7 +91,7 @@ impl Repository for PostgresRepository {
                 if addresses.is_empty() || chains.is_empty() {
                     return Ok(TransactionsResponse::new(Vec::new(), Vec::new()));
                 }
-                let transactions = client.get_transactions_by_device_id(&device_id, addresses.clone(), chains, None, None, MAX_QUERY_LIMIT, 0)?;
+                let transactions = client.get_transactions_by_addresses(addresses.clone(), chains, None, None, MAX_QUERY_LIMIT, 0)?;
                 transactions_response(client, transactions, addresses)
             })
             .await
@@ -105,6 +107,18 @@ impl Repository for PostgresRepository {
                 let addresses = client.get_subscriptions_by_wallet_id(device_row_id, wallet_id)?.into_iter().map(|subscription| subscription.address).collect::<Vec<_>>();
                 let transaction = client.get_transaction_by_id(&id, addresses.clone())?;
                 Ok((addresses, transaction))
+            })
+            .await
+    }
+
+    async fn get_wallet_transactions_by_ids(&self, device_row_id: i32, wallet_id: WalletId, ids: Vec<TransactionId>) -> Result<TransactionsResponse, DatabaseError> {
+        self.database
+            .run(move |client| {
+                let wallet = client.get_wallet_by_device_and_identifier(device_row_id, &wallet_id.id())?;
+                let addresses = client.get_subscriptions_by_wallet_id(device_row_id, wallet.id)?.into_iter().map(|subscription| subscription.address).collect();
+                let limit = ids.len() as i64;
+                let transactions = client.get_transactions_by_filter(vec![TransactionFilter::Ids(ids)], limit)?;
+                transactions_response(client, transactions.into_iter().filter(|transaction| transaction.state != TransactionState::InTransit).collect(), addresses)
             })
             .await
     }

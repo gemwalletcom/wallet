@@ -74,7 +74,7 @@ impl Repository for PostgresRepository {
                 let _ = client.add_assets(seed.assets);
 
                 info_with_fields!("setup", step = "stakeable assets");
-                client.update_assets(vec![AssetFilter::Ids(stakeable), AssetFilter::IsStakeable(false)], vec![AssetUpdate::IsStakeable(true)])?;
+                client.update_assets(vec![AssetFilter::Ids(stakeable)], vec![AssetUpdate::IsStakeable(true)])?;
 
                 info_with_fields!("setup", step = "fiat providers");
                 let _ = client.add_fiat_providers(seed.fiat_providers);

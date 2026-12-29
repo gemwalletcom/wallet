@@ -47,6 +47,14 @@ No function outside `storage` takes a `DatabaseClient`: only an adapter's `run` 
 
 Storage repositories and service ports name every method with one of five verbs: `get_` reads (a count, a sum or a yes or no too: `get_referrals_count_since`, `get_device_exists`), `add_` inserts, `set_` inserts or replaces a value or a set, `update_` changes fields and always takes `(filters: Vec<XFilter>, updates: Vec<XUpdate>)`, and `delete_` removes; a domain action is named by what it writes (`add_redemption`, `update_referral_verified`). One method serves each operation: an id is a filter (`AssetFilter::Ids`), so there is no id-based twin of a `_by_filter` method and no per-column method; when a call needs a new condition, add a variant to the repository's filter enum, which implements `QueryFilter` so reads and updates share one condition. `just check-boundaries` rejects any other verb.
 
+Many processes write the same tables at once, so a write of several rows follows three rules:
+
+- **One writer.** One method writes a row. A row calculated from others, such as an hourly chart average, is written in the transaction that writes its source and never again by a job.
+- **One order.** Put the rows through `in_key_order` before the insert, upsert or loop. Two writers that lock the same rows in different orders deadlock, and Postgres cancels one of them.
+- **Only changes.** A write that often repeats what is stored skips those rows itself, with `.filter(column.ne(excluded(column)))`, or `is_distinct_from` for a nullable column. A row with a version, such as `last_updated_at`, compares only that. Take the changed rows from `.returning(…)` for the next step. Callers do not read first to check: the row can change in between.
+
+[`prices_repository`](../crates/storage/src/repositories/prices_repository.rs) is the example.
+
 ### Repository injection example
 
 Keep the domain repository, service and shared test double in separate files:

@@ -10,8 +10,8 @@ use rewards::{
     evaluate_risk, new_referral_verification, offers_redemptions, referral_verification_delay, validate_username, validate_username_available, validate_wallet_without_username,
 };
 use storage::{
-    Database, DatabaseError, NewWallet, RedemptionFilter, RedemptionRecord, RedemptionUpdate, ReferrerInfo, RewardsEligibilityConfig, RewardsFilter, RewardsRedemptionsRepository, RewardsRepository, RiskSignalsRepository, WalletRecord,
-    WalletsRepository,
+    Database, DatabaseError, NewWallet, RedemptionFilter, RedemptionRecord, RedemptionUpdate, ReferrerInfo, RewardsEligibilityConfig, RewardsFilter, RewardsRedemptionsRepository, RewardsRepository, RiskSignalField, RiskSignalFilter,
+    RiskSignalsRepository, WalletRecord, WalletsRepository,
 };
 use streamer::InAppNotificationPayload;
 
@@ -219,7 +219,9 @@ impl Repository for PostgresRepository {
     async fn add_referral_risk_signal(&self, input: RiskScoringInput, config: RiskScoreConfig, since: DateTime) -> Result<Result<RiskAssessment, ReferralError>, DatabaseError> {
         self.database
             .run(move |client| {
-                if client.get_disabled_users_count_by_device(input.device_id, since)? > 0 {
+                let is_recent = RiskSignalFilter::CreatedAfter(since);
+                let is_disabled = RiskSignalFilter::ReferrerStatus(RewardStatus::Disabled);
+                if client.get_risk_signals_count(RiskSignalField::Referrer, vec![RiskSignalFilter::Device(input.device_id), is_disabled.clone(), is_recent.clone()])? > 0 {
                     return Ok(Err(ReferralError::LimitReached));
                 }
 
@@ -238,11 +240,13 @@ impl Repository for PostgresRepository {
                     since,
                     config.matching_signals_limit,
                 )?;
-                let device_model_ring_count = client.get_unique_referrers_count_for_device_model_pattern(&signal_input.device_model, signal_input.device_platform, &signal_input.device_locale, since)?;
-                let ip_abuser_count = client.get_disabled_users_count_by_ip(&signal_input.ip_address, since)?;
-                let cross_referrer_fingerprint_count = client.get_unique_referrers_count_for_fingerprint(&fingerprint, since)?;
-                let referrer_country_count = client.get_unique_countries_count_for_referrer(&input.username, since)?;
-                let referrer_device_count = client.get_unique_devices_count_for_referrer(&input.username, since)?;
+                let device_model = RiskSignalFilter::DeviceModel(signal_input.device_model.clone(), signal_input.device_platform, signal_input.device_locale.clone());
+                let referrer = RiskSignalFilter::Referrer(input.username.clone());
+                let device_model_ring_count = client.get_risk_signals_count(RiskSignalField::Referrer, vec![device_model, is_recent.clone()])?;
+                let ip_abuser_count = client.get_risk_signals_count(RiskSignalField::Referrer, vec![RiskSignalFilter::IpAddress(signal_input.ip_address.clone()), is_disabled, is_recent.clone()])?;
+                let cross_referrer_fingerprint_count = client.get_risk_signals_count(RiskSignalField::Referrer, vec![RiskSignalFilter::Fingerprint(fingerprint.clone()), is_recent.clone()])?;
+                let referrer_country_count = client.get_risk_signals_count(RiskSignalField::Country, vec![referrer.clone(), is_recent.clone()])?;
+                let referrer_device_count = client.get_risk_signals_count(RiskSignalField::Device, vec![referrer, is_recent])?;
 
                 let risk_result = evaluate_risk(
                     &input,

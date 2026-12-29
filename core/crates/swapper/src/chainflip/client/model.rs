@@ -5,13 +5,13 @@ use std::sync::LazyLock;
 
 use num_traits::ToPrimitive;
 use primitives::swap::SwapStatus;
-use primitives::{AssetId, Chain, TransactionSwapMetadata, TransactionSwapReferralFee, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
+use primitives::{Asset, AssetId, Chain, TransactionAssetValue, TransactionSwapMetadata, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
 use serde::{Deserialize, Serialize};
 
 use crate::chainflip::{
     broker::ChainflipAsset,
     chain::ChainflipChain,
-    swap_status::{Failure, RefundEgress, map_failure_reason, map_swap_status},
+    swap_status::{Failure, FillOrKillParams, RefundEgress, map_failure_reason, map_swap_status},
 };
 use crate::{SwapResult, SwapperChainAsset, SwapperError, SwapperProvider};
 
@@ -27,7 +27,8 @@ pub struct SwapTxResponse {
     pub dest_chain: String,
     pub deposit: Option<SwapDeposit>,
     swap_egress: Option<SwapEgress>,
-    refund_egress: Option<RefundEgress>,
+    refund_egress: Option<SwapRefundEgress>,
+    fill_or_kill_params: Option<FillOrKillParams>,
     estimated_durations_seconds: Option<EstimatedDurations>,
     #[serde(default)]
     brokers: Vec<SwapBroker>,
@@ -37,22 +38,42 @@ pub struct SwapTxResponse {
 
 impl SwapTxResponse {
     pub fn swap_status(&self) -> SwapStatus {
-        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund_egress.as_ref(), self.deposit_failure())
+        map_swap_status(&self.state, self.swap_egress.is_some(), self.refund(), self.deposit_failure())
+    }
+
+    fn refund(&self) -> Option<&RefundEgress> {
+        self.refund_egress.as_ref().map(|refund| &refund.egress)
     }
 
     fn deposit_failure(&self) -> Option<&Failure> {
         self.deposit.as_ref()?.failure.as_ref()
     }
 
-    fn referral_fee(&self) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(&self) -> Option<TransactionAssetValue> {
         let broker = self.brokers.iter().find(|broker| broker.account == CHAINFLIP_REFERRAL_ADDRESS && broker.commission_bps > 0)?;
         let total_bps: u32 = self.brokers.iter().map(|broker| broker.commission_bps).sum();
         let fee = self.fees.iter().find(|fee| fee.fee_type == BROKER_FEE_TYPE)?;
-        let chain = fee.chain.parse::<ChainflipChain>().ok()?.to_chain();
-        Some(TransactionSwapReferralFee {
-            asset_id: chainflip_asset_to_asset_id(chain, &fee.asset)?,
+        Some(TransactionAssetValue {
+            asset_id: chainflip_asset(&fee.chain, &fee.asset)?.id.clone(),
             value: &fee.amount * broker.commission_bps / total_bps,
         })
+    }
+
+    fn swap_metadata(&self, status: &SwapStatus) -> Option<TransactionSwapMetadata> {
+        let from_asset = chainflip_asset(&self.src_chain, &self.src_asset)?;
+        let from_value = self.deposit.as_ref()?.amount.clone();
+        let to_asset = chainflip_asset(&self.dest_chain, &self.dest_asset)?;
+        let refund = self.refund_egress.as_ref().and_then(|refund| refund.egress.swap_refund(&from_asset.id, &refund.amount));
+        let to_value = match status {
+            SwapStatus::Completed => self.swap_egress.as_ref()?.amount.clone(),
+            SwapStatus::Refunded | SwapStatus::Failed if refund.is_some() => self.fill_or_kill_params.as_ref()?.minimum_output(&from_value, from_asset, to_asset)?,
+            _ => return None,
+        };
+        Some(
+            TransactionSwapMetadata::new(from_asset.id.clone(), from_value, to_asset.id.clone(), to_value, SwapperProvider::Chainflip)
+                .with_referral_fee(self.referral_fee())
+                .with_refund(refund),
+        )
     }
 
     fn eta_in_seconds(&self) -> Option<u32> {
@@ -122,32 +143,40 @@ struct SwapEgress {
     amount: BigUint,
 }
 
-static ASSETS: LazyLock<Vec<(&'static str, u8, AssetId)>> = LazyLock::new(|| {
+#[derive(Debug, Serialize, Deserialize)]
+struct SwapRefundEgress {
+    #[serde(deserialize_with = "deserialize_biguint_from_str")]
+    amount: BigUint,
+    #[serde(flatten)]
+    egress: RefundEgress,
+}
+
+static ASSETS: LazyLock<Vec<(&'static str, u8, Asset)>> = LazyLock::new(|| {
     vec![
-        ("BTC", 5, AssetId::from_chain(Chain::Bitcoin)),
-        ("DOT", 11, AssetId::from_chain(Chain::Polkadot)),
-        ("ETH", 1, AssetId::from_chain(Chain::Ethereum)),
-        ("USDC", 3, ETHEREUM_USDC.id.clone()),
-        ("USDT", 8, ETHEREUM_USDT.id.clone()),
-        ("WBTC", 14, ETHEREUM_WBTC.id.clone()),
-        ("CBBTC", 21, ETHEREUM_CBBTC.id.clone()),
-        ("FLIP", 2, ETHEREUM_FLIP.id.clone()),
-        ("BNB", 19, AssetId::from_chain(Chain::SmartChain)),
-        ("USDT", 20, SMARTCHAIN_USDT.id.clone()),
-        ("SOL", 9, AssetId::from_chain(Chain::Solana)),
-        ("USDC", 10, SOLANA_USDC.id.clone()),
-        ("USDT", 16, SOLANA_USDT.id.clone()),
-        ("TRX", 17, AssetId::from_chain(Chain::Tron)),
-        ("USDT", 18, TRON_USDT.id.clone()),
-        ("ETH", 6, AssetId::from_chain(Chain::Arbitrum)),
-        ("USDC", 7, ARBITRUM_USDC.id.clone()),
-        ("USDT", 15, ARBITRUM_USDT.id.clone()),
+        ("BTC", 5, Asset::from_chain(Chain::Bitcoin)),
+        ("DOT", 11, Asset::from_chain(Chain::Polkadot)),
+        ("ETH", 1, Asset::from_chain(Chain::Ethereum)),
+        ("USDC", 3, ETHEREUM_USDC.clone()),
+        ("USDT", 8, ETHEREUM_USDT.clone()),
+        ("WBTC", 14, ETHEREUM_WBTC.clone()),
+        ("CBBTC", 21, ETHEREUM_CBBTC.clone()),
+        ("FLIP", 2, ETHEREUM_FLIP.clone()),
+        ("BNB", 19, Asset::from_chain(Chain::SmartChain)),
+        ("USDT", 20, SMARTCHAIN_USDT.clone()),
+        ("SOL", 9, Asset::from_chain(Chain::Solana)),
+        ("USDC", 10, SOLANA_USDC.clone()),
+        ("USDT", 16, SOLANA_USDT.clone()),
+        ("TRX", 17, Asset::from_chain(Chain::Tron)),
+        ("USDT", 18, TRON_USDT.clone()),
+        ("ETH", 6, Asset::from_chain(Chain::Arbitrum)),
+        ("USDC", 7, ARBITRUM_USDC.clone()),
+        ("USDT", 15, ARBITRUM_USDT.clone()),
     ]
 });
 
 impl ChainflipAsset {
     pub(crate) fn from_asset_id(asset_id: &AssetId) -> Result<Self, SwapperError> {
-        let (symbol, ..) = ASSETS.iter().find(|(.., id)| id == asset_id).ok_or(SwapperError::NotSupportedAsset)?;
+        let (symbol, ..) = ASSETS.iter().find(|(.., asset)| asset.id == *asset_id).ok_or(SwapperError::NotSupportedAsset)?;
         let chain = ChainflipChain::from_chain(asset_id.chain).ok_or(SwapperError::NotSupportedChain)?;
         Ok(Self {
             chain: chain.as_ref().to_string(),
@@ -156,143 +185,110 @@ impl ChainflipAsset {
     }
 
     pub fn asset_id(&self) -> Option<AssetId> {
-        let chain = self.chain.parse::<ChainflipChain>().ok()?.to_chain();
-        chainflip_asset_to_asset_id(chain, &self.asset)
+        Some(chainflip_asset(&self.chain, &self.asset)?.id.clone())
     }
 }
 
 pub(crate) fn chainflip_asset_index(asset_id: &AssetId) -> Option<u8> {
-    ASSETS.iter().find(|(.., id)| id == asset_id).map(|(_, index, _)| *index)
+    ASSETS.iter().find(|(.., asset)| asset.id == *asset_id).map(|(_, index, _)| *index)
 }
 
 pub static SUPPORTED_ASSETS: LazyLock<Vec<SwapperChainAsset>> = LazyLock::new(|| {
     let mut chains: BTreeMap<Chain, Vec<AssetId>> = BTreeMap::new();
-    for (.., asset_id) in ASSETS.iter() {
-        let tokens = chains.entry(asset_id.chain).or_default();
-        if asset_id.token_id.is_some() {
-            tokens.push(asset_id.clone());
+    for (.., asset) in ASSETS.iter() {
+        let tokens = chains.entry(asset.id.chain).or_default();
+        if asset.id.token_id.is_some() {
+            tokens.push(asset.id.clone());
         }
     }
     chains.into_iter().map(|(chain, tokens)| SwapperChainAsset::Assets(chain, tokens)).collect()
 });
 
-pub(crate) fn chainflip_asset_to_asset_id(chain: Chain, asset: &str) -> Option<AssetId> {
-    ASSETS.iter().find(|(symbol, _, id)| id.chain == chain && *symbol == asset).map(|(.., id)| id.clone())
+pub(crate) fn chainflip_asset(chain: &str, symbol: &str) -> Option<&'static Asset> {
+    let chain = chain.parse::<ChainflipChain>().ok()?.to_chain();
+    ASSETS.iter().find(|(asset_symbol, _, asset)| asset.id.chain == chain && *asset_symbol == symbol).map(|(.., asset)| asset)
 }
 
 pub fn map_swap_result(response: &SwapTxResponse) -> SwapResult {
     let status = response.swap_status();
-    let eta_in_seconds = response.eta_in_seconds();
-
-    let metadata = if status == SwapStatus::Completed {
-        let from_chain = response.src_chain.parse::<ChainflipChain>().ok().map(ChainflipChain::to_chain);
-        let to_chain = response.dest_chain.parse::<ChainflipChain>().ok().map(ChainflipChain::to_chain);
-
-        from_chain.zip(to_chain).and_then(|(fc, tc)| {
-            let from_asset = chainflip_asset_to_asset_id(fc, &response.src_asset)?;
-            let to_asset = chainflip_asset_to_asset_id(tc, &response.dest_asset)?;
-            let from_value = response.deposit.as_ref()?.amount.clone();
-            let to_value = response.swap_egress.as_ref()?.amount.clone();
-            Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Chainflip).with_referral_fee(response.referral_fee()))
-        })
-    } else {
-        None
-    };
-
     SwapResult {
+        metadata: response.swap_metadata(&status),
+        eta_in_seconds: response.eta_in_seconds(),
+        reason: map_failure_reason(response.refund(), response.deposit_failure()),
         status,
-        metadata,
-        eta_in_seconds,
-        reason: map_failure_reason(response.refund_egress.as_ref(), response.deposit_failure()),
     }
 }
 
 #[cfg(test)]
 pub mod test {
     use super::*;
-    use primitives::{AssetId, asset_constants::ETHEREUM_USDC_ASSET_ID, swap::SwapFailureReason};
+    use primitives::swap::SwapFailureReason;
 
     fn swap_response(json: &str) -> SwapTxResponse {
         serde_json::from_str(json).unwrap()
     }
 
+    fn asset_value(asset_id: AssetId, value: u128) -> TransactionAssetValue {
+        TransactionAssetValue::new(asset_id, value.into())
+    }
+
+    fn swap(from: TransactionAssetValue, to: TransactionAssetValue) -> TransactionSwapMetadata {
+        TransactionSwapMetadata::new(from.asset_id, from.value, to.asset_id, to.value, SwapperProvider::Chainflip)
+    }
+
+    fn swap_result(status: SwapStatus, metadata: TransactionSwapMetadata) -> SwapResult {
+        SwapResult {
+            metadata: Some(metadata),
+            ..SwapResult::from(status)
+        }
+    }
+
     #[test]
-    fn test_map_swap_result_eth_to_btc() {
+    fn test_map_swap_result_completed() {
+        let eth_to_btc = swap(asset_value(Chain::Ethereum.as_asset_id(), 3190309612162680465), asset_value(Chain::Bitcoin.as_asset_id(), 9294445));
+        let usdc_to_sol = swap(asset_value(ETHEREUM_USDC.id.clone(), 39991656), asset_value(Chain::Solana.as_asset_id(), 505634558));
+        let sol_to_btc = swap(asset_value(Chain::Solana.as_asset_id(), 150000000), asset_value(Chain::Bitcoin.as_asset_id(), 17057));
+        let sol_to_btc_with_fee = sol_to_btc.clone().with_referral_fee(Some(asset_value(ETHEREUM_USDC.id.clone(), 50873)));
+        let partly_refunded = swap(asset_value(ETHEREUM_FLIP.id.clone(), 20000000000000000000000), asset_value(ETHEREUM_USDC.id.clone(), 391068240)).with_refund(Some(asset_value(ETHEREUM_FLIP.id.clone(), 17997308869248418043866)));
+
+        for (json, metadata) in [
+            (include_str!("./test/swap_eth_to_btc.json"), eth_to_btc),
+            (include_str!("./test/swap_usdc_to_sol.json"), usdc_to_sol),
+            (include_str!("./test/swap_sol_to_btc.json"), sol_to_btc),
+            (include_str!("./test/swap_sol_to_btc_broker_fee.json"), sol_to_btc_with_fee),
+            (include_str!("./test/swap_flip_to_usdc_partly_refunded.json"), partly_refunded),
+        ] {
+            assert_eq!(map_swap_result(&swap_response(json)), swap_result(SwapStatus::Completed, metadata));
+        }
+    }
+
+    #[test]
+    fn test_map_swap_result_refunded() {
+        let btc_to_usdt = swap(asset_value(Chain::Bitcoin.as_asset_id(), 710000), asset_value(ETHEREUM_USDT.id.clone(), 345240307));
         assert_eq!(
-            map_swap_result(&swap_response(include_str!("./test/swap_eth_to_btc.json"))),
-            SwapResult {
-                metadata: Some(TransactionSwapMetadata::new(
-                    AssetId::from_chain(Chain::Ethereum),
-                    BigUint::from(3190309612162680465u64),
-                    AssetId::from_chain(Chain::Bitcoin),
-                    BigUint::from(9294445u64),
-                    SwapperProvider::Chainflip
-                )),
-                ..SwapResult::from(SwapStatus::Completed)
-            }
+            map_swap_result(&swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json"))),
+            swap_result(SwapStatus::Refunded, btc_to_usdt.with_refund(Some(asset_value(Chain::Bitcoin.as_asset_id(), 708534)))),
+            "the wanted amount is the least the swap would accept, never the returned one"
         );
-    }
 
-    #[test]
-    fn test_a_partly_filled_vault_swap_with_a_refund_is_completed() {
-        let partial = SwapTxResponse {
-            refund_egress: swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json")).refund_egress,
-            ..swap_response(include_str!("./test/swap_eth_to_btc.json"))
-        };
-        let result = map_swap_result(&partial);
-
-        assert_eq!(result.status, SwapStatus::Completed, "the part that filled was paid out");
-        assert_eq!(result.metadata.map(|metadata| metadata.to_value), Some(BigUint::from(9294445u64)));
-    }
-
-    #[test]
-    fn test_map_swap_result_broker_referral_fee() {
-        let metadata = map_swap_result(&swap_response(include_str!("./test/swap_sol_to_btc_broker_fee.json"))).metadata.unwrap();
-
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Solana));
-        assert_eq!(metadata.from_value, BigUint::from(150000000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Bitcoin));
-        assert_eq!(metadata.to_value, BigUint::from(17057u64));
+        let deposit = asset_value(Chain::Solana.as_asset_id(), 650000000);
+        let sol_to_usdc = swap(deposit.clone(), asset_value(ARBITRUM_USDC.id.clone(), 60183169));
         assert_eq!(
-            metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
-                asset_id: ETHEREUM_USDC_ASSET_ID.clone(),
-                value: BigUint::from(50873u64),
-            })
-        );
-    }
-
-    #[test]
-    fn test_map_swap_result_usdc_to_sol() {
-        assert_eq!(
-            map_swap_result(&swap_response(include_str!("./test/swap_usdc_to_sol.json"))),
+            map_swap_result(&swap_response(include_str!("./test/swap_sol_to_usdc_rejected_refunded.json"))),
             SwapResult {
-                metadata: Some(TransactionSwapMetadata::new(
-                    ETHEREUM_USDC_ASSET_ID.clone(),
-                    BigUint::from(39991656u64),
-                    AssetId::from_chain(Chain::Solana),
-                    BigUint::from(505634558u64),
-                    SwapperProvider::Chainflip
-                )),
-                ..SwapResult::from(SwapStatus::Completed)
-            }
+                reason: Some(SwapFailureReason::Rejected),
+                ..swap_result(SwapStatus::Refunded, sol_to_usdc.with_refund(Some(deposit)))
+            },
+            "a rejected deposit comes back whole"
         );
-    }
 
-    #[test]
-    fn test_map_swap_result_sol_to_btc() {
         assert_eq!(
-            map_swap_result(&swap_response(include_str!("./test/swap_sol_to_btc.json"))),
+            map_swap_result(&swap_response(include_str!("./test/swap_usdt_to_btc_rejected_refunded.json"))),
             SwapResult {
-                metadata: Some(TransactionSwapMetadata::new(
-                    AssetId::from_chain(Chain::Solana),
-                    BigUint::from(150000000u64),
-                    AssetId::from_chain(Chain::Bitcoin),
-                    BigUint::from(17057u64),
-                    SwapperProvider::Chainflip
-                )),
-                ..SwapResult::from(SwapStatus::Completed)
-            }
+                reason: Some(SwapFailureReason::Rejected),
+                ..SwapResult::from(SwapStatus::Refunded)
+            },
+            "a rejection without a minimum price has no wanted amount"
         );
     }
 
@@ -352,14 +348,12 @@ pub mod test {
     }
 
     #[test]
-    fn test_map_swap_result_without_metadata() {
-        assert_eq!(map_swap_result(&swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json"))), SwapResult::from(SwapStatus::Refunded));
+    fn test_map_swap_result_failed() {
+        let usdt_to_btc = swap(asset_value(SMARTCHAIN_USDT.id.clone(), 565000000000000000000000), asset_value(Chain::Bitcoin.as_asset_id(), 983642400));
         assert_eq!(
-            map_swap_result(&swap_response(include_str!("./test/swap_usdt_to_btc_rejected_refunded.json"))),
-            SwapResult {
-                reason: Some(SwapFailureReason::Rejected),
-                ..SwapResult::from(SwapStatus::Refunded)
-            }
+            map_swap_result(&swap_response(include_str!("./test/swap_usdt_to_btc_payout_failed_refunded.json"))),
+            swap_result(SwapStatus::Failed, usdt_to_btc.with_refund(Some(asset_value(SMARTCHAIN_USDT.id.clone(), 49560897184145547280285)))),
+            "the payout failed and only a part came back"
         );
 
         let failed = SwapTxResponse {

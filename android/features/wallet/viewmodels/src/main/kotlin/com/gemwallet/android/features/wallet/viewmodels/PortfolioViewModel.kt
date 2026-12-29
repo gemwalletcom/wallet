@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemChartPhase
 import uniffi.gemstone.GemListRow
+import uniffi.gemstone.GemPortfolioAsset
 import uniffi.gemstone.GemPortfolioPhase
 import uniffi.gemstone.GemPortfolioServiceInterface
 import uniffi.gemstone.GemPortfolioViewState
@@ -67,6 +68,10 @@ class PortfolioViewModel internal constructor(
 
     val statistics: StateFlow<List<GemListRow>> = viewState
         .map { it.statistics }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val assets: StateFlow<List<GemPortfolioAsset>> = viewState
+        .map { it.assets }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val currency: StateFlow<Currency> = viewState
@@ -106,6 +111,8 @@ class PortfolioViewModel internal constructor(
     fun setChartType(chartType: PortfolioChartType) = session.update { it.onSelectChartType(chartType) }
 
     fun setPeriod(period: ChartPeriod) = session.update { it.onSelectPeriod(period.toGem()) }
+
+    fun onSelectAsset(asset: GemPortfolioAsset) = session.update { it.onSelectAsset(asset.assetId) }
 
     fun refresh() {
         session.update { it.onRefresh() }

@@ -276,6 +276,7 @@ pub enum GemTransactionHeaderAction {
 pub enum GemTransactionDetailRow {
     Header { header: GemTransactionHeader },
     SwapProgress { progress: GemSwapProgress },
+    Refund { refund: GemTransactionRefund },
     SwapAgain { title: GemLocalizedText, swap: GemSwapAgain },
     Participant { row: GemAddressRow },
     Fee { row: GemListRow },
@@ -306,6 +307,7 @@ pub struct GemTransactionDetailRows {
     pub header: GemTransactionHeader,
     pub header_action: Option<GemTransactionHeaderAction>,
     pub swap_progress: Option<GemSwapProgress>,
+    pub refund: Option<GemTransactionRefund>,
     pub swap_again: Option<GemSwapAgain>,
     pub estimated_confirmation_seconds: Option<u32>,
     pub participant: Option<GemAddressRow>,
@@ -319,6 +321,12 @@ pub struct GemTransactionDetailRows {
     pub fee: GemTransactionAmount,
     pub fee_row: GemTransactionFeeRow,
     pub explorer: BlockExplorerLink,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct GemTransactionRefund {
+    pub asset_id: AssetId,
+    pub row: GemListRow,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

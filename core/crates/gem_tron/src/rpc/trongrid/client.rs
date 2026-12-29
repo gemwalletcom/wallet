@@ -1,5 +1,5 @@
 use crate::rpc::trongrid::{
-    model::{Data, TransactionsQuery, TronGridAccount, TronGridTransaction},
+    model::{Data, TransactionsQuery, TronGridAccount, TronGridInternalTransaction},
     target::TronGridTarget,
 };
 use gem_client::{Client, ClientError, ClientExt};
@@ -33,12 +33,12 @@ impl<C: Client> TronGridClient<C> {
         self.client.get(target).headers(self.headers()).await
     }
 
-    async fn get_transaction_pages(&self, address: &str, limit: usize, page_size: usize, target: impl Fn(String, TransactionsQuery) -> TronGridTarget) -> Result<Vec<TronGridTransaction>, Box<dyn Error + Send + Sync>> {
+    async fn get_transaction_pages<T: DeserializeOwned + Send>(&self, address: &str, limit: usize, page_size: usize, target: impl Fn(String, TransactionsQuery) -> TronGridTarget) -> Result<Vec<T>, Box<dyn Error + Send + Sync>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
 
-        let mut transactions = Vec::with_capacity(limit);
+        let mut transactions = Vec::new();
         let mut fingerprint = None;
         let max_pages = limit.div_ceil(page_size);
 
@@ -48,7 +48,7 @@ impl<C: Client> TronGridClient<C> {
                 limit: page_limit,
                 fingerprint: fingerprint.clone(),
             };
-            let page: Data<Vec<TronGridTransaction>> = self.send(target(address.to_string(), query)).await?;
+            let page: Data<Vec<T>> = self.send(target(address.to_string(), query)).await?;
             let is_empty = page.data.is_empty();
 
             transactions.extend(page.data);
@@ -66,12 +66,17 @@ impl<C: Client> TronGridClient<C> {
         Ok(transactions)
     }
 
-    pub async fn get_transactions(&self, address: &str, limit: usize) -> Result<Vec<TronGridTransaction>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_transactions<T: DeserializeOwned + Send>(&self, address: &str, limit: usize) -> Result<Vec<T>, Box<dyn Error + Send + Sync>> {
         self.get_transaction_pages(address, limit, TRANSACTIONS_PAGE_SIZE, |address, query| TronGridTarget::GetTransactions { address, query }).await
     }
 
-    pub async fn get_trc20_transactions(&self, address: &str, limit: usize) -> Result<Vec<TronGridTransaction>, Box<dyn Error + Send + Sync>> {
+    pub async fn get_trc20_transactions<T: DeserializeOwned + Send>(&self, address: &str, limit: usize) -> Result<Vec<T>, Box<dyn Error + Send + Sync>> {
         self.get_transaction_pages(address, limit, TRANSACTIONS_PAGE_SIZE, |address, query| TronGridTarget::GetTrc20Transactions { address, query })
+            .await
+    }
+
+    pub async fn get_internal_transactions(&self, address: &str, limit: usize) -> Result<Vec<TronGridInternalTransaction>, Box<dyn Error + Send + Sync>> {
+        self.get_transaction_pages(address, limit, TRANSACTIONS_PAGE_SIZE, |address, query| TronGridTarget::GetInternalTransactions { address, query })
             .await
     }
 
@@ -87,6 +92,7 @@ mod tests {
     use gem_client::testkit::MockClient;
 
     use super::*;
+    use crate::rpc::trongrid::model::TronGridTransaction;
 
     const TRANSACTIONS_RESPONSE: &str = include_str!("../../../testdata/transactions_by_address.json");
     const TRANSACTIONS_PAGE_2_RESPONSE: &str = include_str!("../../../testdata/transactions_by_address_page_2.json");
@@ -107,7 +113,7 @@ mod tests {
             String::new(),
         );
 
-        let transactions = client.get_transaction_pages("address", 6, 4, |address, query| TronGridTarget::GetTransactions { address, query }).await.unwrap();
+        let transactions: Vec<TronGridTransaction> = client.get_transaction_pages("address", 6, 4, |address, query| TronGridTarget::GetTransactions { address, query }).await.unwrap();
 
         assert_eq!(transactions.len(), 6);
         assert_eq!(transactions.last().unwrap().transaction_id, "page-two-transaction-2");

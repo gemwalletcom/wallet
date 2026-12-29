@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use primitives::{Asset, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, NFTAssetId, ScanAddress, Transaction, TransactionId, TransactionsResponse};
+use primitives::{Asset, AssetId, AssetPriceMetadata, Chain, ChainAddress, DateTime, Device, NFTAssetId, ScanAddress, Transaction, TransactionId, TransactionsResponse, WalletId};
 use storage::{AssetFilter, DatabaseError, ParserState, TransactionFilter, TransactionPerpetualRecord, TransactionSwapRecord, TransactionUpdate, WalletRecord};
 
 use crate::transactions::repository::{AddressRecords, AssetPriceHistory, Repository, WalletTransactionsQuery};
@@ -45,6 +45,10 @@ impl Repository for MemoryTransactionsRepository {
 
     async fn get_wallet_transaction(&self, _device_row_id: i32, _wallet_id: i32, id: TransactionId) -> Result<(Vec<String>, Transaction), DatabaseError> {
         Ok((vec![], self.get_transaction(id).await?))
+    }
+
+    async fn get_wallet_transactions_by_ids(&self, _device_row_id: i32, _wallet_id: WalletId, ids: Vec<TransactionId>) -> Result<TransactionsResponse, DatabaseError> {
+        Ok(TransactionsResponse::new(self.transactions.iter().filter(|transaction| ids.contains(&transaction.id)).cloned().collect(), vec![]))
     }
 
     async fn get_transactions_by_hash(&self, hash: String) -> Result<Vec<Transaction>, DatabaseError> {
@@ -112,6 +116,7 @@ impl Repository for MemoryTransactionsRepository {
                     TransactionFilter::States(states) => states.contains(&transaction.state),
                     TransactionFilter::Chain(chain) => transaction.id.chain.as_ref() == chain,
                     TransactionFilter::Hash(hash) => &transaction.id.hash == hash,
+                    TransactionFilter::Ids(ids) => ids.contains(&transaction.id),
                     TransactionFilter::After(created_at, id) => (transaction.created_at, transaction.id.chain.as_ref(), transaction.id.hash.as_str()) > (*created_at, id.chain.as_ref(), id.hash.as_str()),
                 })
             })

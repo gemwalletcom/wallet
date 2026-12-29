@@ -1,9 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use diesel::prelude::*;
 use primitives::{Chain, ScanAddress};
 
 use crate::models::{NewScanAddressRow, ScanAddressRow};
+use crate::repositories::{grouped, in_key_order};
 use crate::sql_types::ChainRow;
 use crate::{DatabaseClient, DatabaseError};
 
@@ -42,7 +43,7 @@ impl ScanAddressesRepository for DatabaseClient {
     }
 
     fn add_scan_addresses(&mut self, values: Vec<ScanAddress>) -> Result<usize, DatabaseError> {
-        let new_addresses = values.into_iter().map(NewScanAddressRow::from_primitive).collect::<Vec<_>>();
+        let new_addresses = in_key_order(values, |value| (value.chain, value.address.clone())).into_iter().map(NewScanAddressRow::from_primitive).collect::<Vec<_>>();
         use crate::schema::scan_addresses::dsl::*;
         Ok(diesel::insert_into(scan_addresses).values(new_addresses).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
@@ -54,20 +55,16 @@ fn select_scan_address(chain: Chain, address: &str, rows: Vec<ScanAddressRow>) -
 }
 
 fn select_scan_addresses(queries: &[(Chain, &str)], rows: Vec<ScanAddressRow>) -> Vec<ScanAddressRow> {
-    let mut rows_by_address = HashMap::<String, Vec<ScanAddressRow>>::new();
-    for row in rows {
-        rows_by_address.entry(row.address.clone()).or_default().push(row);
-    }
-
+    let rows_by_address = grouped(rows.into_iter().map(|row| (row.address.clone(), row)));
     queries.iter().filter_map(|(chain, address)| rows_by_address.get(*address).and_then(|rows| select_scan_address_row(*chain, rows))).collect()
 }
 
 fn select_scan_address_row(chain: Chain, rows: &[ScanAddressRow]) -> Option<ScanAddressRow> {
     rows.iter().find(|row| row.chain.0 == chain).cloned().or_else(|| {
-        rows.first().cloned().map(|mut row| {
-            row.chain = ChainRow::from(chain);
-            row.is_verified = false;
-            row
+        rows.first().cloned().map(|row| ScanAddressRow {
+            chain: ChainRow::from(chain),
+            is_verified: false,
+            ..row
         })
     })
 }

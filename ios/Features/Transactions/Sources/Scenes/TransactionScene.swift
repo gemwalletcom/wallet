@@ -44,6 +44,11 @@ public struct TransactionScene: View {
             )
         case let .swapProgress(progress):
             TransactionSwapProgressView(progress: progress)
+        case let .refund(refund):
+            NavigationCustomLink(
+                with: GemListRowView(row: refund.row),
+                action: { model.onSelectRefund(refund) },
+            )
         case let .participant(row):
             AddressListItemView(row: row, onSelect: model.selectAction(row), onAddContact: model.addContactAction)
         case let .row(row):

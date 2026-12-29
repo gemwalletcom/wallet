@@ -70,11 +70,12 @@ impl PriceAlertsRepository for DatabaseClient {
         use crate::schema::devices;
         use crate::schema::price_alerts::dsl::*;
 
-        let mut query = price_alerts.inner_join(devices::table.on(device_id.eq(devices::id))).filter(devices::identifier.eq(device_id_value)).into_boxed();
+        let query = price_alerts.inner_join(devices::table.on(device_id.eq(devices::id))).filter(devices::identifier.eq(device_id_value)).into_boxed();
 
-        if let Some(asset_id_value) = asset_id_value {
-            query = query.filter(asset_id.eq(asset_id_value));
-        }
+        let query = match asset_id_value {
+            Some(asset_id_value) => query.filter(asset_id.eq(asset_id_value)),
+            None => query,
+        };
 
         let results: Vec<(PriceAlertRow, DeviceRow)> = query.select((PriceAlertRow::as_select(), DeviceRow::as_select())).load(&mut self.connection)?;
         Ok(results

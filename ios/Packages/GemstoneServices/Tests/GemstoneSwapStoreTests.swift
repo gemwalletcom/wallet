@@ -9,6 +9,31 @@ import Testing
 
 struct GemstoneSwapStoreTests {
     @Test
+    func swapPairsReadRowsStoredByEarlierVersions() async throws {
+        let wallet = Wallet.mock(id: .multicoin(address: "0xtest"), accounts: [.mock(chain: .bitcoin), .mock(chain: .ethereum)])
+        let db = DB.mock(wallets: [wallet])
+        let transactionStore = TransactionStore.mock(db: db)
+        let store = GemstoneSwapStore(assetStore: .mock(db: db), transactionStore: transactionStore, recentActivityStore: .mock(db: db))
+        let assetIds = [AssetId(chain: .ethereum), AssetId(chain: .bitcoin)]
+        try AssetStore.mock(db: db).add(assets: assetIds.map { .mock(asset: .mock(id: $0)) })
+        try transactionStore.addTransactions(walletId: wallet.id, transactions: [
+            .mock(
+                .mock(
+                    assetId: assetIds[0],
+                    type: .swap,
+                    metadata: .encode(["fromAsset": "ethereum", "fromValue": "1", "toAsset": "bitcoin", "toValue": "2"]),
+                ),
+                assetIds: assetIds,
+            ),
+        ])
+
+        let pairs = try await store.getSwapPairs(walletId: wallet.id)
+
+        #expect(pairs.map(\.fromAssetId) == [assetIds[0]])
+        #expect(pairs.map(\.toAssetId) == [assetIds[1]])
+    }
+
+    @Test
     func assetIdsApplyTheFiltersTheyAreGivenAndLeadWithAPin() async throws {
         let wallet = Wallet.mock(id: .multicoin(address: "0xtest"), accounts: [.mock(chain: .bitcoin), .mock(chain: .ethereum), .mock(chain: .solana)])
         let db = DB.mock(wallets: [wallet])

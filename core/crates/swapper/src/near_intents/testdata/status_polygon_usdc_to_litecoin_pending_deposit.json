@@ -1,8 +1,9 @@
 {
   "status": "PENDING_DEPOSIT",
   "swapDetails": {
-    "amountIn": null,
+    "depositedAmount": null,
     "amountOut": null,
+    "refundedAmount": "0",
     "originChainTxHashes": [],
     "destinationChainTxHashes": []
   },

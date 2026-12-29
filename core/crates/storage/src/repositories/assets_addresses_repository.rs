@@ -4,6 +4,7 @@ use diesel::upsert::excluded;
 use primitives::{AssetAddress as PrimitiveAssetAddress, AssetId, ChainAddress, DateTime};
 
 use crate::models::{AssetAddressRow, AssetAddressRowsExt};
+use crate::repositories::in_key_order;
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError};
 
@@ -14,6 +15,10 @@ pub trait AssetsAddressesRepository {
     fn delete_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError>;
 }
 
+fn asset_address_rows(values: Vec<PrimitiveAssetAddress>) -> Vec<AssetAddressRow> {
+    in_key_order(values, |value| (value.asset_id.clone(), value.address.clone())).into_iter().map(AssetAddressRow::from_primitive).collect()
+}
+
 impl AssetsAddressesRepository for DatabaseClient {
     fn add_assets_addresses(&mut self, values: Vec<PrimitiveAssetAddress>) -> Result<usize, DatabaseError> {
         use crate::schema::assets_addresses::dsl::*;
@@ -22,7 +27,7 @@ impl AssetsAddressesRepository for DatabaseClient {
         if values.is_empty() {
             return Ok(0);
         }
-        let rows = values.into_iter().map(AssetAddressRow::from_primitive).collect::<Vec<_>>();
+        let rows = asset_address_rows(values);
         let insert = diesel::insert_into(assets_addresses).values(&rows).on_conflict((asset_id, address)).do_update().set(value.eq(excluded(value)));
 
         Ok(insert.filter(excluded(value).is_not_null().and(value.is_distinct_from(excluded(value)))).execute(&mut self.connection)?)
@@ -33,20 +38,18 @@ impl AssetsAddressesRepository for DatabaseClient {
         let addresses = values.iter().map(|x| x.address.clone()).collect::<Vec<String>>();
         use crate::schema::{assets, assets_addresses::dsl as a};
 
-        let mut query = a::assets_addresses
+        let query = a::assets_addresses
             .filter(a::chain.eq_any(chains))
             .filter(a::address.eq_any(addresses))
             .filter(a::value.is_null().or(a::value.ne("0")))
             .filter(diesel::dsl::exists(assets::table.filter(assets::id.eq(a::asset_id)).filter(assets::has_price.eq(true))))
             .select(AssetAddressRow::as_select())
             .into_boxed();
-
-        if let Some(datetime) = from_datetime {
-            query = query.filter(a::created_at.gt(DateTimeRow::from(datetime)));
-        }
-
-        let rows: Vec<AssetAddressRow> = query.load(&mut self.connection)?;
-        Ok(rows.asset_ids())
+        let query = match from_datetime {
+            Some(datetime) => query.filter(a::created_at.gt(DateTimeRow::from(datetime))),
+            None => query,
+        };
+        Ok(query.load(&mut self.connection)?.asset_ids())
     }
 
     fn get_asset_addresses(&mut self, chain_address: ChainAddress) -> Result<Vec<PrimitiveAssetAddress>, DatabaseError> {
@@ -67,16 +70,13 @@ impl AssetsAddressesRepository for DatabaseClient {
         if values.is_empty() {
             return Ok(0);
         }
-        let rows = values.into_iter().map(AssetAddressRow::from_primitive).collect::<Vec<_>>();
+        let rows = asset_address_rows(values);
 
         Ok(self.connection.transaction::<_, diesel::result::Error, _>(|connection| {
-            let mut deleted = 0;
-
-            for row in rows {
-                deleted += diesel::delete(assets_addresses.filter(chain.eq(&row.chain)).filter(asset_id.eq(&row.asset_id)).filter(address.eq(&row.address))).execute(connection)?;
-            }
-
-            Ok(deleted)
+            rows.iter().try_fold(0, |deleted, row| {
+                let target = assets_addresses.filter(chain.eq(&row.chain)).filter(asset_id.eq(&row.asset_id)).filter(address.eq(&row.address));
+                Ok(deleted + diesel::delete(target).execute(connection)?)
+            })
         })?)
     }
 }

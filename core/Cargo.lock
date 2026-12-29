@@ -1306,6 +1306,7 @@ dependencies = [
  "config_keys",
  "futures",
  "gem_auth",
+ "gem_reqwest",
  "gem_tracing",
  "http",
  "http-body-util",
@@ -1705,7 +1706,6 @@ dependencies = [
  "chain_primitives",
  "futures",
  "gem_client",
- "gem_crypto",
  "gem_encoding",
  "gem_hash",
  "gem_jwt",
@@ -2388,6 +2388,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "strum",
  "tokio",
 ]
 
