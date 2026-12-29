@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "address": "4160e00625a95cbc180f290e2611c826f90eeba56f",
+      "balance": 40400000,
+      "frozenV2": [
+        {
+          "amount": 0
+        },
+        {
+          "amount": 14000000,
+          "type": "ENERGY"
+        },
+        {
+          "type": "TRON_POWER"
+        }
+      ],
+      "unfrozenV2": [
+        {
+          "type": "ENERGY",
+          "unfreeze_amount": 2000000,
+          "unfreeze_expire_time": 1700200000000
+        }
+      ],
+      "trc20": [
+        {
+          "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t": "5000000"
+        },
+        {
+          "TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb": "900"
+        }
+      ]
+    }
+  ],
+  "success": true,
+  "meta": {
+    "page_size": 1
+  }
+}

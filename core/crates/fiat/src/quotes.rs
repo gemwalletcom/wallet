@@ -1,11 +1,13 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::error::Error;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use gem_client::ClientError;
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
 use primitives::{Asset, FiatProvider as PrimitiveFiatProvider, FiatProviderCountry, FiatQuote, FiatQuoteType, PaymentType};
+use tokio::time::timeout;
 
 use crate::FiatProvider;
 use crate::FiatQuoteRequest;
@@ -52,12 +54,20 @@ pub fn compare_quotes(quote_type: FiatQuoteType, a: &FiatQuote, b: &FiatQuote, p
     sort_by_priority_then_amount(a.provider.id.as_ref(), b.provider.id.as_ref(), a.crypto_amount, b.crypto_amount, providers, ascending)
 }
 
-pub async fn get_provider_quote(provider: &(dyn FiatProvider + Send + Sync), request: &FiatQuoteRequest, asset: &Asset, mapping: &FiatMapping, db_payment_methods: &[PaymentType]) -> Result<FiatQuote, Box<dyn Error + Send + Sync>> {
+pub async fn get_provider_quote(
+    provider: &(dyn FiatProvider + Send + Sync),
+    request: &FiatQuoteRequest,
+    asset: &Asset,
+    mapping: &FiatMapping,
+    db_payment_methods: &[PaymentType],
+    quote_timeout: Duration,
+) -> Result<FiatQuote, Box<dyn Error + Send + Sync>> {
     let start = Instant::now();
-    let response = match request.quote_type {
-        FiatQuoteType::Buy => provider.get_quote_buy(request.clone(), mapping.clone()).await,
-        FiatQuoteType::Sell => provider.get_quote_sell(request.clone(), mapping.clone()).await,
-    }?;
+    let quote = match request.quote_type {
+        FiatQuoteType::Buy => provider.get_quote_buy(request.clone(), mapping.clone()),
+        FiatQuoteType::Sell => provider.get_quote_sell(request.clone(), mapping.clone()),
+    };
+    let response = timeout(quote_timeout, quote).await.map_err(|_| ClientError::Timeout)??;
 
     if response.fiat_amount <= 0.0 || response.crypto_amount <= 0.0 {
         return Err("Invalid quote amounts".into());
@@ -94,10 +104,13 @@ fn quote_value(asset: &Asset, crypto_amount: f64) -> Result<BigUint, Box<dyn Err
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::net::TcpListener;
 
+    use gem_reqwest::ReqwestClient;
     use primitives::{Chain, FiatAssetSymbol, FiatProviderName, fiat_assets::FiatAssetLimits};
 
     use super::*;
+    use crate::providers::flashnet::client::FlashnetClient;
 
     fn sorted(quote_type: FiatQuoteType, mut quotes: Vec<FiatQuote>, providers: &[PrimitiveFiatProvider]) -> Vec<FiatProviderName> {
         quotes.sort_by(|a, b| compare_quotes(quote_type, a, b, providers));
@@ -140,6 +153,17 @@ mod tests {
         assert!(!is_country_allowed(&[], "GB", None));
     }
 
+    #[tokio::test]
+    async fn test_get_provider_quote_timeout() {
+        let mapping = FiatMapping::mock();
+        let silent_server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = ReqwestClient::new(format!("http://{}", silent_server.local_addr().unwrap()), gem_reqwest::reqwest_client());
+        let provider = FlashnetClient::new(client, String::new(), String::new(), String::new());
+        let error = get_provider_quote(&provider, &FiatQuoteRequest::mock(), &mapping.asset, &mapping, &[], Duration::ZERO).await.unwrap_err();
+
+        assert!(matches!(error.downcast_ref::<ClientError>(), Some(ClientError::Timeout)));
+    }
+
     #[test]
     fn test_is_provider_eligible() {
         let countries = HashSet::from(["US".to_string()]);
@@ -153,7 +177,6 @@ mod tests {
                 symbol: "TRX".to_string(),
                 network: Some("TRON".to_string()),
             },
-            country_code: "US".to_string(),
             unsupported_countries: HashMap::new(),
             buy_limits: vec![FiatAssetLimits {
                 min_amount: Some(10.0),

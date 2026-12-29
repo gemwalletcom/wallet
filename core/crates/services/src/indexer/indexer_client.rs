@@ -2,10 +2,11 @@ use std::error::Error;
 use std::sync::Arc;
 
 use cacher::{CacherClient, ThrottledTask};
-use primitives::{AssetId, ChainAddress, NFTAssetId, TransactionIdRequest};
-use streamer::{ChainAddressPayload, FetchAssetAssociationsPayload, FetchListPayload, FetchPricesPayload, StreamProducerQueue};
+use primitives::{AssetId, BalanceHistorySource, ChainAddress, NFTAssetId, TransactionIdRequest};
+use streamer::{ChainAddressPayload, FetchAssetAssociationsPayload, FetchListPayload, FetchPricesPayload, FetchTransactionsPayload, StreamProducerQueue};
 
 use crate::assets::repository::Repository;
+use crate::portfolio::source_addresses;
 
 pub struct IndexerClient {
     assets: Arc<dyn Repository>,
@@ -22,6 +23,7 @@ impl IndexerClient {
         let fetches = addresses.iter().flat_map(address_fetches).collect::<Vec<_>>();
         self.throttle.reset(&fetches).await?;
         self.stream_producer.publish_new_addresses(addresses.iter().cloned().map(ChainAddressPayload::from).collect()).await?;
+        self.stream_producer.publish_fetch_balance_changes(source_addresses(addresses, BalanceHistorySource::Endpoint)).await?;
         Ok(())
     }
 
@@ -62,24 +64,19 @@ impl IndexerClient {
     }
 
     pub async fn refresh_transaction(&self, request: TransactionIdRequest) -> Result<(), Box<dyn Error + Send + Sync>> {
-        self.throttle
-            .reset(&[ThrottledTask::FetchTransaction {
-                chain: request.chain.as_ref(),
-                hash: &request.hash,
-            }])
-            .await?;
-        self.stream_producer.publish_fetch_transactions(vec![request]).await?;
+        self.stream_producer.publish_fetch_transactions(request.chain, FetchTransactionsPayload::Transaction(request)).await?;
         Ok(())
     }
 }
 
-fn address_fetches(address: &ChainAddress) -> [ThrottledTask<'_>; 4] {
+fn address_fetches(address: &ChainAddress) -> [ThrottledTask<'_>; 5] {
     let (chain, address) = (address.chain.as_ref(), address.address.as_str());
     [
         ThrottledTask::FetchCoinAddresses { chain, address },
         ThrottledTask::FetchTokenAddresses { chain, address },
         ThrottledTask::FetchNftAssetsAddresses { chain, address },
         ThrottledTask::FetchAddressTransactions { chain, address },
+        ThrottledTask::FetchBalanceChanges { chain, address },
     ]
 }
 
@@ -102,6 +99,7 @@ mod tests {
                 ThrottledTask::FetchTokenAddresses { chain, address: address_value },
                 ThrottledTask::FetchNftAssetsAddresses { chain, address: address_value },
                 ThrottledTask::FetchAddressTransactions { chain, address: address_value },
+                ThrottledTask::FetchBalanceChanges { chain, address: address_value },
             ]
         );
     }

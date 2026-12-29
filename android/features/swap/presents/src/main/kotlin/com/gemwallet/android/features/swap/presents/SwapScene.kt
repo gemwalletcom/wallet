@@ -24,7 +24,6 @@ import com.gemwallet.android.domains.swap.SwapItemType
 import com.gemwallet.android.features.swap.presents.components.SwapButton
 import com.gemwallet.android.features.swap.presents.components.SwapQuoteError
 import com.gemwallet.android.features.swap.presents.components.SwapToken
-import com.gemwallet.android.features.swap.viewmodels.SwapViewModel
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.PercentSuggestionsBar
@@ -41,7 +40,10 @@ import com.gemwallet.android.ui.theme.paddingSmall
 import com.gemwallet.android.ui.theme.sceneContentPadding
 import com.gemwallet.android.ui.theme.space0
 import com.wallet.core.primitives.AssetData
+import uniffi.gemstone.Config
+import uniffi.gemstone.GemPercentageStyle
 import uniffi.gemstone.GemSwapViewState
+import uniffi.gemstone.formattedPercentage
 
 @Composable
 internal fun SwapScene(viewState: GemSwapViewState, pay: AssetData?, receive: AssetData?, payValue: TextFieldState, showsSlippageIndicator: Boolean, onAction: (SwapAction) -> Unit) {
@@ -70,7 +72,7 @@ internal fun SwapScene(viewState: GemSwapViewState, pay: AssetData?, receive: As
         mainAction = {
             if (isPercentBarVisible) {
                 PercentSuggestionsBar(
-                    suggestions = SwapViewModel.percentSuggestions,
+                    suggestions = Config().use { it.getSwapConfig().amountPercentPresets }.map { formattedPercentage(it.toDouble(), GemPercentageStyle.UNSIGNED_COMPACT) },
                     onPercentSelected = {
                         clearAmountFocus()
                         onAction(SwapAction.SelectPercent(it))

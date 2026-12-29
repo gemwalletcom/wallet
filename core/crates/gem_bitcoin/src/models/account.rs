@@ -1,3 +1,4 @@
+use date_time::{DateTime, deserialize_datetime_from_seconds};
 use num_bigint::{BigInt, BigUint};
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_bigint_from_str, deserialize_biguint_from_str};
@@ -11,6 +12,16 @@ pub struct BitcoinAccount {
     pub unconfirmed_balance: BigInt,
     #[serde(default, deserialize_with = "deserialize_biguint_from_str")]
     pub immature_balance: BigUint,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BitcoinBalanceChange {
+    #[serde(deserialize_with = "deserialize_datetime_from_seconds")]
+    pub time: DateTime,
+    #[serde(deserialize_with = "deserialize_biguint_from_str")]
+    pub received: BigUint,
+    #[serde(deserialize_with = "deserialize_biguint_from_str")]
+    pub sent: BigUint,
 }
 
 #[cfg(test)]

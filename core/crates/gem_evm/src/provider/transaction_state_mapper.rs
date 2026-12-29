@@ -34,7 +34,7 @@ mod tests {
         assert_eq!(result.changes, vec![TransactionChange::BlockNumber("291".to_string()), TransactionChange::NetworkFee(BigUint::from(420000000000000u64))]);
 
         let result = map_transaction_status(&TransactionReceipt {
-            status: "0x0".to_string(),
+            status: Some("0x0".to_string()),
             ..receipt.clone()
         });
 
@@ -42,7 +42,7 @@ mod tests {
         assert_eq!(result.changes, vec![TransactionChange::BlockNumber("291".to_string()), TransactionChange::NetworkFee(BigUint::from(420000000000000u64))]);
 
         let result = map_transaction_status(&TransactionReceipt {
-            status: "0x2".to_string(),
+            status: Some("0x2".to_string()),
             ..receipt.clone()
         });
 

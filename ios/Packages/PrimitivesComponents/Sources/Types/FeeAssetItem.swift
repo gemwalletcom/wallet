@@ -27,7 +27,6 @@ public extension FeeAssetItem {
         } else {
             nil
         }
-        let image = AssetImage(icon: row.icon)
         return ListItemModel(
             title: row.title,
             titleStyle: TextStyle(font: .callout, color: Colors.black, fontWeight: .semibold),
@@ -36,12 +35,7 @@ public extension FeeAssetItem {
             subtitleStyle: TextStyle(font: .callout, color: Colors.black, fontWeight: .semibold),
             subtitleExtra: value?.extra?.text.text,
             subtitleStyleExtra: TextStyle(font: .footnote, color: Colors.gray),
-            imageStyle: .asset(assetImage: AssetImage(
-                type: image.type,
-                imageURL: image.imageURL,
-                placeholder: image.placeholder,
-                chainPlaceholder: isSelected ? Images.Wallets.selected : nil,
-            )),
+            imageStyle: .asset(assetImage: AssetImage(icon: row.icon).with(chainPlaceholder: isSelected ? Images.Wallets.selected : nil)),
         )
     }
 }

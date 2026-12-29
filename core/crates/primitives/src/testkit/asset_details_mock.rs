@@ -37,8 +37,12 @@ impl AssetBasic {
 
 impl AssetPriceMetadata {
     pub fn mock() -> Self {
+        Self::mock_with_asset(Asset::mock_eth())
+    }
+
+    pub fn mock_with_asset(asset: Asset) -> Self {
         Self {
-            asset: Asset::mock_eth().as_basic_primitive(),
+            asset: asset.as_basic_primitive(),
             price: None,
         }
     }

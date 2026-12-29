@@ -1,8 +1,6 @@
 # Quality Checks
 
-Use narrow checks while iterating, then the closing matrix for the changed area's risk.
-
-Before running checks, confirm the checkout and command directory. Use features that compile the changed path and confirm filters selected the intended tests; zero selected tests is not a pass. If concurrent checks contend or return unclear status, rerun individually. Tool-specific caveats live in platform development-command guides.
+Use narrow checks while iterating, then the closing matrix for the changed area's risk. Confirm the checkout and directory first, enable features compiling the changed path, and verify filters ran a nonzero test count. Rerun contending concurrent checks individually; see platform development-command guides for tool caveats.
 
 ## Iteration Matrix
 
@@ -21,9 +19,9 @@ Before running checks, confirm the checkout and command directory. Use features 
 | Change Type | Minimum Closing Checks |
 |-------------|------------------------|
 | iOS presentation-only SwiftUI | `cd ios && just build-package <PACKAGE>`<br>[Proof](#proof-of-done) |
-| iOS ViewModel, navigation, app wiring, or behavioral UI change | `cd ios && just build`<br>`cd ios && just test <TARGET>` or `cd ios && just test` |
+| iOS ViewModel, navigation, app wiring, or behavioral UI change | `cd ios && just build`<br>`cd ios && just test <TARGET>` or `cd ios && just test`<br>[Proof](#proof-of-done) |
 | Android presentation-only Compose or resource change | `cd android && ./gradlew :<module>:assembleDebug`<br>[Proof](#proof-of-done) |
-| Android ViewModel, navigation, app wiring, or behavioral UI change | `cd android && ./gradlew assembleGoogleDebug` or build the affected app/module variant<br>`cd android && ./gradlew :<module>:testDebugUnitTest` or `cd android && ./gradlew test` |
+| Android ViewModel, navigation, app wiring, or behavioral UI change | `cd android && ./gradlew assembleGoogleDebug` or build the affected app/module variant<br>`cd android && ./gradlew :<module>:testDebugUnitTest` or `cd android && ./gradlew test`<br>[Proof](#proof-of-done) |
 | Core-only Rust change with no mobile API impact | `cd core && just test <CRATE>`<br>`cd core && cargo clippy -p <crate> --all-features -- -D warnings`<br>`cd core && just lint` (same command and extra lint flags as CI) |
 | Core change that affects mobile bindings or shared models | Core-only checks above<br>`just generate`<br>`just ios build`<br>`just android build` |
 | Shared localization input change | `just localize`<br>Rebuild the affected app(s) if the generated strings are consumed by the change |
@@ -32,27 +30,21 @@ Before running checks, confirm the checkout and command directory. Use features 
 | Code, workflow or guidance a boundary rule reads (`python3 scripts/check-boundaries.py --list`) | `just check-boundaries` |
 | Documentation-only change | `git diff --check`<br>`just check-docs`<br>Inspect changed links, paths, commands, and instructions |
 
-Use Python 3.11 or newer on `PATH` as `python3` for `just check-boundaries`. Repo Checks runs `check-mappers`, `check-docs`, `check-ffi`, and `check-boundaries` on every PR. When removing an unused FFI export that Core still calls, keep its body and remove only `#[uniffi::export]`.
+`just check-boundaries` needs `python3` 3.11+ on `PATH`. Repo Checks runs `check-mappers`, `check-docs`, `check-ffi`, and `check-boundaries` on every PR. When removing an unused FFI export Core still calls, keep its body and drop only `#[uniffi::export]`.
 
-Navigation, app wiring, wallet-critical UI, security-sensitive code, Room migrations, signing, transaction construction, wallet import/export, seed phrases, private keys, and auth flows are never presentation-only. Use the stricter platform/security checks for those tasks.
-
-For Core feature coverage and CI lint details, see [Core Development Commands](../core/skills/development-commands.md#code-quality).
+Navigation, app wiring, wallet-critical UI, security-sensitive code, Room migrations, signing, transaction construction, wallet import/export, secrets, and auth flows are never presentation-only; use the stricter platform and [Security](security.md) checks. Core feature and CI lint details live in [Core Development Commands](../core/skills/development-commands.md#code-quality).
 
 ## Lint and formatting
 
-Run `just ios lint` for iOS changes and `just android lint` for Android changes from the repo root. The Core row above includes its lint check.
+Run `just ios lint` or `just android lint` from the repo root; Core's closing row includes `just lint`. When formatting is requested, format only task-changed files from the platform directory (`swiftformat --config .swiftformat <files>`, `ktlint --format <files>`, or `rustfmt --config skip_children=true <files>`), preserving unrelated edits. Required generation still runs.
 
-When formatting is requested, format only files you changed for this task. From the platform directory, pass explicit paths to `swiftformat --config .swiftformat <files>`, `ktlint --format <files>` or `rustfmt --config skip_children=true <files>`. Preserve unrelated edits. Required generation still runs, including formatting the Rust that `just generate-models` writes.
-
-Code changes require a real build or test for the changed area; inspection and reasoning cannot substitute. Report exact commands and results, including blocking failures.
-
-Report deterministic tests, compiled-only checks, gated live tests, skipped tests, and expected failures separately. Compilation does not prove runtime behavior; correctness, performance, compatibility, and exact output are separate claims.
-
-If a broad suite fails outside the changed path, rerun the narrow affected check to separate a regression from an environmental or pre-existing failure. Report both results; a targeted pass does not turn the failed broad suite into a pass.
+Code changes require a real build or test for the changed area; inspection cannot substitute. Report exact commands and results, separating deterministic tests, compile-only checks, gated live tests, skipped tests, and expected failures. If a broad suite fails outside the changed path, rerun the narrow check to separate regressions from pre-existing failures and report both; a targeted pass does not turn the failed broad suite into a pass.
 
 ## Proof of Done
 
-Checks show the code works; proof shows the result. Capture it once after the closing checks, not in the inner loop; recapture only what later fixes change.
+Checks show code compiles and unit rules hold; proof shows the result for each change kind below. Capture it once after closing checks, and recapture only what later fixes change.
+
+When a check or proof needs something that is missing (a simulator or emulator, a fresh Gemstone build, Maestro, local services), run its documented setup first. Ask the user only when that setup fails or needs something only they can provide, such as credentials, a physical device, or a tool install. Finish independent work first and ask once. Never silently downgrade to compile or unit checks: if it stays blocked, report the proof as missing and why.
 
 | Change kind | Proof |
 |---|---|

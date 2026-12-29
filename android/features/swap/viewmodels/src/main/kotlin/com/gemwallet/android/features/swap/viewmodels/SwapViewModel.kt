@@ -12,7 +12,6 @@ import com.gemwallet.android.application.IoDispatcher
 import com.gemwallet.android.application.session.cases.GetCurrentWalletId
 import com.gemwallet.android.data.services.store.queries.AssetQuery
 import com.gemwallet.android.domains.confirm.ConfirmTransferInput
-import com.gemwallet.android.domains.gemConfig
 import com.gemwallet.android.domains.swap.SwapItemType
 import com.gemwallet.android.domains.swap.toGem
 import com.gemwallet.android.ext.GemConstants
@@ -57,7 +56,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemButtonState
 import uniffi.gemstone.GemInfoTopic
-import uniffi.gemstone.GemPercentageStyle
 import uniffi.gemstone.GemSlippageSelection
 import uniffi.gemstone.GemSlippageSession
 import uniffi.gemstone.GemSlippageViewState
@@ -73,7 +71,6 @@ import uniffi.gemstone.SwapProvider
 import uniffi.gemstone.SwapperException
 import uniffi.gemstone.SwapperQuote
 import uniffi.gemstone.amountForPercent
-import uniffi.gemstone.formattedPercentage
 import uniffi.gemstone.newSlippageSession
 import uniffi.gemstone.swapErrorDisplay
 import java.math.BigInteger
@@ -433,10 +430,6 @@ class SwapViewModel @Inject constructor(
         presetPayValue = text
         payValue.clearText()
         payValue.setTextAndPlaceCursorAtEnd(text)
-    }
-
-    companion object {
-        val percentSuggestions = gemConfig.getSwapConfig().amountPercentPresets.map { formattedPercentage(it.toDouble(), GemPercentageStyle.UNSIGNED_COMPACT) }
     }
 }
 

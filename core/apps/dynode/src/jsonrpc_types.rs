@@ -104,7 +104,7 @@ impl JsonRpcRequest {
 
 impl RequestType {
     pub fn from_request(method: &str, path: String, body: Bytes) -> Self {
-        if method == "POST" {
+        if method == "POST" && path == "/" {
             match body.iter().find(|byte| !byte.is_ascii_whitespace()) {
                 Some(b'{') => {
                     if let Ok(call) = serde_json::from_slice::<JsonRpcCall>(&body) {
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn test_request_parsing_params_serialization() {
         let body = br#"{"jsonrpc":"2.0","method":"getSlot","id":1}"#.to_vec();
-        let request_type = RequestType::from_request("POST", "/solana".to_string(), Bytes::from(body));
+        let request_type = RequestType::from_request("POST", "/".to_string(), Bytes::from(body));
 
         match request_type {
             RequestType::JsonRpc(JsonRpcRequest::Single(call)) => {
@@ -181,7 +181,7 @@ mod tests {
         }
 
         let body = br#"{"jsonrpc":"2.0","method":"getLatestBlockhash","params":[{"commitment":"confirmed"}],"id":1}"#.to_vec();
-        let request_type = RequestType::from_request("POST", "/solana".to_string(), Bytes::from(body));
+        let request_type = RequestType::from_request("POST", "/".to_string(), Bytes::from(body));
 
         match request_type {
             RequestType::JsonRpc(JsonRpcRequest::Single(call)) => {
@@ -201,7 +201,7 @@ mod tests {
         ]"#;
 
         let body = batch_json.as_bytes().to_vec();
-        let request_type = RequestType::from_request("POST", "/rpc".to_string(), Bytes::from(body));
+        let request_type = RequestType::from_request("POST", "/".to_string(), Bytes::from(body));
 
         match request_type {
             RequestType::JsonRpc(JsonRpcRequest::Batch(calls)) => {

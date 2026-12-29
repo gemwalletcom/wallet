@@ -17,9 +17,13 @@ struct ConfirmTransferNavigationView: View {
     @Environment(\.viewModelFactory) private var viewModelFactory
 
     @State var model: ConfirmTransferSceneViewModel
+    let onDismiss: VoidAction
+    var onSendingChange: ((Bool) -> Void)?
 
     var body: some View {
         ConfirmTransferScene(model: model)
+            .onChange(of: model.isCompleted) { onDismiss?() }
+            .onChange(of: model.isSending) { onSendingChange?($1) }
             .sheet(item: $model.isPresentingSheet) {
                 switch $0 {
                 case let .info(sheet):
@@ -37,41 +41,40 @@ struct ConfirmTransferNavigationView: View {
                 case let .paymentVerification(url):
                     PaymentVerificationScene(model: PaymentVerificationSceneViewModel(url: url, onComplete: model.onPaymentVerified, onError: model.onPaymentVerificationFailed))
                 case .payloadDetails:
-                    NavigationStack {
-                        SimulationPayloadDetailsScene(
-                            primaryRows: model.primaryPayloadFields,
-                            secondaryRows: model.secondaryPayloadFields,
-                            onSelectAddress: model.onSelectPayloadAddress,
-                        )
+                    if let payload = model.payload {
+                        NavigationStack {
+                            SimulationPayloadDetailsScene(
+                                primaryRows: payload.primary,
+                                secondaryRows: payload.secondary,
+                                onSelectAddress: model.onSelectPayloadAddress,
+                            )
+                        }
+                        .sheetPresentation([.large])
                     }
-                    .sheetPresentation([.large])
-                case let .getAsset(asset, acquire):
+                case let .getAsset(assetAddress, acquire):
                     GetAssetNavigationStack(
-                        asset: asset,
+                        assetAddress: assetAddress,
                         options: acquire.options,
                         buyAmount: acquire.buyAmount.map(Int.init),
                         swapPair: acquire.swapPair,
                         model: model,
                         viewModelFactory: viewModelFactory,
                     )
-                case let .selectedAsset(input, wallet):
-                    SelectedAssetNavigationStack(
-                        input: input,
-                        wallet: wallet,
-                        onComplete: { model.isPresentingSheet = nil },
-                    )
-                case .swapDetails:
-                    if case let .swapDetails(details) = model.detailsItemModel {
+                case .details:
+                    switch model.details {
+                    case let .swap(details):
                         NavigationStack {
                             SwapDetailsView(details: details)
                         }
                         .sheetPresentation(.forCurrentDeviceSize(expandable: true))
+                    case let .perpetual(details):
+                        NavigationStack {
+                            PerpetualDetailsView(model: PerpetualDetailsViewModel(details: details))
+                        }
+                        .sheetPresentation(.forCurrentDeviceSize(expandable: true))
+                    case nil:
+                        EmptyView()
                     }
-                case let .perpetualDetails(model):
-                    NavigationStack {
-                        PerpetualDetailsView(model: model)
-                    }
-                    .sheetPresentation(.forCurrentDeviceSize(expandable: true))
                 case let .addressDetails(chainAddress):
                     AddressDetailsDestination(chainAddress: chainAddress)
                 }
@@ -82,7 +85,7 @@ struct ConfirmTransferNavigationView: View {
 private struct GetAssetNavigationStack: View {
     private static let optionsDetent = PresentationDetent.height(360)
 
-    let asset: Asset
+    let assetAddress: AssetAddress
     let options: [GemAcquireOption]
     let buyAmount: Int?
     let swapPair: GemSwapPairSelection
@@ -95,7 +98,7 @@ private struct GetAssetNavigationStack: View {
     var body: some View {
         NavigationStack {
             GetAssetScene(
-                asset: asset,
+                asset: assetAddress.asset,
                 options: options,
                 onSelect: {
                     actionNavigationPath = NavigationPath()
@@ -124,7 +127,7 @@ private struct GetAssetNavigationStack: View {
         case .buy:
             FiatConnectNavigationView(
                 model: viewModelFactory.fiatScene(
-                    assetAddress: model.assetAddress(asset),
+                    assetAddress: assetAddress,
                     wallet: model.assetAcquisitionWallet,
                     amount: buyAmount,
                 ),
@@ -140,7 +143,7 @@ private struct GetAssetNavigationStack: View {
                 ),
             )
         case .receive:
-            ReceiveScene(model: viewModelFactory.receiveScene(assetAddress: model.assetAddress(asset), wallet: model.assetAcquisitionWallet))
+            ReceiveScene(model: viewModelFactory.receiveScene(assetAddress: assetAddress, wallet: model.assetAcquisitionWallet))
         }
     }
 }

@@ -1,5 +1,5 @@
 use num_bigint::BigUint;
-use primitives::{AssetId, TransactionInputType, TransactionSwapReferralFee};
+use primitives::{AssetId, TransactionAssetValue, TransactionInputType};
 use serde::{Deserialize, Serialize};
 use serde_serializers::{deserialize_biguint_from_str, serialize_biguint};
 
@@ -15,7 +15,7 @@ pub struct XrpSwap {
     #[serde(serialize_with = "serialize_biguint", deserialize_with = "deserialize_biguint_from_str")]
     pub deliver_min: BigUint,
     pub paths: Vec<Vec<XrpPathStep>>,
-    pub fee: Option<TransactionSwapReferralFee>,
+    pub fee: Option<TransactionAssetValue>,
     pub trust_line: bool,
 }
 

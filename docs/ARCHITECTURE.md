@@ -260,40 +260,33 @@ A screen that needs five things should make one call, not five. Core assembles t
 
 ```rust
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct GemConfirmLoad {
-    pub sender: GemAccount,
-    pub fee_asset: Asset,
-    pub metadata: GemConfirmMetadata,
-    pub fee_assets: Vec<GemFeeAsset>,
-    pub simulation: GemConfirmSimulationState,
-    pub address_name: Option<AddressName>,
-    pub fee: Option<GemConfirmFee>,
-}
-
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct GemConfirmFee {
-    pub value: GemBigInt,
-    pub additional_fees: Vec<GemFeeOptionItem>,
-    pub selected_priority: FeePriority,
-    pub amount: GemTransferAmountResult,
+pub struct GemConfirmSnapshot {
+    pub revision: u64,
+    pub is_sending: bool,
+    pub transfer: GemTransferData,
+    pub action: Option<GemConfirmAction>,
+    pub header: GemConfirmHeader,
+    pub view_state: GemConfirmViewState,
+    pub network_fee: Option<GemNetworkFeeScreen>,
 }
 ```
 
-Three things these records get right:
+Three things this record gets right:
 
 **The record carries what the screen shows, not what Core signs with.** The signing input (gas, chain metadata such as UTXO lists, the raw simulation) stays in the Core object that owns the screen; the app gets display values, and asks that object for anything derived from the signing input, such as fee rate rows, instead of sending a record back.
 
-**A recoverable failure is a value, not an error.** An unaffordable transfer still has a fee, fee rates and a simulation to render, so the fee's amount is an enum rather than collapsing the whole call:
+**A recoverable failure is a value, not an error.** An unaffordable transfer still has a fee, fee rates and a simulation to render, so Core keeps the amount as a result next to the fee and the signing data it belongs to, rather than collapsing the whole load:
 
 ```rust
-#[derive(Debug, Clone, uniffi::Enum)]
-pub enum GemTransferAmountResult {
-    Amount { amount: TransferAmount },
-    Error { error: GemConfirmError },
+pub struct ConfirmTransaction {
+    pub data: GemConfirmData,
+    pub fee: GemConfirmFee,
+    pub amount: Result<TransferAmount, GemConfirmError>,
+    pub swap_quote: Option<ConfirmSwapQuote>,
 }
 ```
 
-The error is the same `GemConfirmError` every other confirm failure uses, carrying the `Asset` it names and a `GemBalanceRequirement` (required, available, shortfall), so the app renders it the same way whether it came from the load or the send.
+A fee that exists always comes with what it would sign, so no screen can show one without the other. The error is the same `GemConfirmError` every other confirm failure uses, carrying the `Asset` it names and a `GemBalanceRequirement` (required, available, shortfall), so the app renders it the same way whether it came from the load or the send.
 
 **State that travels together is one type.** An approval is either an exact amount or unlimited — never a string plus a boolean the caller has to reassemble:
 
@@ -674,7 +667,7 @@ if let secretKind = model.details.secretKind, let showSecret = model.details.sho
 
 ### A screen derives its record once and passes it down
 
-A Core record is derived by crossing the FFI, so *where* a screen derives it decides how many times it crosses. The rule is one derivation per render, passed down:
+Derive a shared screen record once per render and pass it down. Each derivation copies the inputs and result across FFI, even when the native call itself is cheap. A small pure projection used in one place can run inline. Here several views share the same details.
 
 ```swift
 public var body: some View {
@@ -689,7 +682,7 @@ public var body: some View {
 
 A view model getter that derives the record itself — `var title: String { details.title }`, `var showsBanners: Bool { details.state.showsBanners }` — looks free and is not: every getter the body reads crosses again, a dozen crossings per pass on a screen like this one. Helpers that would derive the record again take the already-derived value instead. A getter that only reads a field from an existing record does not cross FFI; retain it when it provides a useful native model interface. Deriving inside an action (`onTogglePriceAlert`) is fine — that is one crossing per tap, not per frame.
 
-Android gets this for free by collecting, not by reading: the record is derived once per emission in the view model's flow and the composable reads the collected value.
+On Android, derive a shared record once per emission in the view model’s flow and collect it in Compose. A small pure lookup such as the network name for one chain can run directly in composition.
 
 ```kotlin
 val uiModel = combine(chainAssetInfo, session, banners, priceAlerts, ::uiModel)
@@ -716,7 +709,7 @@ impl GemPerpetualMarketSession {
 
 **Which actions the screen or row offers.** Core returns the list of available actions as cases; the app renders each case as its own button. `GemStakeActionItem`, `GemHeaderButtonKind`, `GemAssetAction` and `GemFiatButtonAction` are this shape. An app that assembles the action list itself is deciding what the user is allowed to do, on its own, twice.
 
-**What a tap means.** The destination of a row is Core's answer — `GemSelectRowAction`, `GemDelegationDestination`, `GemAcquireAssetFlow`, `GemAssetBannerDestination` — and performing it is the app's, with the app's own route type per [navigation values are app types](#navigation-values-are-app-types). Core says *open the validator*; the app decides that means pushing `DelegationValidator`. A destination that opens a link carries the link, so a screen never has to pair a tap answer with a separate URL field or read one beside its own per-event switch: `GemAssetBanner.destination` is that shape. A screen gets only the destinations it can open: the wallet screen's `GemWalletBannerDestination` holds no stake, activation or perpetuals case, so neither app routes a banner destination it would have to ignore.
+**What a tap means.** The destination of a row is Core's answer — `GemSelectRowAction`, `GemDelegationDestination`, `GemAcquireOption`, `GemAssetBannerDestination` — and performing it is the app's, with the app's own route type per [navigation values are app types](#navigation-values-are-app-types). Core says *open the validator*; the app decides that means pushing `DelegationValidator`. A destination that opens a link carries the link, so a screen never has to pair a tap answer with a separate URL field or read one beside its own per-event switch: `GemAssetBanner.destination` is that shape. A screen gets only the destinations it can open: the wallet screen's `GemWalletBannerDestination` holds no stake, activation or perpetuals case, so neither app routes a banner destination it would have to ignore.
 
 **A limit comes with its answer.** When Core hands back a limit, it also answers what the limit implies, or each app invents the comparison against a different count. `GemWalletSearchLimits` carries `assets`, `perpetuals` and `nfts` and answers `has_more_assets(count)`, `has_more_perpetuals(count)` and `has_more_nfts(count)`. A limit that only names a number is half an answer.
 
@@ -1032,7 +1025,7 @@ A record crosses by copy. Count calls and copied payloads, and measure the Rust 
 
 **Feature views do not call Core directly.** A body or composable can run repeatedly, so the model owns derivation and the view consumes the prepared result — [derived once and passed down](#a-screen-derives-its-record-once-and-passes-it-down). Do not introduce `remember` around a feature-level Core call as a substitute for the model boundary.
 
-**One call per list, not one per row.** A rule that takes the whole list — `matching_assets(assets, query)` — costs one crossing; the same rule as `matches(asset, query)` costs one per item and copies each item twice. `transaction_rows(transactions)` builds a page of rows in one crossing, where `transaction_row(transaction)` per item would send a whole `TransactionExtended` in and a row back for each one — a page of 500 would be 1000 record copies. Prefer `rows(items) -> Vec<Row>` for anything that can be long.
+**Batch list projections.** Pass a bounded page to `transaction_rows(transactions)` in one call. Batching saves repeated calls, but every transaction and resulting row still crosses the boundary. When most rows stay the same, measure rebuilding the page against sending only changed items. Keep reuse keyed by all inputs that affect the row.
 
 **Reuse list rows until their source changes.** Use the existing observed-query/flow projection rather than rebuilding a page for every row render. A separate cache is warranted only when measured and keyed by all inputs; observation-owned values are often sufficient.
 
@@ -1068,7 +1061,7 @@ fun format(date: LocalDate, locale: Locale): String = when (boundaries.label(dat
 
 Core owns the calendar-day boundary calculation and label policy. Each section label call copies those small values; native grouping still uses the device timezone. If profiling identifies section-label crossings as significant, batch them in the existing projection rather than adding a cache or duplicating policy speculatively.
 
-**Measure crossings on both platforms.** iOS uses the C bridge and Android uses JNA; their overhead differs, so batch bounded list projections and measure on Android as well as iOS. Native locale separators and timezone grouping remain platform formatting. The day-label policy above stays in Core; do not duplicate it merely because its implementation is short.
+**Measure crossings on both platforms.** iOS uses the C bridge and Android uses JNI; their overhead differs, so batch bounded list projections and measure on Android as well as iOS. Native locale separators and timezone grouping remain platform formatting. The day-label policy above stays in Core; do not duplicate it merely because its implementation is short.
 
 **Derive the view state; do not store it.** Android composes it declaratively — `combine(session, isUrlLoading, assetPrice) { session.viewState(...) }` — and iOS's equivalent is a computed property, because the inputs a screen does not own arrive from a database observation it cannot hook. Storing the result and updating it by hand goes stale the moment one of those inputs changes without a call site remembering. Derive on read, and keep the crossings down by deriving [once per render and passing it down](#a-screen-derives-its-record-once-and-passes-it-down):
 
@@ -1418,10 +1411,10 @@ Choose the home from ownership first, then decide how it crosses FFI:
 | A field the value already carries, but the generated shape lacks a common accessor | thin app mapping extension | `inputType.stakeType` (Android) |
 | A pure answer has one honest domain receiver; additional value arguments are allowed | method on the receiver | `bannerKey.identifier()`, `input.addAddress(addresses)` |
 | A pure rule has no honest receiver | private rule called by the owning service | `selectable_fee_assets(...)` |
-| The answer requires I/O, stored dependencies or platform ports | method on the service that owns the flow | `confirmService.preload(...)` |
+| The answer requires I/O, stored dependencies or platform ports | method on the service that owns the flow | `confirmation.preload(revision)` |
 | An app value must be encoded into a Core case | app mapping extension | `.stake(asset, stakeType)` |
 
-**Never add a free exported function or a service wrapper — stateless or not — for an answer already owned by one local Core type.** The transfer record answers for itself: `GemTransferData` exports `input_asset()`, `fee_asset()`, `header_kind()` and `title()`, and the apps call `transfer.feeAsset()` rather than asking a service or a free function. A method that ignores `self` is the same mistake even on a service with real dependencies: a simulation's asset ids are `SimulationResult.asset_ids()`, not a method on an eight-dependency orchestrator. Keep the owning service when the rule performs I/O, holds real dependencies, or combines inputs without a single honest receiver. A request record is an honest receiver when it contains the complete instruction: `GemContactAddressInput.add_address(addresses)` owns its replacement identifier and new address; `GemContactEditorService.add_address(addresses, input)` would ignore every service dependency.
+**Never add a free exported function or a service wrapper — stateless or not — for an answer already owned by one local Core type.** The transfer record answers for itself: `GemTransferData` exports `input_asset()` and `title()`, and the apps call `transfer.inputAsset()` rather than asking a service or a free function. A method that ignores `self` is the same mistake even on a service with real dependencies: a simulation's asset ids are `SimulationResult.asset_ids()`, not a method on an eight-dependency orchestrator. Keep the owning service when the rule performs I/O, holds real dependencies, or combines inputs without a single honest receiver. A request record is an honest receiver when it contains the complete instruction: `GemContactAddressInput.add_address(addresses)` owns its replacement identifier and new address; `GemContactEditorService.add_address(addresses, input)` would ignore every service dependency.
 
 Do not manufacture a receiver by choosing the first parameter. The type is honest only when the answer is part of that type's meaning, the method uses `self`, and extra arguments are plain input values rather than stores, clients or services. For a repository-owned Rust type, prefer an inherent `impl Type`; do not create a one-method extension trait to imitate Swift or Kotlin. Intrinsic structure belongs in the defining crate (`SimulationResult.asset_ids()`), while feature or product policy remains in Gemstone even when it consumes a primitives type.
 
@@ -1545,7 +1538,7 @@ For a real platform-only concern, iOS uses a feature service in `Features/<Featu
 
 ### Composition services are reached through the screen service
 
-`GemExplorerService`, `GemDeeplinkService`, `GemSwapService`, `GemAssetConfigService`, `GemPriceService` are *composition* services: screen services hold them, and a screen reads their answers through its own service — the chart's contract link rides in `GemChartService::sections`, the confirm screen's sender link is `GemConfirmTransferService::address_url`, the asset screen's share link, token link and swap pair ride in its `GemAssetDetails` record (`share_url`, `token_link`, `swap_pair`), and the confirm sheet's acquire flow is `GemConfirmation::acquire_asset_flow`. A composition service's method is exported only while an app still calls it ([no trivial exports](#no-trivial-exports)). One route per answer, and it is the screen service's: an answer also reached through a Hilt-injected coordinator or a `CompositionLocal` is a second route, and two routes disagree somewhere (a slippage default, an acquire-flow title). A composition service therefore reaches the Compose tree only at the root: the navigation builder, the one caller that is not a screen, reads `LocalDeeplinkService` and `LocalNavigationService` once in `rememberWalletNavigationState` and hands them to `WalletNavigator` as parameters; no feature composable reads one.
+`GemExplorerService`, `GemDeeplinkService`, `GemSwapService`, `GemAssetConfigService`, `GemPriceService` are *composition* services: screen services hold them, and a screen reads their answers through its own service — the chart's contract link rides in `GemChartService::sections`, the confirm screen's sender link rides in the wallet row of `GemConfirmation::snapshot`, the asset screen's share link, token link and swap pair ride in its `GemAssetDetails` record (`share_url`, `token_link`, `swap_pair`), and the confirm sheet's acquire flow rides in its `GemInfoAction::Acquire`. A composition service's method is exported only while an app still calls it ([no trivial exports](#no-trivial-exports)). One route per answer, and it is the screen service's: an answer also reached through a Hilt-injected coordinator or a `CompositionLocal` is a second route, and two routes disagree somewhere (a slippage default, an acquire-flow title). A composition service therefore reaches the Compose tree only at the root: the navigation builder, the one caller that is not a screen, reads `LocalDeeplinkService` and `LocalNavigationService` once in `rememberWalletNavigationState` and hands them to `WalletNavigator` as parameters; no feature composable reads one.
 
 On Android the Hilt module binds both the concrete class and the generated interface (`fun provideGemFooServiceInterface(service: GemFooService): GemFooServiceInterface = service`): Core constructors need the concrete type to compose, view models and coordinators take the interface.
 
@@ -1872,7 +1865,7 @@ The app translates SDK events and forwards them; Core owns shared authorization,
 
 Apps carry Core-built transfer and action records instead of reconstructing them between screens; reconstruction grows app-specific switches for accounts, recipient fields, direction, max flags, and amounts. Core owns the conversion from a domain action to confirm data; navigation preserves that result.
 
-A swap's confirm data is owned by the confirm screen, not carried as final. The Swap tap builds it once without any signature, only so a complete `GemTransferData` crosses. `GemConfirmation` keeps the quote behind that data as a `ConfirmSwapQuote` with the time it was built. `GemConfirmation::load` asks the chosen provider again through `GemSwapService::requote` when that quote is older than `SwapProviderMode::quote_lifetime` (one minute on-chain, five minutes across chains, because a cross-chain build allocates a deposit) or, once, when the data reports a pending Permit2 permit and no quote is held to rebuild with. The existing refresh timer and Retry therefore refresh the quote, while a fee change right after opening asks nothing. A re-quote sends the transfer's value as it is: the fee reserve a max swap keeps back was applied by the first quote and lives in that value. `submit` signs the data the load produced, because a deposit-address provider allocates a new destination on every build and the load is what the scan and the fee saw; only a pending permit makes it sign the permit and rebuild from the held quote through `GemSwapService::transfer_with_permit`. A pending permit rides in `SwapQuoteData::permit2`, and the EVM load takes the provider's gas limit for it, as it does for a pending approval, because unsigned calldata cannot be estimated.
+A swap's confirm data is owned by the confirm screen, not carried as final. The Swap tap builds it once without any signature, only so a complete `GemTransferData` crosses. That data counts as quoted when Confirm opened; once Confirm asks the provider itself, it keeps the answer and its time as a `ConfirmSwapQuote`. `GemConfirmation::load` asks the chosen provider again through `GemSwapService::requote` when the quote is older than `SwapProviderMode::quote_lifetime` (one minute on-chain, five minutes across chains, because a cross-chain build allocates a deposit) or, once, when the data reports a pending Permit2 permit and no quote is held to rebuild with. The existing refresh timer and Retry therefore refresh the quote, while a fee change right after opening asks nothing. A re-quote sends the transfer's value as it is: the fee reserve a max swap keeps back was applied by the first quote and lives in that value. `submit` signs the data the load produced, because a deposit-address provider allocates a new destination on every build and the load is what the scan and the fee saw; only a pending permit makes it sign the permit and rebuild from the held quote through `GemSwapService::transfer_with_permit`. A pending permit rides in `SwapQuoteData::permit2`, and the EVM load takes the provider's gas limit for it, as it does for a pending approval, because unsigned calldata cannot be estimated.
 
 A max swap of a native coin has one answer per provider, `Swapper::amount_mode`, and it must match the data the provider builds: `Flexible` for a deposit any amount can fill (`TransferAmountInput::calculate` takes the fee off and `sign_swap_transfer` signs that value as a plain transfer), `Fixed` for a contract call that spends exactly the quoted value (the quote keeps the chain's fee reserve back through `max_quote_value_with_fee_reserve`). OKX builds contract calls and is `Fixed`; a `Flexible` contract provider (the HyperCore bridge) quotes the full balance and is fitted at Confirm like any `Flexible` max, since the contract spends exactly the quoted value. Where the network fee is the whole cost of the transaction (`swapper::fees::max_amount_spends_all_but_fee`, which lives beside the reserve table because both are the swap's policy, not the chain's), the confirm load fits a `Fixed` max swap to `available - fee` through `max_swap_fit` and re-quotes at that value with `GemSwapService::requote_at`, so the reserve never becomes dust; elsewhere the reserve stays because the network charges rent or forwarding the fee does not show. A `Flexible` max is fitted the same way on every network, to the spendable balance less the fee that signing takes off, because a provider that holds the swap to a minimum output (THORChain's memo limit) refunds it when that minimum was quoted for the full balance. Whether a max is fitted is the provider's answer, `GemSwapper::leaves_no_dust` (the same rule quote ranking uses), never the shape of the data: an exact-amount provider that sends a transfer (Swaps.xyz, Bridgers on XRP, Near Intents from HyperCore) keeps its reserve. The fitted transfer is loaded again like the first one, so the scan, the memo check and the fee see the data that is signed, including a new deposit address. A held quote is fitted once; after that a fee move fits it again only when the amount no longer fits, so a cross-network provider is not asked for a new deposit on every refresh. When the provider refuses the fitted amount as below a minimum above that amount, the minimum is written into the held quote's `min_from_value`, so the amount check's `BelowSwapMinimum` shows it; any other refusal fails the load rather than keep data quoted for another amount. The confirm header's pay leg shows the amount the fee load settled on, so a deposit swap shows what leaves the wallet. Everything the confirm screen does for a swap — the held `ConfirmSwapQuote`, its lifetime rule, the max fit and the permit signing — lives in `services/confirm/swap.rs`; `transfer.rs` keeps the generic submit.
 
@@ -1968,7 +1961,7 @@ The table locates the existing owners and consumers; it is not proof that a scre
 | `GemChainSettingsService` | — | `ChainSettingsSceneViewModel`, `AddNodeSceneViewModel` | `ChainSettingsViewModel`, `AddNodeViewModel` |
 | `GemChartService` | `GemChartSession` | `ChartSceneViewModel` (+ `PriceQuery`) | `ChartViewModel` (+ `PriceQuery`) |
 | `GemCollectibleService` | — | `CollectibleSceneViewModel`, `ReportNftSceneViewModel` | `CollectibleViewModel` (+ `GetNftAssetDetails`, which composes `NFTAssetQuery` with `GemNftService.ensure_asset`) |
-| `GemConfirmTransferService` | `GemConfirmation` (one confirmation in flight; it loads and executes, so it is not a session) | `ConfirmTransferSceneViewModel` (holds the `GemConfirmation` the factory opens) | `ConfirmTransferViewModel` |
+| `GemConfirmTransferService` | `GemConfirmation` (one confirmation in flight; it owns the screen's choices, its phase and the send it signs under one lock, because what it signs holds Rust-only data; an app calls a command and reads `snapshot()` again, and `prepare_submit(revision)` refuses a tap on a plan the screen no longer shows) | `ConfirmTransferSceneViewModel` (holds the `GemConfirmation` the factory opens) | `ConfirmTransferViewModel` |
 | `GemContactService` | — | `ContactsSceneViewModel` | `ContactsViewModel` |
 | `GemCurrencyService` | — | `CurrencySceneViewModel` | `CurrencyViewModel` (+ `GetCurrentCurrency`); `SessionCoordinator` behind `SetCurrentCurrency` (calls `set_currency` and updates the in-memory currency the session combines, which iOS hears through the `GemPreferencesObserver` that Android's `UserConfig`, behind the `ObservablePreferences` port, holds) |
 | `GemDeviceService` | — | `RootSceneViewModel`, `AppLifecycleService`, `CurrencySceneViewModel` | `DeviceObserverService`, `DevicePushSettings` |
@@ -2075,4 +2068,4 @@ These choices explain apparent parity gaps. They do not authorize copying shared
 
 Different export usage is not evidence of duplicated policy. Android already gets fee assets and swap quotes from Core records, observes the current wallet through its session store and checks releases through `check`. iOS receives rejection errors from `process_request`, projects `AssetBasic` from an existing `AssetFull`, and reads connection status through its component extension; only Android needs `chain_from_caip2`. Check the actual path before adding calls for symmetry.
 
-A test, a mock or a preview is not a caller: an export only they read is trimmed, and the fixture is built literally or from the list form (`just check-ffi` reports the rest). The exception is a test double that has to answer as Core does, such as the confirmation doubles that ask `GemConfirmScreen` for their button; the check names those. Nested fields are callers too, and the keystore `preview_import` fixtures must migrate under X172 before its export is removed.
+A test, a mock or a preview is not a caller: an export only they read is trimmed, and the fixture is built literally or from the list form (`just check-ffi` reports the rest). The exception is a test double that has to answer as Core does, such as the confirmation doubles that ask `confirm_error_info` for their error sheet; the check names those. Nested fields are callers too, and the keystore `preview_import` fixtures must migrate under X172 before its export is removed.

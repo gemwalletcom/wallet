@@ -134,7 +134,7 @@ impl StoreTransactionsConsumer {
         let subscription_addresses = subscriptions.iter().map(|subscription| subscription.address.clone()).collect::<Vec<_>>();
         transactions
             .into_iter()
-            .filter(|transaction| subscription_addresses.contains(&transaction.from) || config.is_transaction_within_asset_transfer_limit(transaction))
+            .filter(|transaction| config.should_store_transaction(transaction, &subscription_addresses))
             .filter(|transaction| {
                 transaction
                     .addresses()
@@ -191,13 +191,13 @@ impl StoreTransactionsConsumer {
     fn assets_addresses(subscribed_transactions: &[(&DeviceSubscription, &Transaction)], assets: &HashMap<AssetId, AssetPriceMetadata>) -> Vec<AssetAddress> {
         subscribed_transactions
             .iter()
-            .filter(|(_, transaction)| Self::should_store_asset_addresses(transaction))
             .flat_map(|(subscription, transaction)| {
-                transaction
-                    .assets_addresses_with_fee()
-                    .into_iter()
-                    .filter(|address| address.address == subscription.address)
-                    .filter(|address| assets.contains_key(&address.asset_id))
+                let assets_addresses = if Self::should_store_asset_addresses(transaction) {
+                    transaction.assets_addresses_with_fee()
+                } else {
+                    transaction.refund_asset_address().into_iter().collect()
+                };
+                assets_addresses.into_iter().filter(|address| address.address == subscription.address).filter(|address| assets.contains_key(&address.asset_id))
             })
             .collect::<HashSet<_>>()
             .into_iter()
@@ -277,8 +277,9 @@ impl StoreTransactionsConsumer {
     fn unique_subscriptions_per_device(subscriptions: Vec<DeviceSubscription>) -> Vec<DeviceSubscription> {
         subscriptions
             .into_iter()
+            .filter(|sub| sub.device.can_receive_push_notification())
             .fold(HashMap::<(String, String), DeviceSubscription>::new(), |mut best, sub| {
-                let key = (sub.device.id.clone(), sub.address.clone());
+                let key = (sub.device.token.clone(), sub.address.clone());
                 best.entry(key)
                     .and_modify(|existing| {
                         if sub.wallet_id.wallet_type().rank() < existing.wallet_id.wallet_type().rank() {
@@ -444,7 +445,7 @@ mod tests {
     };
     use num_bigint::BigUint;
     use primitives::{
-        Asset, AssetId, DateTime, Device, JsonRpcResult, SwapProvider, TransactionPerpetualMetadata, TransactionSwapMetadata, TransactionSwapReferralFee, WalletId,
+        Asset, AssetId, DateTime, Device, JsonRpcResult, SwapProvider, TransactionAssetValue, TransactionPerpetualMetadata, TransactionSwapMetadata, WalletId,
         asset_constants::SOLANA_USDC_ASSET_ID,
         contract_constants::{SOLANA_MAYAN_CPI_PROXY_PROGRAM_ID, SOLANA_RELAY_DEPOSITORY_PROGRAM_ID},
         known_assets::HYPERCORE_PERPETUAL_USDC,
@@ -579,6 +580,25 @@ mod tests {
     }
 
     #[test]
+    fn test_refunded_swap_assets() {
+        let usdc = Asset::mock_ethereum_usdc();
+        let swap = Transaction::mock_refunded_swap(usdc.id.clone());
+        let subscriptions = [DeviceSubscription::mock(&swap.from)];
+        let transactions = [swap.clone()];
+        let mut assets = HashMap::from([Asset::mock_eth(), Asset::mock_btc()].map(|asset| (asset.id.clone(), AssetPriceMetadata::mock_with_asset(asset))));
+
+        let config = StoreTransactionsConsumerConfig::mock();
+        assert!(
+            StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets).is_empty(),
+            "a refund in an unknown asset waits like any other unknown asset"
+        );
+
+        assets.insert(usdc.id.clone(), AssetPriceMetadata::mock_with_asset(usdc.clone()));
+        let subscribed = StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets);
+        assert_eq!(StoreTransactionsConsumer::assets_addresses(&subscribed, &assets), vec![AssetAddress::new(usdc.id, swap.from, None)]);
+    }
+
+    #[test]
     fn test_subscribed_transactions_linked_addresses() {
         let config = StoreTransactionsConsumerConfig::mock();
         let subscriptions = vec![DeviceSubscription::mock("0xfrom"), DeviceSubscription::mock("0xto")];
@@ -587,6 +607,10 @@ mod tests {
             Transaction::mock(),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TokenApproval, BigUint::from(1u32)),
             Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::Swap, BigUint::from(1u32)),
+            Transaction {
+                state: TransactionState::Reverted,
+                ..Transaction::mock_with_params(Asset::mock_eth().id, TransactionType::TransferNFT, BigUint::from(1u32))
+            },
         ];
 
         let subscribed = StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets);
@@ -597,6 +621,7 @@ mod tests {
                 ("0xfrom", TransactionType::Transfer),
                 ("0xfrom", TransactionType::TokenApproval),
                 ("0xfrom", TransactionType::Swap),
+                ("0xfrom", TransactionType::TransferNFT),
                 ("0xto", TransactionType::Transfer),
                 ("0xto", TransactionType::Swap),
             ]
@@ -608,10 +633,9 @@ mod tests {
         let config = StoreTransactionsConsumerConfig::mock();
         let subscriptions = vec![DeviceSubscription::mock("0xuser")];
         let payout = Transaction::mock_with_asset_transfers(vec![TransactionAssetTransfer {
-            asset_id: AssetId::from_chain(Chain::Ethereum),
+            asset: TransactionAssetValue::new(AssetId::from_chain(Chain::Ethereum), BigUint::from(1u32)),
             from: "0xvault".to_string(),
             to: "0xuser".to_string(),
-            value: BigUint::from(1u32),
         }]);
         let send_addresses = SendAddressMap::from([("0xvault".to_string(), SwapProvider::Mayan)]);
 
@@ -627,10 +651,9 @@ mod tests {
         };
         let subscriptions = ["0xuser1", "0xuser2", "0xuser3"].map(DeviceSubscription::mock).to_vec();
         let transfer = |index: usize| TransactionAssetTransfer {
-            asset_id: AssetId::from_chain(Chain::Ethereum),
+            asset: TransactionAssetValue::new(AssetId::from_chain(Chain::Ethereum), BigUint::from(index)),
             from: "0xexchange".to_string(),
             to: format!("0xuser{index}"),
-            value: BigUint::from(index),
         };
         let batch = Transaction::mock_with_asset_transfers((1..=15).map(transfer).collect());
 
@@ -648,10 +671,9 @@ mod tests {
     fn test_subscribed_transactions_for_storage_keep_sender_over_limit() {
         let config = StoreTransactionsConsumerConfig::mock();
         let transfer = |index: usize| TransactionAssetTransfer {
-            asset_id: AssetId::from_chain(Chain::Ethereum),
+            asset: TransactionAssetValue::new(AssetId::from_chain(Chain::Ethereum), BigUint::from(index)),
             from: "0xfrom".to_string(),
             to: format!("0xuser{index}"),
-            value: BigUint::from(index),
         };
         let batch = Transaction::mock_with_asset_transfers((1..=config.max_asset_transfer_count + 1).map(transfer).collect());
 
@@ -679,7 +701,7 @@ mod tests {
 
     #[test]
     fn test_referral_processing_queue() {
-        let referral_fee = TransactionSwapReferralFee {
+        let referral_fee = TransactionAssetValue {
             asset_id: AssetId::from_chain(Chain::Ethereum),
             value: BigUint::from(1u32),
         };
@@ -908,13 +930,29 @@ mod tests {
         let other_device = DeviceSubscription {
             device: Device {
                 id: "device-2".to_string(),
+                token: "token-2".to_string(),
                 ..Device::mock()
             },
             wallet_id: WalletId::View(Chain::Ethereum, "0xABC".to_string()),
             ..DeviceSubscription::mock("0xABC")
         };
-        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![multicoin, other_device]);
+        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![multicoin.clone(), other_device]);
         assert_eq!(result.len(), 2);
+
+        let same_phone = |is_push_enabled| DeviceSubscription {
+            device: Device {
+                id: "device-2".to_string(),
+                is_push_enabled,
+                ..Device::mock()
+            },
+            ..multicoin.clone()
+        };
+        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![view.clone(), same_phone(true)]);
+        assert_eq!(result.len(), 1);
+
+        let result = StoreTransactionsConsumer::unique_subscriptions_per_device(vec![same_phone(false), view.clone()]);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].wallet_id, view.wallet_id);
     }
 
     #[test]

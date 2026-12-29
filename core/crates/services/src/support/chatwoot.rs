@@ -4,7 +4,7 @@ use std::io;
 
 use gem_client::{CONTENT_TYPE, ClientError, ClientExt, MultipartForm};
 use gem_reqwest::{ReqwestClient, reqwest_client};
-use primitives::{DateTime, Device, SupportMessage, SupportTypingStatus};
+use primitives::{DateTime, Device, SupportContact, SupportMessage, SupportTypingStatus};
 use serde::Serialize;
 use serde_json::Value;
 use support::identifier_hash;
@@ -37,20 +37,20 @@ impl ChatwootClient {
         }
     }
 
-    pub async fn create_session(&self, device: &Device) -> Result<ChatwootSession, Box<dyn Error + Send + Sync>> {
+    pub async fn create_session(&self, device: &Device, country: Option<String>, contact: Option<SupportContact>) -> Result<ChatwootSession, Box<dyn Error + Send + Sync>> {
         let response: ChatwootConfigResponse = self.client.post(ChatwootTarget::Config, &EmptyBody {}).query(&self.token_query()).await?;
 
-        self.set_contact(device, &response.website_channel_config.auth_token)
+        self.set_contact(device, &response.website_channel_config.auth_token, country, contact)
             .await?
             .ok_or_else(|| io::Error::other("new Chatwoot contact is missing").into())
     }
 
-    pub async fn update_contact(&self, session: &ChatwootSession, device: &Device) -> Result<Option<ChatwootSession>, Box<dyn Error + Send + Sync>> {
-        self.set_contact(device, &session.auth_token).await
+    pub async fn update_contact(&self, session: &ChatwootSession, device: &Device, country: Option<String>, contact: Option<SupportContact>) -> Result<Option<ChatwootSession>, Box<dyn Error + Send + Sync>> {
+        self.set_contact(device, &session.auth_token, country, contact).await
     }
 
-    async fn set_contact(&self, device: &Device, auth_token: &str) -> Result<Option<ChatwootSession>, Box<dyn Error + Send + Sync>> {
-        let update = ChatwootContactUpdate::new(device, identifier_hash(&self.identity, &device.id));
+    async fn set_contact(&self, device: &Device, auth_token: &str, country: Option<String>, contact: Option<SupportContact>) -> Result<Option<ChatwootSession>, Box<dyn Error + Send + Sync>> {
+        let update = ChatwootContactUpdate::new(device, identifier_hash(&self.identity, &device.id), country, contact);
         let contact: ChatwootContactResponse = match self.client.patch(ChatwootTarget::SetContact, &update).query(&self.token_query()).headers(Self::auth_headers(auth_token)).await {
             Ok(contact) => contact,
             Err(ClientError::Http { status: 404, .. }) => return Ok(None),

@@ -20,7 +20,7 @@ use settings::Settings;
 use streamer::{StreamProducer, StreamProducerQueue, TransactionsPayload};
 
 use crate::shutdown::{self, ShutdownReceiver, ShutdownSender};
-use services::transactions::{BlockPlan, BlockPlanKind, ParserState, ParserStateService, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
+use services::transactions::{BlockPlan, BlockPlanKind, ParserState, ParserStateService, latest_block_for_state, min_interval_for_state, plan_next_block, should_reload_catchup, timeout_for_state};
 
 pub struct Parser {
     chain: Chain,
@@ -168,7 +168,7 @@ impl Parser {
             }
 
             let latest_block = match self.provider.get_block_latest_number().await {
-                Ok(block) => block as i64,
+                Ok(block) => latest_block_for_state(&state, block),
                 Err(error) => {
                     error_with_fields!("parser latest_block", &*error, chain = self.chain.as_ref());
                     self.sleep_or_shutdown(self.options.error_interval).await;
@@ -296,7 +296,7 @@ pub async fn run(settings: Settings, chain: Option<Chain>, health_state: Arc<Hea
         let shutdown = shutdown.clone();
         let settings = settings.clone();
 
-        let provider = chain_providers::ProviderFactory::new_from_settings_with_user_agent(chain, &settings, &settings::service_user_agent("parser", None));
+        let provider = chain_providers::ProviderFactory::new_from_settings_with_user_agent(chain, &settings, &gem_reqwest::service_user_agent(gem_reqwest::Service::Parser, None));
 
         let stream_producer = services.stream_producer(format!("parser_{chain}").as_str(), shutdown.clone()).await?;
 

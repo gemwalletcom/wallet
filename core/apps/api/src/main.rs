@@ -32,7 +32,7 @@ use tower_http::normalize_path::NormalizePathLayer;
 use crate::auth::device::DeviceAuthConfig;
 use crate::routes::devices::support::SupportImageUploadConfig;
 use crate::state::{AppState, Clients};
-use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamSocketConfig, StreamState};
+use crate::stream::{Connections, StreamObserverConfig, StreamPricesConfig, StreamSocketConfig, StreamState, StreamTransactionsConfig};
 
 fn device_auth_config(settings: &Settings) -> Arc<DeviceAuthConfig> {
     Arc::new(DeviceAuthConfig::new(settings.api.auth.tolerance))
@@ -44,7 +44,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
     let config = services.config();
 
     let prices = services.prices(cacher_client.clone());
-    let user_agent = settings::service_user_agent("api", None);
+    let user_agent = gem_reqwest::service_user_agent(gem_reqwest::Service::Api, None);
     let endpoints = ProviderFactory::get_chain_endpoints(settings);
     let native_provider = Arc::new(NativeProvider::new_with_endpoints(endpoints));
     let stream_producer = services.stream_producer("api", services::no_shutdown()).await?;
@@ -66,7 +66,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         transactions: Arc::new(services.transactions()),
         address_names: Arc::new(services.address_names()),
         address_details: Arc::new(services.address_details(&user_agent)),
-        wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), &user_agent)),
+        wallet_configuration: Arc::new(services.wallet_configuration(cacher_client.clone(), stream_producer.clone(), &user_agent)),
         scan: Arc::new(services.scan(providers, cacher_client.clone(), metrics.clone())),
         swap: Arc::new(services.swap().await?),
         nft: Arc::new(services.nft(cacher_client.clone())),
@@ -76,14 +76,14 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         price_alerts: Arc::new(services.price_alerts()),
         chain: Arc::new(services.chain(&user_agent)),
         fee_estimates: Arc::new(services.fee_estimates(assets.clone(), prices.clone(), cacher_client.clone(), &user_agent)),
-        nodes_status: Arc::new(services.nodes_status()),
+        nodes_status: Arc::new(services.nodes_status(&user_agent)?),
         swapper: services.swapper(),
         markets: Arc::new(services.markets(cacher_client.clone())),
         webhooks: Arc::new(services.webhooks(stream_producer.clone())),
         indexer: Arc::new(services.indexer(cacher_client.clone(), stream_producer.clone())),
         rewards: Arc::new(services.rewards(cacher_client.clone(), stream_producer.clone(), ip_security)),
         rewards_redemption: Arc::new(services.rewards_redemption(stream_producer.clone())),
-        wallets: Arc::new(services.wallets(stream_producer)),
+        wallets: Arc::new(services.wallets(stream_producer.clone())),
         notifications: Arc::new(services.notifications()),
         support: Arc::new(services.support_api(cacher_client.clone())),
         support_images: Arc::new(SupportImageUploadConfig::new(
@@ -95,7 +95,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         swaps_xyz: Arc::new(services.swaps_xyz(cacher_client.clone())),
         relay: Arc::new(services.relay(cacher_client.clone())),
         bridgers: Arc::new(services.bridgers(cacher_client.clone())),
-        chainflip: Arc::new(services.chainflip(cacher_client)),
+        chainflip: Arc::new(services.chainflip(cacher_client.clone())),
         okx: Arc::new(OkxProviderProxy::new(
             settings.swap.okx.url.clone(),
             OkxClientConfig {
@@ -106,7 +106,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
             },
             native_provider,
         )),
-        portfolio: Arc::new(services.portfolio()),
+        portfolio: Arc::new(services.portfolio(cacher_client, stream_producer)),
         auth: Arc::new(services.auth().await?),
         assets: Arc::new(assets),
         prices: Arc::new(prices),
@@ -123,6 +123,7 @@ async fn stream_state(settings: &Settings, shutdown: ShutdownReceiver) -> Result
         auth_config: device_auth_config(settings),
         devices: Arc::new(services.devices()),
         prices: Arc::new(services.prices(cacher_client.clone())),
+        transactions: Arc::new(services.transactions()),
         observer: Arc::new(StreamObserverConfig {
             redis_url: settings.redis.url.clone(),
             device_stream: services.device_stream(cacher_client).await?,
@@ -136,9 +137,14 @@ async fn stream_state(settings: &Settings, shutdown: ShutdownReceiver) -> Result
                 limit: config.get_usize(ConfigKey::DeviceStreamPricesLimit).await?,
                 interval: config.get_duration(ConfigKey::DeviceStreamPricesInterval).await?,
             },
+            transactions: StreamTransactionsConfig {
+                limit: config.get_usize(ConfigKey::DeviceStreamTransactionsLimit).await?,
+                interval: config.get_duration(ConfigKey::DeviceStreamTransactionsInterval).await?,
+            },
         }),
         shutdown,
         connections: Connections::default(),
+        metrics: Arc::new(metrics::Metrics::new()),
     })
 }
 

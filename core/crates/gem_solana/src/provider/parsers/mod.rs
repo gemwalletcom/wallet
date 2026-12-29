@@ -75,6 +75,7 @@ impl<'a> SwapRequest<'a> {
 trait ParseContextExt {
     fn make_swap_transaction(&self, from: String, program_id: &str, asset_id: AssetId, value: BigUint) -> Option<Transaction>;
     fn is_reverted_call(&self, programs: &[&str]) -> bool;
+    fn requested_swap(&self, decode: SwapRequestDecoder) -> Option<(&'static str, TransactionSwapMetadata)>;
     fn make_swap_request_transaction(&self, decode: SwapRequestDecoder) -> Option<Transaction>;
 }
 
@@ -108,14 +109,19 @@ impl ParseContextExt for ParseContext<'_> {
                 .any(|instruction| transaction.instruction_program(instruction).is_some_and(|program| programs.contains(&program)))
     }
 
-    fn make_swap_request_transaction(&self, decode: SwapRequestDecoder) -> Option<Transaction> {
+    fn requested_swap(&self, decode: SwapRequestDecoder) -> Option<(&'static str, TransactionSwapMetadata)> {
         let transaction = self.transaction;
         transaction.transaction.message.instructions.iter().find_map(|instruction| {
             let (provider, program_id) = SWAP_PROGRAMS.iter().copied().find(|(_, program_id)| transaction.instruction_program(instruction) == Some(*program_id))?;
             let SwapRequest { from_mint, to_mint, amounts } = decode(transaction, program_id, instruction, &decode_base58(&instruction.data).ok()?)?;
             let metadata = TransactionSwapMetadata::new(mint_asset_id(from_mint), BigUint::from(amounts.amount_in), mint_asset_id(to_mint), BigUint::from(amounts.minimum_out), provider);
-            swap_transaction(transaction, program_id, metadata, self.metadata.memo.map(str::to_owned), self.created_at)
+            Some((program_id, metadata))
         })
+    }
+
+    fn make_swap_request_transaction(&self, decode: SwapRequestDecoder) -> Option<Transaction> {
+        let (program_id, metadata) = self.requested_swap(decode)?;
+        swap_transaction(self.transaction, program_id, metadata, self.metadata.memo.map(str::to_owned), self.created_at)
     }
 }
 
@@ -136,7 +142,7 @@ pub(super) fn swap_transaction(transaction: &BlockTransaction, program_id: &str,
     let sender = transaction.transaction.message.account_keys.first()?;
     Some(Transaction::new(
         transaction.transaction.signatures.first()?.clone(),
-        metadata.from_asset.clone(),
+        metadata.from.asset_id.clone(),
         sender.clone(),
         sender.clone(),
         Some(program_id.to_string()),
@@ -144,7 +150,7 @@ pub(super) fn swap_transaction(transaction: &BlockTransaction, program_id: &str,
         transaction.state(),
         transaction.fee(),
         Chain::Solana.as_asset_id(),
-        metadata.from_value.clone(),
+        metadata.from.value.clone(),
         memo,
         serde_json::to_value(metadata).ok(),
         created_at,

@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use num_traits::ToPrimitive;
 use primitives::swap::SwapStatus;
-use primitives::{AssetId, Chain, TransactionSwapMetadata, TransactionSwapReferralFee, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
+use primitives::{AssetId, Chain, TransactionAssetValue, TransactionSwapMetadata, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
 use serde::{Deserialize, Serialize};
 
 use crate::chainflip::{
@@ -44,12 +44,12 @@ impl SwapTxResponse {
         self.deposit.as_ref()?.failure.as_ref()
     }
 
-    fn referral_fee(&self) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(&self) -> Option<TransactionAssetValue> {
         let broker = self.brokers.iter().find(|broker| broker.account == CHAINFLIP_REFERRAL_ADDRESS && broker.commission_bps > 0)?;
         let total_bps: u32 = self.brokers.iter().map(|broker| broker.commission_bps).sum();
         let fee = self.fees.iter().find(|fee| fee.fee_type == BROKER_FEE_TYPE)?;
         let chain = fee.chain.parse::<ChainflipChain>().ok()?.to_chain();
-        Some(TransactionSwapReferralFee {
+        Some(TransactionAssetValue {
             asset_id: chainflip_asset_to_asset_id(chain, &fee.asset)?,
             value: &fee.amount * broker.commission_bps / total_bps,
         })
@@ -242,20 +242,20 @@ pub mod test {
         let result = map_swap_result(&partial);
 
         assert_eq!(result.status, SwapStatus::Completed, "the part that filled was paid out");
-        assert_eq!(result.metadata.map(|metadata| metadata.to_value), Some(BigUint::from(9294445u64)));
+        assert_eq!(result.metadata.map(|metadata| metadata.to.value), Some(BigUint::from(9294445u64)));
     }
 
     #[test]
     fn test_map_swap_result_broker_referral_fee() {
         let metadata = map_swap_result(&swap_response(include_str!("./test/swap_sol_to_btc_broker_fee.json"))).metadata.unwrap();
 
-        assert_eq!(metadata.from_asset, AssetId::from_chain(Chain::Solana));
-        assert_eq!(metadata.from_value, BigUint::from(150000000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Bitcoin));
-        assert_eq!(metadata.to_value, BigUint::from(17057u64));
+        assert_eq!(metadata.from.asset_id, AssetId::from_chain(Chain::Solana));
+        assert_eq!(metadata.from.value, BigUint::from(150000000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Bitcoin));
+        assert_eq!(metadata.to.value, BigUint::from(17057u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: ETHEREUM_USDC_ASSET_ID.clone(),
                 value: BigUint::from(50873u64),
             })

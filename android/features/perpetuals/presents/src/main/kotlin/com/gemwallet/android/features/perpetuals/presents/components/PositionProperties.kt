@@ -14,7 +14,7 @@ import uniffi.gemstone.GemAssetItemRow
 import uniffi.gemstone.GemPerpetualPositionDetail
 import uniffi.gemstone.GemPerpetualPositionDetailRow
 
-internal fun LazyListScope.positionProperties(position: GemAssetItemRow?, rows: List<GemPerpetualPositionDetail>, onAutocloseClick: () -> Unit) {
+internal fun LazyListScope.positionProperties(position: GemAssetItemRow?, rows: List<GemPerpetualPositionDetail>, enabled: Boolean, onAutocloseClick: () -> Unit) {
     if (position == null) {
         return
     }
@@ -27,8 +27,8 @@ internal fun LazyListScope.positionProperties(position: GemAssetItemRow?, rows: 
             GemPerpetualPositionDetailRow.AUTOCLOSE -> GemListRowView(
                 row = row.row,
                 listPosition = listPosition,
-                modifier = Modifier.clickable(onClick = onAutocloseClick),
-                accessory = { DataBadgeChevron() },
+                modifier = Modifier.clickable(enabled = enabled, onClick = onAutocloseClick),
+                accessory = if (enabled) ({ DataBadgeChevron() }) else null,
             )
 
             GemPerpetualPositionDetailRow.PNL -> CompositionLocalProvider(LocalNumericTransition provides true) {

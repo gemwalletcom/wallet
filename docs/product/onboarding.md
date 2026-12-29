@@ -101,7 +101,7 @@ flowchart TD
     G --> I[Collections preview appears]
 ```
 
-What loads after that is in [Refresh](wallet.md#refresh).
+What loads after that is in [Refresh](wallet.md#refresh), and how the past transactions of an imported wallet arrive is in [Transactions from before an import](transactions.md#transactions-from-before-an-import).
 
 | When | Expected | Why |
 |---|---|---|

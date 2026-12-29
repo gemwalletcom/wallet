@@ -1,5 +1,5 @@
 use num_bigint::BigUint;
-use primitives::{AssetId, Chain, TransactionSwapReferralFee, asset_constants::XRP_RLUSD_TOKEN_ID};
+use primitives::{AssetId, Chain, TransactionAssetValue, asset_constants::XRP_RLUSD_TOKEN_ID};
 
 use crate::models::{XrpPathStep, XrpSwap};
 
@@ -14,7 +14,7 @@ impl XrpSwap {
                 currency: Some("524C555344000000000000000000000000000000".to_string()),
                 issuer: Some(XRP_RLUSD_TOKEN_ID.to_string()),
             }]],
-            fee: Some(TransactionSwapReferralFee {
+            fee: Some(TransactionAssetValue {
                 asset_id: AssetId::from_chain(Chain::Xrp),
                 value: BigUint::from(5_000_000u64),
             }),

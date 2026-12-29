@@ -12,7 +12,7 @@ pub use subscription::GemStreamSubscriptionService;
 use crate::services::error::GemServiceError;
 use std::sync::Arc;
 
-use primitives::{StreamEvent, SupportMessageSender, SupportStreamEvent, SupportTypingStatus};
+use primitives::{StreamEvent, SupportMessageSender, SupportStreamEvent, SupportTypingStatus, TransactionsResponse, WalletId};
 
 use crate::services::balance::GemBalanceService;
 use crate::services::device::GemDeviceService;
@@ -110,8 +110,8 @@ impl GemStreamService {
         match event {
             GemStreamEvent::Prices { .. } | GemStreamEvent::Notification { .. } | GemStreamEvent::SupportMessage { .. } | GemStreamEvent::SupportTyping { .. } => Ok(()),
             GemStreamEvent::Balances { wallet_id, asset_ids } => self.balance.update(wallet_id, asset_ids).await,
-            GemStreamEvent::Transactions { wallet_id, asset_ids, .. } => {
-                let (transactions, balances) = futures::join!(self.transactions.sync_wallet(wallet_id.clone(), None), self.balance.sync_assets_and_update(wallet_id, asset_ids));
+            GemStreamEvent::Transactions { wallet_id, asset_ids, details, .. } => {
+                let (transactions, balances) = futures::join!(self.sync_transactions(wallet_id.clone(), details), self.balance.sync_assets_and_update(wallet_id, asset_ids));
                 transactions.and(balances)
             }
             GemStreamEvent::PriceAlerts { .. } => self.price_alert.sync(None).await,
@@ -134,6 +134,13 @@ impl GemStreamService {
 }
 
 impl GemStreamService {
+    async fn sync_transactions(&self, wallet_id: WalletId, details: Option<TransactionsResponse>) -> Result<(), GemServiceError> {
+        match details {
+            Some(response) => self.transactions.save_response(wallet_id, response).await,
+            None => self.transactions.sync_wallet(wallet_id, None).await,
+        }
+    }
+
     async fn stream_event(&self, event: StreamEvent) -> Result<GemStreamEvent, GemServiceError> {
         match event {
             StreamEvent::Prices(payload) => {
@@ -152,6 +159,7 @@ impl GemStreamService {
                 wallet_id: update.wallet_id,
                 transaction_ids: update.transactions,
                 asset_ids: update.asset_ids,
+                details: update.details,
             }),
             StreamEvent::PriceAlerts(update) => Ok(GemStreamEvent::PriceAlerts { asset_ids: update.assets }),
             StreamEvent::Nft(update) => Ok(GemStreamEvent::Nft { wallet_id: update.wallet_id }),

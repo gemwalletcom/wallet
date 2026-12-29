@@ -6,7 +6,7 @@ use config_keys::ConfigKey;
 use streamer::StreamProducer;
 
 use super::repository::{PostgresRepository, Repository};
-use super::{DeviceStreamClient, DevicesClient, WalletConfigurationClient, WalletsClient};
+use super::{AddressStatusClient, DeviceStreamClient, DevicesClient, WalletConfigurationClient, WalletsClient};
 use crate::Services;
 
 impl Services {
@@ -18,8 +18,12 @@ impl Services {
         WalletsClient::new(self.devices_repository(), Arc::new(stream_producer), self.config())
     }
 
-    pub fn wallet_configuration(&self, cacher: CacherClient, user_agent: &str) -> WalletConfigurationClient {
-        WalletConfigurationClient::new(self.devices_repository(), self.chain_providers(user_agent), cacher)
+    pub fn wallet_configuration(&self, cacher: CacherClient, stream_producer: StreamProducer, user_agent: &str) -> WalletConfigurationClient {
+        WalletConfigurationClient::new(self.devices_repository(), self.address_statuses(cacher, stream_producer, user_agent))
+    }
+
+    pub(crate) fn address_statuses(&self, cacher: CacherClient, stream_producer: StreamProducer, user_agent: &str) -> AddressStatusClient {
+        AddressStatusClient::new(self.chain_providers(user_agent), Arc::new(cacher), self.subscription_lookup(), Arc::new(stream_producer))
     }
 
     pub async fn device_stream(&self, cacher: CacherClient) -> Result<DeviceStreamClient, Box<dyn Error + Send + Sync>> {

@@ -10,6 +10,7 @@ use std::error::Error;
 use std::fmt::{Debug, Display};
 use std::sync::Arc;
 
+use gem_reqwest::{Service, service_user_agent};
 use serde::de::DeserializeOwned;
 use services::Services;
 use settings::Settings;
@@ -23,7 +24,7 @@ pub use store::run_consumer_store;
 pub use support::run_consumer_support;
 
 pub fn consumer_user_agent(name: &str) -> String {
-    settings::service_user_agent("consumer", Some(name))
+    service_user_agent(Service::Consumer, Some(name))
 }
 
 pub(crate) fn consumer_config(consumer: &settings::Consumer) -> ConsumerConfig {

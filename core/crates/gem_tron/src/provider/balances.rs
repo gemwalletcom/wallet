@@ -10,7 +10,7 @@ use std::error::Error;
 
 use gem_client::Client;
 use num_bigint::BigUint;
-use primitives::{AssetBalance, AssetId, Chain, asset_balance::BalanceMetadata};
+use primitives::{AssetBalance, AssetBalanceChange, AssetId, Chain, asset_balance::BalanceMetadata};
 
 use crate::{
     address::TronAddress,
@@ -72,12 +72,32 @@ impl<C: Client> ChainBalances for TronProvider<C> {
     async fn get_balance_assets(&self, address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
         Ok(Some(self.get_indexer_accounts(&address).await?.into_iter().next().map(TronGridMapper::map_asset_balances).unwrap_or_default()))
     }
+
+    async fn get_balance_changes(&self, address: String, limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        self.get_indexer_balance_changes(&address, limit).await
+    }
 }
 
 #[async_trait]
 impl<C: Client> TronAccountProvider for TronGridClient<C> {
     async fn get_accounts_by_address(&self, address: &str) -> Result<Vec<TronGridAccount>, Box<dyn Error + Send + Sync>> {
         Ok(self.get_accounts(address).await?.data)
+    }
+
+    async fn get_balance_changes_by_address(&self, address: &str, limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        let (accounts, transactions, token_transactions, internal_transactions) = futures::try_join!(
+            self.get_accounts_by_address(address),
+            self.get_transactions(address, limit),
+            self.get_trc20_transactions(address, limit),
+            self.get_internal_transactions(address, limit),
+        )?;
+        if [transactions.len(), token_transactions.len(), internal_transactions.len()].into_iter().any(|count| count >= limit) {
+            return Err(format!("Tron address has {limit} or more transactions").into());
+        }
+        let Some(account) = accounts.into_iter().next() else {
+            return Ok(Vec::new());
+        };
+        Ok(TronGridMapper::map_balance_changes(address, account, transactions, token_transactions, internal_transactions))
     }
 }
 
@@ -111,6 +131,41 @@ mod tests {
         let requests = requests.lock().unwrap();
         assert_eq!(requests.len(), 1);
         assert!(requests[0].contains(MULTICALL3_CONTRACT));
+    }
+
+    #[tokio::test]
+    async fn test_get_balance_changes() {
+        let provider = || {
+            TronProvider::mock(|path| {
+                Ok(match path {
+                    path if path.contains("/internal-transactions") => include_bytes!("../../testdata/balance_changes_internal_transactions.json").to_vec(),
+                    path if path.contains("/transactions/trc20") => include_bytes!("../../testdata/balance_changes_token_transactions.json").to_vec(),
+                    path if path.contains("/transactions") => include_bytes!("../../testdata/balance_changes_transactions.json").to_vec(),
+                    _ => include_bytes!("../../testdata/balance_changes_account.json").to_vec(),
+                })
+            })
+        };
+        let address = "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM".to_string();
+        let coin = |value, timestamp| AssetBalanceChange::mock(Chain::Tron.as_asset_id(), value, timestamp);
+        let usdt = |value, timestamp| AssetBalanceChange::mock(AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID), value, timestamp);
+
+        let mut changes = provider().get_balance_changes(address.clone(), 100).await.unwrap();
+        changes.sort_by_key(|change| (change.asset_id.token_id.is_some(), change.created_at));
+
+        assert_eq!(
+            changes,
+            vec![
+                coin(100_000_000, 1_700_000_000),
+                coin(-31_100_000, 1_700_000_100),
+                coin(-5_000_000, 1_700_000_200),
+                coin(-10_000_000, 1_700_000_300),
+                coin(2_500_000, 1_700_000_500),
+                usdt(7_000_000, 1_700_000_050),
+                usdt(-2_000_000, 1_700_000_300),
+            ],
+            "a failed call costs its fee, staking moves nothing, and a token whose changes miss its balance is left out"
+        );
+        assert!(provider().get_balance_changes(address, 5).await.is_err(), "a history that is cut off is refused");
     }
 
     #[tokio::test]
@@ -199,6 +254,19 @@ mod chain_integration_tests {
         assert!(metadata.bandwidth_available <= metadata.bandwidth_total);
         assert!(metadata.energy_available <= metadata.energy_total);
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_tron_get_balance_changes() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let client = create_test_client();
+
+        for address in ["TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb", "TJoSEwEqt7cT3TUwmEoUYnYs5cZR3xSukM", TEST_ADDRESS] {
+            let totals = AssetBalanceChange::totals(&client.get_balance_changes(address.to_string(), 10_000).await?);
+
+            assert!(totals.contains_key(&Chain::Tron.as_asset_id()), "{address}");
+            assert!(totals.contains_key(&AssetId::from_token(Chain::Tron, TEST_USDT_TOKEN_ID)), "{address}");
+        }
         Ok(())
     }
 

@@ -6,18 +6,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
 @Serializable
-data class TransactionSwapReferralFee (
+data class TransactionAssetValue (
 	val assetId: AssetId,
 	val value: String
 )
 
 @Serializable
 data class TransactionSwapMetadata (
-	val fromAsset: AssetId,
-	val fromValue: String,
-	val toAsset: AssetId,
-	val toValue: String,
+	val from: TransactionAssetValue,
+	val to: TransactionAssetValue,
 	val provider: String? = null,
-	val referralFee: TransactionSwapReferralFee? = null
+	val referralFee: TransactionAssetValue? = null
 )
 

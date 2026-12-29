@@ -96,6 +96,7 @@ public final class GemPerpetualServiceMock: GemPerpetualServiceProtocol, @unchec
     public var connectionGate: (@Sendable (Gemstone.Wallet) async -> Void)?
     public private(set) var connectionCount = 0
     public var depositTargetValue: Gemstone.GemPerpetualDepositTarget = .selectAsset
+    public var balanceHeaderValue: Gemstone.GemValueHeader = .mock()
     private var updatedAt: Int64?
 
     public init(marketsUpdatedAt: Int64? = nil) {
@@ -140,6 +141,10 @@ public final class GemPerpetualServiceMock: GemPerpetualServiceProtocol, @unchec
 
     private func syncCurrentPositions() async throws {
         syncPositionsCount += 1
+    }
+
+    public func balanceHeader(wallet _: Gemstone.Wallet, balance _: Gemstone.PerpetualBalance?) -> Gemstone.GemValueHeader {
+        balanceHeaderValue
     }
 
     public func depositTarget() async throws -> Gemstone.GemPerpetualDepositTarget {
@@ -245,7 +250,7 @@ public final class GemPerpetualDetailsServiceMock: GemPerpetualDetailsServicePro
         return try positionRequestResult.get()
     }
 
-    public func details(perpetual _: Gemstone.Perpetual, asset _: Gemstone.Asset, positions _: [Gemstone.PerpetualPosition], associatedAssets _: [Gemstone.Asset]) -> GemPerpetualDetails {
+    public func details(walletId _: Gemstone.WalletId, perpetual _: Gemstone.Perpetual, asset _: Gemstone.Asset, positions _: [Gemstone.PerpetualPosition], associatedAssets _: [Gemstone.Asset]) -> GemPerpetualDetails {
         detailsValue
     }
 

@@ -168,12 +168,12 @@ impl ScanClient {
                 ScanType::Asset => has_token_assets,
             })
             .collect::<Vec<_>>();
-        let scan_types = pipe_list(&scan_types);
+        let scan_types = comma_list(&scan_types);
         let providers = ScanProvider::all()
             .into_iter()
             .filter(|provider| result.checks.iter().any(|check| check.provider == *provider) || result.detections.iter().any(|detection| detection.provider == *provider))
             .collect::<Vec<_>>();
-        let scan_providers = pipe_list(&providers);
+        let scan_providers = comma_list(&providers);
         let website_host = website_host(payload);
         let target = if payload.target.address.is_empty() {
             website_host.clone().unwrap_or_default()
@@ -193,7 +193,7 @@ impl ScanClient {
             origin_asset_id = payload.origin.asset_id,
             target_asset_id = payload.target.asset_id,
             website_host = website_host.as_deref().unwrap_or_default(),
-            cached_safe = pipe_list(&result.safe)
+            cached_safe = comma_list(&result.safe)
         );
         for detection in &result.detections {
             info_with_fields!(
@@ -222,6 +222,6 @@ impl ScanClient {
     }
 }
 
-fn pipe_list<T: AsRef<str>>(items: &[T]) -> String {
-    format!("|{}|", items.iter().map(AsRef::as_ref).collect::<Vec<_>>().join("|"))
+fn comma_list<T: AsRef<str>>(items: &[T]) -> String {
+    items.iter().map(AsRef::as_ref).collect::<Vec<_>>().join(",")
 }

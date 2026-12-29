@@ -21,13 +21,13 @@ pub struct NodesStatusClient {
     client: Client,
 }
 
-impl Default for NodesStatusClient {
-    fn default() -> Self {
-        Self { client: gem_reqwest::reqwest_client() }
-    }
-}
-
 impl NodesStatusClient {
+    pub(crate) fn new(user_agent: &str) -> Result<Self, reqwest::Error> {
+        Ok(Self {
+            client: gem_reqwest::builder().user_agent(user_agent).build()?,
+        })
+    }
+
     pub async fn get_nodes_status(&self, chain: Chain) -> Vec<NodeStatusResult> {
         join_all(NodeRegion::all().into_iter().map(|region| {
             let client = self.client.clone();

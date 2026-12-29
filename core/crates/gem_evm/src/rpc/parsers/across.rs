@@ -88,7 +88,7 @@ mod tests {
         parsers::ProtocolParsers,
     };
     use primitives::{
-        Chain, DateTime, SwapProvider, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
+        Chain, DateTime, SwapProvider, TransactionAssetValue, TransactionState, TransactionSwapMetadata, TransactionType,
         asset_constants::{BASE_USDC_ASSET_ID, BASE_USDC_TOKEN_ID, ETHEREUM_USDC_ASSET_ID, POLYGON_USDC_ASSET_ID, POLYGON_USDC_TOKEN_ID},
         contract_constants::POLYGON_ACROSS_SPOKE_POOL_CONTRACT,
         decode_hex,
@@ -108,10 +108,10 @@ mod tests {
         assert_eq!(parsed.state, TransactionState::InTransit);
         assert_eq!(parsed.from, "0x2A49C84B7173e21f9116B2798735f87531526b36");
         assert_eq!(parsed.to, "0x133243d447026345c2B368d7fFe435dbe3C566Eb");
-        assert_eq!(metadata.from_asset, POLYGON_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.from_value, BigUint::from(10500000u64));
-        assert_eq!(metadata.to_asset, BASE_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.to_value, BigUint::from(10500000u64));
+        assert_eq!(metadata.from.asset_id, POLYGON_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.from.value, BigUint::from(10500000u64));
+        assert_eq!(metadata.to.asset_id, BASE_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.to.value, BigUint::from(10500000u64));
         assert_eq!(metadata.provider, Some(SwapProvider::Across.as_ref().to_string()));
         assert_eq!(metadata.referral_fee, None);
 
@@ -136,13 +136,13 @@ mod tests {
         let parsed = ProtocolParsers::map_transaction(&Chain::Arc, &transaction, &receipt, DateTime::default()).unwrap();
         let metadata = parsed.swap_metadata().unwrap();
 
-        assert_eq!(metadata.from_asset, Chain::Arc.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(5_000_000_000_000_000_000u64));
-        assert_eq!(metadata.to_asset, ETHEREUM_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.to_value, BigUint::from(4_959_437u64));
+        assert_eq!(metadata.from.asset_id, Chain::Arc.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(5_000_000_000_000_000_000u64));
+        assert_eq!(metadata.to.asset_id, ETHEREUM_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.to.value, BigUint::from(4_959_437u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: ETHEREUM_USDC_ASSET_ID.clone(),
                 value: BigUint::from(24921u64),
             })
@@ -188,7 +188,7 @@ mod tests {
             ..Transaction::mock()
         };
         let reverted = TransactionReceipt {
-            status: "0x0".to_string(),
+            status: Some("0x0".to_string()),
             ..TransactionReceipt::mock()
         };
         let parsed = ProtocolParsers::map_transaction(&Chain::Polygon, &transaction, &reverted, DateTime::default()).unwrap();

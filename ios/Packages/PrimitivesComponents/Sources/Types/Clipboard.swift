@@ -12,6 +12,7 @@ public enum Clipboard {
         UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: value]], options: pasteboardOptions(expirationTime: expirationTime))
     }
 
+    @MainActor
     public static func paste() -> String? {
         guard let string = UIPasteboard.general.string else {
             UINotificationFeedbackGenerator().notificationOccurred(.error)

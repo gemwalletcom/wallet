@@ -138,6 +138,9 @@ pub enum ConfigKey {
     PriceMissingPublishLimit,
     PriceUpdateBatchSize,
 
+    BalanceChangesBatchSize,
+    BalanceChangesRequestLimit,
+
     AssetsSpamMarkers,
     AssetsFraudulentAssets,
     AssetsFetchAddressMaxCount,
@@ -160,6 +163,7 @@ pub enum ConfigKey {
     FiatTrendingLookback,
     FiatTrendingLimit,
     FiatTransactionPendingTimeout,
+    FiatQuoteTimeout,
 
     NftAssetIdsCacheDuration,
 
@@ -187,6 +191,8 @@ pub enum ConfigKey {
     DeviceStreamHistoryLimit,
     DeviceStreamPricesLimit,
     DeviceStreamPricesInterval,
+    DeviceStreamTransactionsLimit,
+    DeviceStreamTransactionsInterval,
     DeviceStreamPingInterval,
     DeviceStreamMissedPongsLimit,
     DeviceStreamMaxMessageBytes,
@@ -366,6 +372,8 @@ impl ConfigKey {
             Self::PriceMissingPublishInterval => "1h",
             Self::PriceMissingPublishLimit => "1",
             Self::PriceUpdateBatchSize => "1000",
+            Self::BalanceChangesBatchSize => "1000",
+            Self::BalanceChangesRequestLimit => "10000",
             Self::AssetsSpamMarkers => r#"["www.", "t.me/", "gg/"]"#,
             Self::AssetsFraudulentAssets => r#"[{"name":"Tether","symbols":["USDT"]},{"name":"Tether USD","symbols":["USDT","$USD₮"]},{"name":"USD Coin","symbols":["USDC"]}]"#,
             Self::AssetsFetchAddressMaxCount => "100",
@@ -387,6 +395,7 @@ impl ConfigKey {
             Self::FiatTrendingLookback => "30d",
             Self::FiatTrendingLimit => "30",
             Self::FiatTransactionPendingTimeout => "1d",
+            Self::FiatQuoteTimeout => "3s",
             Self::NftAssetIdsCacheDuration => "5m",
             Self::AccessTokenExpirationMargin => "60s",
             Self::SupportImageMinBytes => "512",
@@ -413,6 +422,8 @@ impl ConfigKey {
             Self::DeviceStreamHistoryLimit => "25",
             Self::DeviceStreamPricesLimit => "1000",
             Self::DeviceStreamPricesInterval => "5s",
+            Self::DeviceStreamTransactionsLimit => "0",
+            Self::DeviceStreamTransactionsInterval => "1s",
             Self::DeviceStreamPingInterval => "30s",
             Self::DeviceStreamMissedPongsLimit => "2",
             Self::DeviceStreamMaxMessageBytes => "524288",

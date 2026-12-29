@@ -7,44 +7,33 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.modules.SerializersModule
-import uniffi.gemstone.FfiConverter
-import uniffi.gemstone.FfiConverterTypeGemAmountRequest
-import uniffi.gemstone.FfiConverterTypeGemPaymentRecipient
-import uniffi.gemstone.FfiConverterTypeGemRecipient
-import uniffi.gemstone.FfiConverterTypeGemTransferData
-import uniffi.gemstone.FfiConverterTypePaymentLink
 import uniffi.gemstone.GemAmountRequest
+import uniffi.gemstone.GemNavigationRecord
 import uniffi.gemstone.GemPaymentRecipient
-import uniffi.gemstone.GemRecipient
 import uniffi.gemstone.GemTransferData
 import uniffi.gemstone.PaymentLink
-import java.nio.ByteBuffer
+import uniffi.gemstone.decodeNavigationRecord
+import uniffi.gemstone.encodeNavigationRecord
 import java.util.Base64
 
-class GemRecordSerializer<T : Any>(private val converter: FfiConverter<T, *>, name: String) : KSerializer<T> {
+class GemRecordSerializer<T : Any>(name: String, private val wrap: (T) -> GemNavigationRecord, private val unwrap: (GemNavigationRecord) -> T?) : KSerializer<T> {
 
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(name, PrimitiveKind.STRING)
 
     override fun serialize(encoder: Encoder, value: T) {
-        val buffer = ByteBuffer.allocate(converter.allocationSize(value).toInt())
-        converter.write(value, buffer)
-        encoder.encodeString(Base64.getEncoder().encodeToString(buffer.array().copyOf(buffer.position())))
+        encoder.encodeString(Base64.getEncoder().encodeToString(encodeNavigationRecord(wrap(value))))
     }
 
-    override fun deserialize(decoder: Decoder): T {
-        val buffer = ByteBuffer.wrap(Base64.getDecoder().decode(decoder.decodeString()))
-        val value = converter.read(buffer)
-        require(!buffer.hasRemaining()) { "${descriptor.serialName} payload has trailing bytes" }
-        return value
-    }
+    override fun deserialize(decoder: Decoder): T =
+        requireNotNull(unwrap(decodeNavigationRecord(Base64.getDecoder().decode(decoder.decodeString())))) { "${descriptor.serialName} payload holds another record" }
 }
 
-inline fun <reified T : Any> gemRecordSerializer(converter: FfiConverter<T, *>): GemRecordSerializer<T> = GemRecordSerializer(converter, T::class.java.simpleName)
+inline fun <reified T : Any> gemRecordSerializer(noinline wrap: (T) -> GemNavigationRecord, noinline unwrap: (GemNavigationRecord) -> T?): GemRecordSerializer<T> =
+    GemRecordSerializer(T::class.java.simpleName, wrap, unwrap)
 
 val gemRecordSerializers = SerializersModule {
-    contextual(GemRecipient::class, gemRecordSerializer(FfiConverterTypeGemRecipient))
-    contextual(GemPaymentRecipient::class, gemRecordSerializer(FfiConverterTypeGemPaymentRecipient))
-    contextual(GemAmountRequest::class, gemRecordSerializer(FfiConverterTypeGemAmountRequest))
-    contextual(GemTransferData::class, gemRecordSerializer(FfiConverterTypeGemTransferData))
-    contextual(PaymentLink::class, gemRecordSerializer(FfiConverterTypePaymentLink))
+    contextual(GemAmountRequest::class, gemRecordSerializer(GemNavigationRecord::AmountRequest) { (it as? GemNavigationRecord.AmountRequest)?.request })
+    contextual(GemPaymentRecipient::class, gemRecordSerializer(GemNavigationRecord::PaymentRecipient) { (it as? GemNavigationRecord.PaymentRecipient)?.payment })
+    contextual(PaymentLink::class, gemRecordSerializer(GemNavigationRecord::PaymentLink) { (it as? GemNavigationRecord.PaymentLink)?.link })
+    contextual(GemTransferData::class, gemRecordSerializer(GemNavigationRecord::TransferData) { (it as? GemNavigationRecord.TransferData)?.data })
 }

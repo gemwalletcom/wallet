@@ -24,6 +24,7 @@ mod swap_vault_address;
 mod throttle;
 
 pub use access_token::AccessTokenCacherClient;
+pub use address_status::AddressStatusCacher;
 pub use asset_catalog::AssetCatalogCacher;
 pub use chart_candles::ChartCandlesCacher;
 pub use check_schedule::CheckScheduleCacher;

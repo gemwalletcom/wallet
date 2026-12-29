@@ -38,6 +38,7 @@ import uniffi.gemstone.GemPushResult
 import uniffi.gemstone.GemSupportServiceInterface
 import uniffi.gemstone.emptyState
 import uniffi.gemstone.listPhase
+import java.time.ZoneId
 import javax.inject.Inject
 
 @HiltViewModel
@@ -84,6 +85,7 @@ class SupportChatViewModel @Inject constructor(
     fun load() = viewModelScope.launch(ioDispatcher) {
         val shown = messages.first()
         loadState.update { supportService.refresh(shown.map { it.toGem() }) }
+        supportService.updateContact(ZoneId.systemDefault().id)
     }
 
     fun sendMessage() {

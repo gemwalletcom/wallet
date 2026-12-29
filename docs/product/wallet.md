@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|
 | Several banners apply | the wallet and asset screens show at most one, the most important; closing it brings up the next | |
 | The wallet's key no longer has full control of a network account | a non-dismissible warning; actions for the affected account are unavailable | the wallet must refuse transactions it cannot authorize |
-| An imported wallet becomes the current wallet | its accounts are checked for full control once; a failed check is retried each time the wallet becomes current, until one succeeds; a created wallet is never checked | a created wallet's key is new, so no one else controls its accounts; the server keeps an account it found controlled by another key for a year, and looks up a fully controlled account again on every check |
+| An imported wallet becomes the current wallet | its accounts are checked for full control once; a failed check is retried each time the wallet becomes current, until one succeeds; a created wallet is never checked | a created wallet's key is new, so no one else controls its accounts; the server keeps an account's status for a day, and when a check finds that it changed, every device with that account checks again |
 | The wallet is watch-only | a notice instead of buttons, on the wallet and asset screens and in an empty transaction list; a link to receive, buy, sell or swap opens nothing and a payment link says it is not supported; no account-control warning | it holds no key that could lose control |
 | The asset is a native coin | it is titled by its network | |
 | The wallet has no address on a network | none of that network's assets are listed | a network without an address has nothing to send, receive or refresh |

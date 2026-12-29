@@ -52,6 +52,7 @@ pub enum TransactionLoadMetadata {
         block_hash: String,
         references: Vec<String>,
         is_destination_address_exist: Option<bool>,
+        missing_token_accounts: Vec<String>,
     },
     Ton {
         sender_token_address: Option<String>,
@@ -299,6 +300,13 @@ impl TransactionLoadMetadata {
         }
     }
 
+    pub fn get_solana_missing_token_accounts(&self) -> Result<&[String], Box<dyn std::error::Error + Send + Sync>> {
+        match self {
+            TransactionLoadMetadata::Solana { missing_token_accounts, .. } => Ok(missing_token_accounts),
+            _ => Err("Solana missing token accounts not available for this metadata type".into()),
+        }
+    }
+
     pub fn get_message_bytes(&self) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         match self {
             TransactionLoadMetadata::Sui { message_bytes, .. } => Ok(message_bytes.clone()),
@@ -378,6 +386,7 @@ mod tests {
             block_hash: "block_hash".into(),
             references: vec![],
             is_destination_address_exist: Some(false),
+            missing_token_accounts: vec![],
         };
         assert_eq!(metadata.get_solana_token_program_id().unwrap(), Some(SolanaTokenProgramId::Token2022));
         assert!(!metadata.get_is_destination_address_exist().unwrap());

@@ -6,6 +6,10 @@ use serde::Deserialize;
 use serde_serializers::duration;
 use url::{ParseError, Url};
 
+mod variables;
+
+pub use variables::expand_variables;
+
 #[derive(Debug, Deserialize, Clone)]
 pub struct Settings {
     pub dynode: URL,
@@ -87,7 +91,6 @@ pub struct Fiat {
     pub banxa: Banxa,
     pub paybis: Paybis,
     pub flashnet: Flashnet,
-    pub fonbnk: Fonbnk,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -165,14 +168,6 @@ pub struct Mercuryo {
 pub struct Flashnet {
     pub url: String,
     pub key: Key,
-    pub webhook: SecretKeySettings,
-}
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct Fonbnk {
-    pub url: String,
-    pub key: Key,
-    pub widget: UrlSecretKeySettings,
     pub webhook: SecretKeySettings,
 }
 
@@ -360,6 +355,7 @@ pub struct Daemon {
     pub service: String,
     pub bind: String,
     pub shutdown: Timeout,
+    pub signer: SecretKeySettings,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -395,7 +391,6 @@ pub struct Auth {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Pusher {
-    pub enabled: bool,
     pub url: String,
     pub ios: PusherIOS,
 }
@@ -510,13 +505,6 @@ pub struct Okx {
 
 #[cfg(any(test, debug_assertions))]
 pub mod testkit;
-
-pub fn service_user_agent(service: &str, sub_service: Option<&str>) -> String {
-    match sub_service {
-        Some(sub) => format!("{}_{}", service, sub),
-        None => service.to_string(),
-    }
-}
 
 #[cfg(test)]
 mod tests {

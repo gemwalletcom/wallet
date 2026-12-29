@@ -40,4 +40,8 @@ public struct AssetImage: Sendable, Equatable {
             chainPlaceholder: .none,
         )
     }
+
+    public func with(chainPlaceholder: Image?) -> AssetImage {
+        AssetImage(type: type, imageURL: imageURL, placeholder: placeholder, chainPlaceholder: chainPlaceholder)
+    }
 }

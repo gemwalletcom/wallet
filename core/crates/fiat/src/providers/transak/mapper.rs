@@ -211,7 +211,7 @@ mod tests {
     use crate::providers::transak::models::{AssetNetwork, Data, FiatCurrency, Response, TransakOrderResponse};
     use num_bigint::BigUint;
     use primitives::asset_constants::APTOS_USDT_ASSET_ID;
-    use primitives::{Asset as PrimitiveAsset, AssetId, Chain, FiatAssetSymbol, FiatFailureReason, FiatProvider, FiatQuote, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+    use primitives::{Asset as PrimitiveAsset, AssetId, Chain, DeviceLocale, FiatAssetSymbol, FiatFailureReason, FiatProvider, FiatQuote, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 
     #[test]
     fn test_map_asset() {
@@ -292,7 +292,7 @@ mod tests {
             wallet_address: "0x123".to_string(),
             ip_address: "192.0.2.1".to_string(),
             country_code: "US".to_string(),
-            locale: "en".to_string(),
+            locale: DeviceLocale::EN,
         };
         let quote = TransakQuote {
             quote_id: "provider_quote_id".to_string(),

@@ -10,8 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorInfo
-import com.gemwallet.android.features.transfer.viewmodels.confirm.models.ConfirmErrorUIModel
+import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorItem
+import com.gemwallet.android.features.transfer.presents.confirm.components.ConfirmErrorSheets
 import com.gemwallet.android.testkit.mockGemInfoTopic
 import com.gemwallet.android.ui.components.InfoSheetEntity
 import com.gemwallet.android.ui.components.infoSheet
@@ -29,21 +29,17 @@ class ConfirmErrorInfoTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val problem = ConfirmErrorUIModel(
-        text = "Error",
-        sheet = GemConfirmErrorInfo(sheet = GemConfirmErrorSheet.Malicious, asset = null, title = "", description = GemInfoDescription.MaliciousTransaction, acquire = null),
-    )
+    private val info = GemConfirmErrorInfo(sheet = GemConfirmErrorSheet.Malicious, asset = null, title = "", description = GemInfoDescription.MaliciousTransaction, acquire = null)
     private val sheet = mockGemInfoTopic().infoSheet()
-    private var error by mutableStateOf<ConfirmErrorUIModel?>(problem)
+    private var error by mutableStateOf<String?>("Error")
     private var presentedSheet by mutableStateOf<InfoSheetEntity?>(null)
 
     @Test
     fun openSheetStaysWhileARefreshReloadsTheSameProblem() {
         composeRule.setContent {
             WalletTheme {
-                ConfirmErrorInfo(
-                    error = error,
-                    onSelectError = { presentedSheet = sheet },
+                error?.let { ConfirmErrorItem(text = it, info = info, onSelectError = { presentedSheet = sheet }) }
+                ConfirmErrorSheets(
                     acquireRequest = null,
                     presentedSheet = presentedSheet,
                     onDismissBottomSheetInfo = { presentedSheet = null },
@@ -52,7 +48,7 @@ class ConfirmErrorInfoTest {
                 )
             }
         }
-        composeRule.onNodeWithText(problem.text).performClick()
+        composeRule.onNodeWithText("Error").performClick()
         val title = sheet.sheet.title.string(ApplicationProvider.getApplicationContext<Context>())
         composeRule.onNodeWithText(title).assertIsDisplayed()
 

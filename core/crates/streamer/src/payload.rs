@@ -1,4 +1,4 @@
-use primitives::{AssetId, Chain, ChainAddress, FiatProviderName, FiatWebhook, ListId, NFTAssetId, NotificationType, PriceData, PriceId, Transaction, TransactionId};
+use primitives::{AssetId, Chain, ChainAddress, FiatProviderName, FiatWebhook, ListId, NFTAssetId, NotificationType, PriceData, PriceId, Transaction, TransactionId, TransactionIdRequest};
 use push_notification::{FailedNotification, GorushNotification};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -106,7 +106,7 @@ pub struct FetchAssetsPayload {
 
 impl fmt::Display for FetchAssetsPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "asset_id={}", self.asset_id)
+        write!(f, "chain={}, asset_id={}", self.asset_id.chain.as_ref(), self.asset_id)
     }
 }
 
@@ -176,6 +176,22 @@ impl FetchBlocksPayload {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FetchTransactionsPayload {
+    Transaction(TransactionIdRequest),
+    Transactions(Vec<TransactionIdRequest>),
+}
+
+impl fmt::Display for FetchTransactionsPayload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Transaction(request) => write!(f, "{request}"),
+            Self::Transactions(requests) => write!(f, "transactions={}", requests.len()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FetchNFTAssetPayload {
     pub asset_id: NFTAssetId,
@@ -189,7 +205,7 @@ impl FetchNFTAssetPayload {
 
 impl fmt::Display for FetchNFTAssetPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "asset_id={}", self.asset_id)
+        write!(f, "chain={}, asset_id={}", self.asset_id.chain.as_ref(), self.asset_id)
     }
 }
 
@@ -271,8 +287,8 @@ impl fmt::Display for PricesPayload {
 
 #[cfg(test)]
 mod tests {
-    use super::{NotificationsPayload, TransactionsPayload, WalletStreamEvent, WalletStreamPayload};
-    use primitives::Chain;
+    use super::{FetchTransactionsPayload, NotificationsPayload, TransactionsPayload, WalletStreamEvent, WalletStreamPayload};
+    use primitives::{Chain, TransactionIdRequest};
     use push_notification::{GorushNotification, PushNotification, PushNotificationTypes};
 
     fn notification(device_id: usize) -> GorushNotification {
@@ -290,6 +306,24 @@ mod tests {
             chain: None,
             dry_run: None,
             sound: None,
+        }
+    }
+
+    #[test]
+    fn test_fetch_transactions_payload() {
+        let request = TransactionIdRequest::new(Chain::Tron, "abc".to_string(), None);
+
+        for (payload, json, display) in [
+            (FetchTransactionsPayload::Transaction(request.clone()), r#"{"chain":"tron","hash":"abc"}"#, "tron_abc"),
+            (
+                FetchTransactionsPayload::Transactions(vec![request.clone(), request]),
+                r#"[{"chain":"tron","hash":"abc"},{"chain":"tron","hash":"abc"}]"#,
+                "transactions=2",
+            ),
+        ] {
+            assert_eq!(serde_json::to_string(&payload).unwrap(), json);
+            assert_eq!(serde_json::from_str::<FetchTransactionsPayload>(json).unwrap(), payload);
+            assert_eq!(payload.to_string(), display);
         }
     }
 

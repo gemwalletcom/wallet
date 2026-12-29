@@ -620,7 +620,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(result.status, SwapStatus::Completed);
-        assert_eq!(result.metadata.unwrap().from_asset, AssetId::from_chain(Chain::Polkadot));
+        assert_eq!(result.metadata.unwrap().from.asset_id, AssetId::from_chain(Chain::Polkadot));
 
         assert_eq!(provider.get_swap_result(&SwapResultRequest::new(Chain::Polkadot, "0xunknown")).await.unwrap(), SwapResult::awaiting_deposit());
     }

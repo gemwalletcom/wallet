@@ -1,0 +1,13 @@
+{
+  "id": "3f8095409e9ea15da3202eb92cb8e6fc523f35e23df652ca2139337f1fff4ab1",
+  "blockNumber": 89129343,
+  "blockTimeStamp": 1798063011000,
+  "receipt": {
+    "energy_usage": 65969,
+    "energy_usage_total": 65969,
+    "net_usage": 345,
+    "result": "OUT_OF_ENERGY",
+    "energy_penalty_total": 25905
+  },
+  "result": "FAILED"
+}

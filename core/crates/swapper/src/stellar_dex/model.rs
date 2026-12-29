@@ -6,7 +6,7 @@ use gem_stellar::{
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetId, Chain, TransactionSwapReferralFee};
+use primitives::{AssetId, Chain, TransactionAssetValue};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -51,7 +51,7 @@ impl StellarRoute {
             destination_min: self.fee.minimum_output(self.output_value, request.options.slippage.bps),
             path: self.path.clone(),
             change_trust,
-            fee: (self.fee.value > 0).then(|| TransactionSwapReferralFee {
+            fee: (self.fee.value > 0).then(|| TransactionAssetValue {
                 asset_id: fee_asset,
                 value: BigUint::from(self.fee.value),
             }),
@@ -120,7 +120,7 @@ mod tests {
 
         assert_eq!(
             data.fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: xlm,
                 value: BigUint::from(29_190_000u32)
             })

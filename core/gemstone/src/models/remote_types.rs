@@ -2,7 +2,7 @@
 // Declared in core/bin/generate/remote_types.yml.
 
 use crate::models::custom_types::{DateTimeUtc, GemBigInt, GemBigUint, GemJsonValue};
-use primitives::{
+pub use primitives::{
     Account, AccountDataType, AddressName, AddressType, Appearance, ApplicationMetadata, ApplicationMetadataSource, ApprovalData, Asset, AssetAssociation, AssetAssociationType, AssetBalance, AssetBasic, AssetData, AssetFiatValue,
     AssetFull, AssetLink, AssetList, AssetMarket, AssetMetaData, AssetPrice, AssetProperties, AssetRank, AssetScore, AssetType, Balance, BalanceMetadata, Banner, BannerEvent, BannerState, BlockExplorerLink, CancelOrderData, Chain,
     ChainAsset, ChartCandleStick, ChartCandleUpdate, ChartDateValue, ChartPeriod, ChartValuePercentage, ConnectionComponent, ConnectionStatus, Contact, ContactAddress, ContactData, ContractCallData, CoreEmoji, CoreListItem,
@@ -16,9 +16,9 @@ use primitives::{
     RewardRedemptionOption, RewardRedemptionType, RewardStatus, Rewards, SimulationBalanceChange, SimulationHeader, SimulationPayloadField, SimulationPayloadFieldDisplay, SimulationPayloadFieldKind, SimulationPayloadValue,
     SimulationResult, SimulationSeverity, SimulationWarning, SimulationWarningApproval, SimulationWarningType, StakeProviderType, StakeType, SupportAgent, SupportMessage, SupportMessageImage, SupportMessageSender, SupportMessageStatus,
     SupportTyping, SupportTypingStatus, SwapData, SwapPriceImpact, SwapPriceImpactType, SwapProvider, SwapProviderData, SwapQuote, SwapQuoteData, SwapQuoteDataType, TPSLOrderData, TotalFiatValue, TpslType, Transaction,
-    TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransferDataExtra, TransferDataOutputAction, TransferDataOutputType,
-    VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource, WalletType,
-    YieldProvider,
+    TransactionDirection, TransactionExtended, TransactionInputType, TransactionListItem, TransactionState, TransactionType, TransactionUtxoInput, TransactionsFilter, TransactionsResponse, TransferDataExtra, TransferDataOutputAction,
+    TransferDataOutputType, VerificationStatus, Wallet, WalletAddressItem, WalletConnection, WalletConnectionSession, WalletConnectionSessionProposal, WalletConnectionState, WalletConnectionVerificationStatus, WalletListItem, WalletSource,
+    WalletType, YieldProvider,
 };
 use std::str::FromStr;
 
@@ -292,7 +292,6 @@ pub enum FiatProviderName {
     Banxa,
     Paybis,
     Flashnet,
-    Fonbnk,
 }
 
 #[uniffi::remote(Enum)]
@@ -418,8 +417,6 @@ pub enum PaymentType {
     Sepa,
     Ach,
     Wire,
-    MobileMoney,
-    BankTransfer,
 }
 
 #[uniffi::remote(Enum)]
@@ -1838,6 +1835,12 @@ pub struct TransactionsFilter {
     pub states: Vec<TransactionState>,
     pub asset_rank_greater_than: Option<i32>,
     pub created_from: Option<DateTimeUtc>,
+}
+
+#[uniffi::remote(Record)]
+pub struct TransactionsResponse {
+    pub transactions: Vec<Transaction>,
+    pub address_names: Vec<AddressName>,
 }
 
 #[uniffi::remote(Record)]

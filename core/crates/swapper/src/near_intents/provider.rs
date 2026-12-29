@@ -14,7 +14,7 @@ use gem_evm::address::ethereum_address_checksum;
 use num_bigint::BigUint;
 use num_traits::Zero;
 use primitives::{
-    AssetId, Chain, DateTime, HOUR, OptionStringExt, TransactionSwapMetadata, TransactionSwapReferralFee,
+    AssetId, Chain, DateTime, HOUR, OptionStringExt, TransactionAssetValue, TransactionSwapMetadata,
     swap::{NEAR_REFERRAL_ADDRESS, SwapFailureReason, SwapStatus},
 };
 use std::str::FromStr;
@@ -161,9 +161,9 @@ where
         Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::NearIntents).with_referral_fee(referral_fee))
     }
 
-    fn referral_fee(transaction: &SwapTransaction, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionSwapReferralFee> {
+    fn referral_fee(transaction: &SwapTransaction, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionAssetValue> {
         let app_fee = transaction.app_fees.iter().find(|app_fee| app_fee.recipient.eq_ignore_ascii_case(NEAR_REFERRAL_ADDRESS) && app_fee.fee > 0)?;
-        Some(TransactionSwapReferralFee {
+        Some(TransactionAssetValue {
             asset_id: from_asset.clone(),
             value: bps_of(from_value, app_fee.fee),
         })
@@ -351,7 +351,7 @@ mod tests {
 
         let awaiting_deposit = deposit_status(include_str!("testdata/status_polygon_usdc_to_litecoin_pending_deposit.json"));
         assert_eq!(awaiting_deposit.status, SwapStatus::AwaitingDeposit);
-        assert_eq!(awaiting_deposit.metadata.unwrap().to_asset, AssetId::from_chain(Chain::Litecoin));
+        assert_eq!(awaiting_deposit.metadata.unwrap().to.asset_id, AssetId::from_chain(Chain::Litecoin));
     }
 
     #[test]
@@ -439,13 +439,13 @@ mod tests {
     fn swap_result_referral_fee() {
         let metadata = status(include_str!("testdata/tx_status_polygon_usdc_to_litecoin.json")).metadata.unwrap();
 
-        assert_eq!(metadata.from_asset, POLYGON_USDC_ASSET_ID.clone());
-        assert_eq!(metadata.from_value, BigUint::from(70000000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_chain(Chain::Litecoin));
-        assert_eq!(metadata.to_value, BigUint::from(101438912u64));
+        assert_eq!(metadata.from.asset_id, POLYGON_USDC_ASSET_ID.clone());
+        assert_eq!(metadata.from.value, BigUint::from(70000000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_chain(Chain::Litecoin));
+        assert_eq!(metadata.to.value, BigUint::from(101438912u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: POLYGON_USDC_ASSET_ID.clone(),
                 value: BigUint::from(175000u64),
             })

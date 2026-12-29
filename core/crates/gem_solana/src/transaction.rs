@@ -1,15 +1,18 @@
 use gem_encoding::{decode_base58, decode_base64, encode_base64};
-use num_bigint::BigUint;
+use num_bigint::{BigInt, BigUint};
 use primitives::hex;
-use primitives::{AssetId, Chain, OptionStringExt, TransactionType};
+use primitives::{AssetId, Chain, OptionStringExt, SolanaTokenProgramId, TransactionType};
 
 use crate::models::SolanaInstruction;
 use crate::{
     AccountMeta, AddressLookupTableAccount, CompiledInstruction, Instruction, MAX_TRANSACTION_SIZE, Pubkey, TransactionBuilder, VersionedTransaction,
     instructions::{
         associated_token::is_create_account_data,
-        program_ids::{SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID, SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_MEMO_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, system_program},
-        system::{assigned_account_position, is_advance_nonce_account_data},
+        program_ids::{
+            SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID, SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_MEMO_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, associated_token_program, system_program,
+            token_2022_program, token_program,
+        },
+        system::{assigned_account_position, is_advance_nonce_account_data, transfer_lamports},
         token::{APPROVE_CHECKED_DISCRIMINANT, APPROVE_DISCRIMINANT, CLOSE_ACCOUNT_DISCRIMINANT},
     },
 };
@@ -53,6 +56,12 @@ pub struct SolanaTransfer {
     pub value: BigUint,
 }
 
+pub(crate) struct OpenedTokenAccount {
+    pub(crate) address: Pubkey,
+    pub(crate) rent: u64,
+    pub(crate) is_closed: bool,
+}
+
 impl VersionedTransactionExt for VersionedTransaction {
     fn account_keys_mut(&mut self) -> &mut [Pubkey] {
         &mut self.message_mut().account_keys
@@ -63,10 +72,8 @@ impl VersionedTransactionExt for VersionedTransaction {
     }
 
     fn memo(&self) -> Option<String> {
-        let account_keys = self.account_keys();
         self.instructions().iter().find_map(|instruction| {
-            let program = account_keys.get(instruction.program_id_index as usize)?;
-            if program.to_base58() != SOLANA_MEMO_PROGRAM_ID {
+            if self.instruction_program(instruction)?.to_base58() != SOLANA_MEMO_PROGRAM_ID {
                 return None;
             }
             String::from_utf8(instruction.data.clone()).ok().non_empty()
@@ -85,33 +92,30 @@ impl VersionedTransactionExt for VersionedTransaction {
     }
 
     fn uses_durable_nonce(&self) -> bool {
-        let account_keys = self.account_keys();
         self.instructions()
             .first()
-            .is_some_and(|instruction| account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && is_advance_nonce_account_data(&instruction.data))
+            .is_some_and(|instruction| self.instruction_program(instruction) == Some(&system_program()) && is_advance_nonce_account_data(&instruction.data))
     }
 
     fn assigns_account(&self, account: &Pubkey) -> bool {
-        let account_keys = self.account_keys();
-        self.instructions().iter().any(|instruction| {
-            account_keys.get(instruction.program_id_index as usize) == Some(&system_program()) && assigned_account_position(&instruction.data).and_then(|position| instruction_account(instruction, account_keys, position)) == Some(account)
-        })
+        self.instructions()
+            .iter()
+            .any(|instruction| self.instruction_program(instruction) == Some(&system_program()) && assigned_account_position(&instruction.data).and_then(|position| self.instruction_account(instruction, position)) == Some(account))
     }
 
     fn token_approvals(&self, owner: &Pubkey) -> Vec<TokenApproval> {
-        self.instructions().iter().filter_map(|instruction| token_approval(instruction, self.account_keys(), owner)).collect()
+        self.instructions().iter().filter_map(|instruction| token_approval(self, instruction, owner)).collect()
     }
 }
 
 fn decode_transfer(transaction: &VersionedTransaction, signer: Option<&Pubkey>) -> Option<SolanaTransfer> {
-    let account_keys = transaction.account_keys();
     let mut transfer = None;
 
     for instruction in transaction.instructions() {
-        let program = account_keys.get(instruction.program_id_index as usize)?.to_base58();
+        let program = transaction.instruction_program(instruction)?.to_base58();
         let decoded = match program.as_str() {
-            SOLANA_SYSTEM_PROGRAM_ID => Some(system_transfer(instruction, account_keys, signer)?),
-            SOLANA_TOKEN_PROGRAM_ID | SOLANA_TOKEN_2022_PROGRAM_ID => Some(token_transfer(transaction, instruction, account_keys, signer)?),
+            SOLANA_SYSTEM_PROGRAM_ID => Some(system_transfer(transaction, instruction, signer)?),
+            SOLANA_TOKEN_PROGRAM_ID | SOLANA_TOKEN_2022_PROGRAM_ID => Some(token_transfer(transaction, instruction, signer)?),
             SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID | SOLANA_MEMO_PROGRAM_ID | SOLANA_COMPUTE_BUDGET_PROGRAM_ID => None,
             _ => return None,
         };
@@ -132,11 +136,11 @@ fn authorized(account: &Pubkey, signer: Option<&Pubkey>) -> bool {
     }
 }
 
-fn system_transfer(instruction: &CompiledInstruction, account_keys: &[Pubkey], signer: Option<&Pubkey>) -> Option<SolanaTransfer> {
+fn system_transfer(transaction: &VersionedTransaction, instruction: &CompiledInstruction, signer: Option<&Pubkey>) -> Option<SolanaTransfer> {
     let data: &[u8; 12] = instruction.data.as_slice().try_into().ok()?;
     (data[..4] == 2u32.to_le_bytes()).then_some(())?;
-    authorized(instruction_account(instruction, account_keys, 0)?, signer).then_some(())?;
-    let recipient = instruction_account(instruction, account_keys, 1)?;
+    authorized(transaction.instruction_account(instruction, 0)?, signer).then_some(())?;
+    let recipient = transaction.instruction_account(instruction, 1)?;
     Some(SolanaTransfer {
         asset_id: AssetId::from_chain(Chain::Solana),
         recipient: recipient.to_base58(),
@@ -144,12 +148,12 @@ fn system_transfer(instruction: &CompiledInstruction, account_keys: &[Pubkey], s
     })
 }
 
-fn token_transfer(transaction: &VersionedTransaction, instruction: &CompiledInstruction, account_keys: &[Pubkey], signer: Option<&Pubkey>) -> Option<SolanaTransfer> {
+fn token_transfer(transaction: &VersionedTransaction, instruction: &CompiledInstruction, signer: Option<&Pubkey>) -> Option<SolanaTransfer> {
     let data: &[u8; 10] = instruction.data.as_slice().try_into().ok()?;
     (data[0] == 12).then_some(())?;
-    authorized(instruction_account(instruction, account_keys, 3)?, signer).then_some(())?;
-    let mint = instruction_account(instruction, account_keys, 1)?;
-    let token_account = instruction_account(instruction, account_keys, 2)?;
+    authorized(transaction.instruction_account(instruction, 3)?, signer).then_some(())?;
+    let mint = transaction.instruction_account(instruction, 1)?;
+    let token_account = transaction.instruction_account(instruction, 2)?;
     let recipient = associated_token_owner(transaction, token_account).unwrap_or(token_account);
     Some(SolanaTransfer {
         asset_id: AssetId::from_token(Chain::Solana, &mint.to_base58()),
@@ -158,13 +162,12 @@ fn token_transfer(transaction: &VersionedTransaction, instruction: &CompiledInst
     })
 }
 
-fn token_approval(instruction: &CompiledInstruction, account_keys: &[Pubkey], owner: &Pubkey) -> Option<TokenApproval> {
-    let program = account_keys.get(instruction.program_id_index as usize)?.to_base58();
-    if ![SOLANA_TOKEN_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID].contains(&program.as_str()) {
+fn token_approval(transaction: &VersionedTransaction, instruction: &CompiledInstruction, owner: &Pubkey) -> Option<TokenApproval> {
+    if ![token_program(), token_2022_program()].contains(transaction.instruction_program(instruction)?) {
         return None;
     }
     let (discriminant, amount) = instruction.data.split_first()?;
-    let account = |position: usize| instruction_account(instruction, account_keys, position).copied();
+    let account = |position: usize| transaction.instruction_account(instruction, position).copied();
     let (mint, spender, approver) = match *discriminant {
         APPROVE_DISCRIMINANT => (None, account(1), account(2)),
         APPROVE_CHECKED_DISCRIMINANT => (account(1), account(2), account(3)),
@@ -179,29 +182,49 @@ fn token_approval(instruction: &CompiledInstruction, account_keys: &[Pubkey], ow
     })
 }
 
-pub(crate) fn opens_and_closes(transaction: &VersionedTransaction, token_account: &Pubkey) -> bool {
-    let account_keys = transaction.account_keys();
-    associated_token_owner(transaction, token_account).is_some()
-        && transaction.instructions().iter().any(|instruction| {
-            account_keys.get(instruction.program_id_index as usize).is_some_and(|program| program.to_base58() == SOLANA_TOKEN_PROGRAM_ID)
-                && instruction.data == [CLOSE_ACCOUNT_DISCRIMINANT]
-                && instruction_account(instruction, account_keys, 0) == Some(token_account)
+pub(crate) fn opened_token_accounts(transaction: &VersionedTransaction) -> Vec<OpenedTokenAccount> {
+    transaction
+        .instructions()
+        .iter()
+        .filter_map(|instruction| {
+            let address = *opened_token_account(transaction, instruction)?;
+            let token_program = match transaction.instruction_account(instruction, 5) {
+                Some(program) if *program == token_program() => SolanaTokenProgramId::Token,
+                _ => SolanaTokenProgramId::Token2022,
+            };
+            Some(OpenedTokenAccount {
+                address,
+                rent: token_program.account_rent(),
+                is_closed: transaction.instructions().iter().any(|instruction| closed_token_account(transaction, instruction) == Some(&address)),
+            })
         })
+        .collect()
+}
+
+pub(crate) fn transferred_lamports(transaction: &VersionedTransaction) -> BigInt {
+    transaction
+        .instructions()
+        .iter()
+        .take_while(|instruction| closed_token_account(transaction, instruction).is_none())
+        .filter(|instruction| transaction.instruction_program(instruction) == Some(&system_program()))
+        .filter_map(|instruction| transfer_lamports(&instruction.data))
+        .map(BigInt::from)
+        .sum()
 }
 
 fn associated_token_owner<'a>(transaction: &'a VersionedTransaction, token_account: &Pubkey) -> Option<&'a Pubkey> {
-    let account_keys = transaction.account_keys();
-    transaction.instructions().iter().find_map(|instruction| {
-        let program = account_keys.get(instruction.program_id_index as usize)?;
-        if program.to_base58() != SOLANA_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID || !is_create_account_data(&instruction.data) || instruction_account(instruction, account_keys, 1)? != token_account {
-            return None;
-        }
-        instruction_account(instruction, account_keys, 2)
-    })
+    let instruction = transaction.instructions().iter().find(|instruction| opened_token_account(transaction, instruction) == Some(token_account))?;
+    transaction.instruction_account(instruction, 2)
 }
 
-fn instruction_account<'a>(instruction: &CompiledInstruction, account_keys: &'a [Pubkey], position: usize) -> Option<&'a Pubkey> {
-    account_keys.get(*instruction.accounts.get(position)? as usize)
+fn opened_token_account<'a>(transaction: &'a VersionedTransaction, instruction: &CompiledInstruction) -> Option<&'a Pubkey> {
+    let program = transaction.instruction_program(instruction)?;
+    (*program == associated_token_program() && is_create_account_data(&instruction.data)).then(|| transaction.instruction_account(instruction, 1))?
+}
+
+fn closed_token_account<'a>(transaction: &'a VersionedTransaction, instruction: &CompiledInstruction) -> Option<&'a Pubkey> {
+    let program = transaction.instruction_program(instruction)?;
+    ([token_program(), token_2022_program()].contains(program) && instruction.data == [CLOSE_ACCOUNT_DISCRIMINANT]).then(|| transaction.instruction_account(instruction, 0))?
 }
 
 pub fn try_decode_transaction(transaction_base64: &str) -> Option<VersionedTransaction> {
@@ -303,7 +326,6 @@ pub fn decode_instructions<D: InstructionDataDecoder>(instructions: Vec<SolanaIn
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instructions::program_ids::token_program;
     use crate::testkit::{mock_transaction, mock_transaction_with_accounts};
     #[cfg(feature = "signer")]
     use crate::{signer::testkit::SINGLE_SIG_TX, testkit::mock_legacy_transaction};

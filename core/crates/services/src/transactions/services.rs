@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use cacher::CacherClient;
 use config_keys::ConfigKey;
+use gem_reqwest::{Service, service_user_agent};
 use primitives::{Chain, SwapProvider};
-use settings::service_user_agent;
 use streamer::{StreamProducer, StreamProducerQueue};
 use swapper::swapper::GemSwapper;
 
@@ -86,8 +86,9 @@ impl Services {
             self.chain_providers_for(chain, user_agent),
             self.swapper(),
             Arc::new(stream_producer),
-            self.cacher().await?,
             self.transactions_repository(),
+            self.subscription_lookup(),
+            StoreTransactionsConsumerConfig::read(&self.config()).await?,
         ))
     }
 
@@ -132,7 +133,7 @@ impl Services {
         let cacher = self.cacher().await?;
         let stream_producer: Arc<dyn StreamProducerQueue> = Arc::new(stream_producer);
         let pending_config = PendingTransactionsUpdaterConfig::from_config(&config).await?;
-        let providers = Arc::new(self.chain_providers(&service_user_agent("daemon", Some("transactions"))));
+        let providers = Arc::new(self.chain_providers(&service_user_agent(Service::Daemon, Some("transactions"))));
         let swapper = self.swapper();
         let in_transit_updater = InTransitUpdater::new(
             repository.clone(),

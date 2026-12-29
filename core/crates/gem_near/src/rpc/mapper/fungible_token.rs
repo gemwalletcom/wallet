@@ -1,15 +1,17 @@
 use std::error::Error;
 
+use gem_encoding::decode_base64;
 use num_bigint::BigUint;
-use primitives::transaction_metadata_types::TransactionAssetTransfer;
+use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetValue};
 use primitives::{AssetId, Chain};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_serializers::deserialize_biguint_from_str;
 
 use crate::{
-    constants::{EVENT_JSON_PREFIX, FUNGIBLE_TOKEN_TRANSFER_EVENT, NEP_141_STANDARD},
-    models::Outcome,
+    address::is_valid_account_id,
+    constants::{EVENT_JSON_PREFIX, FUNGIBLE_TOKEN_TRANSFER_EVENT, FUNGIBLE_TOKEN_TRANSFER_METHODS, NEP_141_STANDARD},
+    models::{BroadcastTransaction, Outcome, TransactionAction},
 };
 
 #[derive(Debug, Deserialize)]
@@ -27,6 +29,33 @@ struct FungibleTokenTransfer {
     amount: BigUint,
 }
 
+#[derive(Debug, Deserialize)]
+struct FungibleTokenTransferCall {
+    receiver_id: String,
+    amount: String,
+}
+
+pub(super) fn map_requested_fungible_token_transfers(transaction: &BroadcastTransaction) -> Vec<TransactionAssetTransfer> {
+    TransactionAssetTransfer::combine(transaction.actions.iter().filter_map(|action| {
+        let call = parse_fungible_token_transfer_call(action)?;
+        Some(TransactionAssetTransfer {
+            asset: TransactionAssetValue::new(AssetId::from_token(Chain::Near, &transaction.receiver_id), call.amount.parse::<u128>().ok()?.into()),
+            from: transaction.signer_id.clone(),
+            to: call.receiver_id,
+        })
+    }))
+}
+
+fn parse_fungible_token_transfer_call(action: &TransactionAction) -> Option<FungibleTokenTransferCall> {
+    match action {
+        TransactionAction::FunctionCall { function_call } if FUNGIBLE_TOKEN_TRANSFER_METHODS.contains(&function_call.method_name.as_str()) => {
+            let call: FungibleTokenTransferCall = serde_json::from_slice(&decode_base64(&function_call.args).ok()?).ok()?;
+            is_valid_account_id(&call.receiver_id).then_some(call)
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn map_fungible_token_transfers(receipts: &[Outcome]) -> Result<Vec<TransactionAssetTransfer>, Box<dyn Error + Send + Sync>> {
     let mut asset_transfers = Vec::<TransactionAssetTransfer>::new();
     for receipt in receipts {
@@ -35,15 +64,14 @@ pub(super) fn map_fungible_token_transfers(receipts: &[Outcome]) -> Result<Vec<T
                 continue;
             };
             let contract = receipt.executor_id.as_deref().ok_or("missing NEAR receipt executor id")?;
-            if !crate::address::is_valid_account_id(contract) {
+            if !is_valid_account_id(contract) {
                 return Err(format!("invalid NEP-141 contract id: {contract}").into());
             }
             let asset_id = AssetId::from_token(Chain::Near, contract);
             asset_transfers.extend(transfers.into_iter().map(|transfer| TransactionAssetTransfer {
-                asset_id: asset_id.clone(),
+                asset: TransactionAssetValue::new(asset_id.clone(), transfer.amount),
                 from: transfer.old_owner_id,
                 to: transfer.new_owner_id,
-                value: transfer.amount,
             }));
         }
     }
@@ -88,6 +116,6 @@ mod tests {
         let transfers = map_fungible_token_transfers(&[receipt]).unwrap();
 
         assert_eq!(transfers.len(), 1);
-        assert_eq!(transfers[0].value, BigUint::from(5u32));
+        assert_eq!(transfers[0].asset.value, BigUint::from(5u32));
     }
 }

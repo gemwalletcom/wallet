@@ -17,7 +17,9 @@ use crate::{
     fees::{SOLANA_FEE_MINTS, on_chain_referral_fees},
 };
 
-const MAX_ACCOUNTS: u8 = 64;
+const MAX_ACCOUNTS: u8 = 40;
+const TRANSACTION_VERSION: u8 = 0;
+
 #[derive(Debug)]
 pub struct Jupiter<C, R>
 where
@@ -112,6 +114,7 @@ where
             platform_fee_bps: referral_fee.bps,
             fee_account,
             max_accounts: MAX_ACCOUNTS,
+            transaction_version: TRANSACTION_VERSION,
         };
         let build = self.http_client.get_build(&build_request).await?;
         let to_value = build.out_amount.parse::<BigUint>().map_err(SwapperError::compute_quote_error)?;

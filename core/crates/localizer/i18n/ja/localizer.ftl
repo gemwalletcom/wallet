@@ -84,3 +84,4 @@ notification_action_freeze = 凍結
 notification_action_unfreeze = 凍結解除
 notification_action_smart_contract = スマートコントラクト
 notification_transaction_failed_title = ❌ {$action}：失敗
+notification_transaction_refunded_title = ↩️ {$action}：返金済み

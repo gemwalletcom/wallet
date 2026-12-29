@@ -43,6 +43,8 @@ The backend checks the body hash on every signed request, including requests wit
 
 Both schemes live in the shared `gem_auth` crate, used by the client and the backend; the device key never crosses the FFI boundary ([Keystore v4](KEYSTORE_V4.md)). Backend side: [device authentication](../core/apps/api/src/auth/device/middleware.rs), [HTTP message signature](../core/crates/gem_auth/src/http_signature.rs), [`Gem` header](../core/crates/gem_auth/src/device_signature.rs), [request guards](../core/apps/api/src/auth/device/guards/mod.rs).
 
+A monitor that cannot sign for itself asks `daemon device_signer`, which signs with the test device key in `DAEMON_SIGNER_KEY_SECRET`. `POST /sign?method=&path=&wallet_id=`, with the request's body, returns the signed headers to send, for `/v1/devices/*` only. It signs whatever it is asked, so only the monitor may reach it.
+
 ## Device key storage
 
 Core owns the device key pair. `GemDeviceKeyService` reads the Ed25519 private key through `GemSecureStore` under `device_private_key`, with the public key beside it under `device_public_key`, generates the pair on the first read of an installation, and keeps it in memory for the process. The apps provide the store and never derive, sign with, or copy the key themselves.
@@ -95,7 +97,7 @@ Code: [iOS device platform](../ios/Packages/GemstoneServices/Sources/Device/Devi
 
 ## WebSocket stream
 
-`wss://api.gemwallet.com/v1/devices/stream`, authenticated once at upgrade with the signature headers above, carries price, balance, transaction, price-alert, NFT, perpetual, in-app-notification, fiat-transaction, wallet-configuration and support updates. It runs as its own service (`api websocket_stream`); reconnects replay at most `DeviceStreamHistoryLimit` (default 25) missed events, and price updates are batched every 5 seconds.
+`wss://api.gemwallet.com/v1/devices/stream`, authenticated once at upgrade with the signature headers above, carries price, balance, transaction, price-alert, NFT, perpetual, in-app-notification, fiat-transaction, wallet-configuration and support updates. It runs as its own service (`api websocket_stream`); reconnects replay at most `DeviceStreamHistoryLimit` (default 25) missed events, and price updates are batched every `DeviceStreamPricesInterval` (default 5 seconds). A wallet's first transaction event goes out at once; the ones that follow within `DeviceStreamTransactionsInterval` (default 1 second) are merged into one, and what a closing connection has not sent is kept for the next one. The service reads these settings when it starts.
 
 Client messages are `{"type": ..., "data": {"assets": [...]}}` with the type `subscribePrices` (the first request on every connection, answered with current USD prices and fiat rates), `addPrices` (prices for the expanded set, no rates), `unsubscribePrices` and `getPrices` (once). `subscribeRealtimePrices` and `unsubscribeRealtimePrices` are still accepted and ignored.
 
@@ -105,10 +107,10 @@ Server events, defined by `StreamEvent`:
 |---|---|
 | `prices` | prices and optional fiat rates |
 | `balances` | wallet and affected asset ids |
-| `transactions` | wallet, transaction ids and affected asset ids (no separate balance event follows) |
+| `transactions` | wallet, transaction ids and affected asset ids (no separate balance event follows), and `details` with the transactions themselves when there are at most `DeviceStreamTransactionsLimit` (default 0, ids only) |
 | `priceAlerts` | affected asset ids |
 | `nft`, `perpetual`, `fiatTransaction` | affected wallet id |
-| `walletConfiguration` | wallet id whose configuration must be refreshed |
+| `walletConfiguration` | wallet id whose configuration must be refreshed, sent when a check finds that an account's status changed |
 | `inAppNotification` | wallet id and notification |
 | `support` | support-stream event |
 
@@ -119,7 +121,7 @@ How the apps drive it:
 - Both apps use `GemStreamService` for connection preparation, session eligibility, device synchronization, reconnect resets and event application in the current currency; native observers own foreground and session observation, socket I/O, cancellation and ordered forwarding. Session changes while backgrounded cannot open a connection, and a wallet change finishes the previous observer before opening its replacement.
 - Wallet setup and asset enable or disable rebuild the price subscription from the stored enabled assets; nothing calls `POST /v1/prices`. Extra requests from asset details and swaps are retained across reconnects and cleared on a wallet switch.
 - Subscription changes are serialized; a failed send keeps the assets pending, and each new connection resets the sent state before resubscribing.
-- Events are applied in order, rates before later prices. `GemStreamService::decode_event` applies only local effects (prices, rates, notifications, support); the network follow-up for balance, transaction, NFT, perpetual, price-alert and fiat events runs through `GemStreamService::sync`, started outside the socket loop so applying a replayed backlog never delays the price snapshot; the server sends the backlog first.
+- Events are applied in order, rates before later prices. `GemStreamService::decode_event` applies only local effects (prices, rates, notifications, support); the network follow-up for balance, transaction, NFT, perpetual, price-alert and fiat events runs through `GemStreamService::sync`, started outside the socket loop so applying a replayed backlog never delays the price snapshot; the server sends the backlog first. A transaction event with `details` is stored as it came; one without them makes the app load the wallet's transactions.
 
 The server pings every 30 seconds and closes a connection that leaves two pings unanswered; on shutdown it sends a close frame before draining. Backend: [stream loop](../core/apps/api/src/stream/client.rs), [message handling](../core/apps/api/src/stream/observer.rs), [message types](../core/crates/primitives/src/stream.rs), [price payload](../core/crates/primitives/src/websocket.rs).
 

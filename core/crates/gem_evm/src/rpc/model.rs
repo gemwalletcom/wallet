@@ -10,6 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_serializers::{bigint_from_hex_str, deserialize_biguint_from_hex_str, deserialize_biguint_from_option_hex_str, deserialize_u64_from_str, deserialize_u64_from_str_or_int};
 use std::{borrow::Cow, collections::HashMap, str::FromStr};
 
+use crate::constants::TRANSFER_GAS_LIMIT;
+
+const STATUS_SUCCESS: &str = "0x1";
+const STATUS_REVERTED: &str = "0x0";
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Block {
@@ -32,6 +37,8 @@ pub struct Transaction {
     pub from: String,
     #[serde(deserialize_with = "deserialize_u64_from_str_or_int")]
     pub gas: u64,
+    #[serde(default, deserialize_with = "deserialize_biguint_from_option_hex_str")]
+    pub gas_price: Option<BigUint>,
     pub hash: String,
     #[serde(default)]
     pub input: String,
@@ -56,12 +63,13 @@ pub(crate) struct TransactionCall {
 pub struct TransactionReceipt {
     #[serde(deserialize_with = "deserialize_biguint_from_hex_str")]
     pub gas_used: BigUint,
-    #[serde(deserialize_with = "deserialize_biguint_from_hex_str")]
-    pub effective_gas_price: BigUint,
+    #[serde(default, deserialize_with = "deserialize_biguint_from_option_hex_str")]
+    pub effective_gas_price: Option<BigUint>,
     #[serde(default, deserialize_with = "deserialize_biguint_from_option_hex_str")]
     pub l1_fee: Option<BigUint>,
     pub logs: Vec<Log>,
-    pub status: String,
+    #[serde(default)]
+    pub status: Option<String>,
     pub block_hash: String,
     #[serde(default, deserialize_with = "deserialize_u64_from_str")]
     pub block_number: u64,
@@ -80,6 +88,19 @@ impl TransactionReceipt {
         })
     }
 
+    pub fn with_missing_fields(&self, transaction: &Transaction) -> Cow<'_, Self> {
+        if self.status.is_some() && self.effective_gas_price.is_some() {
+            return Cow::Borrowed(self);
+        }
+        let ran_out_of_gas = transaction.gas > TRANSFER_GAS_LIMIT && self.gas_used == BigUint::from(transaction.gas) && self.logs.is_empty();
+        let status = if ran_out_of_gas { STATUS_REVERTED } else { STATUS_SUCCESS };
+        Cow::Owned(Self {
+            status: self.status.clone().or_else(|| Some(status.to_string())),
+            effective_gas_price: self.effective_gas_price.clone().or_else(|| transaction.gas_price.clone()),
+            ..self.clone()
+        })
+    }
+
     fn system_log_address(chain: Chain) -> Option<&'static str> {
         match chain {
             Chain::Arc => Some(ARC_SYSTEM_LOG_ADDRESS),
@@ -89,7 +110,7 @@ impl TransactionReceipt {
     }
 
     pub fn get_fee(&self) -> BigUint {
-        let fee = self.gas_used.clone() * self.effective_gas_price.clone();
+        let fee = self.gas_used.clone() * self.effective_gas_price.clone().unwrap_or_default();
         if let Some(l1_fee) = self.l1_fee.clone() {
             return fee + l1_fee;
         }
@@ -105,9 +126,9 @@ impl TransactionReceipt {
             return TransactionState::Pending;
         }
 
-        match self.status.as_str() {
-            "0x1" => TransactionState::Confirmed,
-            "0x0" => TransactionState::Reverted,
+        match self.status.as_deref() {
+            Some(STATUS_SUCCESS) => TransactionState::Confirmed,
+            Some(STATUS_REVERTED) => TransactionState::Reverted,
             _ => TransactionState::Pending,
         }
     }

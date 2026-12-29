@@ -38,13 +38,13 @@ public struct PerpetualScene: View {
                 case let .position(rows):
                     if let positionRow = details.positionRow {
                         Section {
-                            positionContent(positionRow, rows: rows)
+                            positionContent(positionRow, rows: rows, allowsActions: details.allowsActions)
                         } header: {
                             Text(section.title)
                         }
                     }
                 case let .info(buttons, rows):
-                    buttonsSection(buttons)
+                    buttonsSection(buttons, isEnabled: details.allowsActions)
                     Section(header: Text(section.title)) {
                         ForEach(rows, id: \.self) { row in
                             GemListRowView(row: row, onInfo: model.onInfo)
@@ -104,7 +104,7 @@ public struct PerpetualScene: View {
         .onChange(of: scenePhase, model.onScenePhaseChange)
     }
 
-    private func buttonsSection(_ buttons: [GemPerpetualButtonRow]) -> some View {
+    private func buttonsSection(_ buttons: [GemPerpetualButtonRow], isEnabled: Bool) -> some View {
         Section {
             HStack(spacing: Spacing.medium) {
                 ForEach(buttons, id: \.button) { row in
@@ -114,11 +114,13 @@ public struct PerpetualScene: View {
                         .accessibilityIdentifier("\(row.button)_button")
                 }
             }
+            .opacity(isEnabled ? 1 : .medium)
+            .disabled(!isEnabled)
         }
     }
 
     @ViewBuilder
-    private func positionContent(_ row: GemPerpetualPositionRow, rows: [GemPerpetualPositionDetail]) -> some View {
+    private func positionContent(_ row: GemPerpetualPositionRow, rows: [GemPerpetualPositionDetail], allowsActions: Bool) -> some View {
         ListAssetItemView(row: row.row)
 
         ForEach(rows, id: \.kind) { detail in
@@ -126,12 +128,12 @@ public struct PerpetualScene: View {
             case .pnl:
                 GemListRowView(row: detail.row)
                     .numericTransition(for: detail.row)
-            case .autoclose:
+            case .autoclose where allowsActions:
                 NavigationCustomLink(
                     with: GemListRowView(row: detail.row, onInfo: model.onInfo),
                     action: model.onSelectAutoclose,
                 )
-            case .size, .entryPrice, .liquidationPrice, .margin, .fundingPayments:
+            case .autoclose, .size, .entryPrice, .liquidationPrice, .margin, .fundingPayments:
                 GemListRowView(row: detail.row, onInfo: model.onInfo)
             }
         }

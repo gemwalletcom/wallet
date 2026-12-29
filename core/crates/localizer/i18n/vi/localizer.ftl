@@ -84,3 +84,4 @@ notification_action_freeze = Đóng băng
 notification_action_unfreeze = Giải phóng
 notification_action_smart_contract = Hợp đồng thông minh
 notification_transaction_failed_title = ❌ {$action}: Thất bại
+notification_transaction_refunded_title = ↩️ {$action}: Đã hoàn tiền

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use cacher::RateLimitCacher;
 use config_keys::RateLimitKey;
-use primitives::{DateTime, Device, Platform, RequestError, SupportAction, SupportMessage, SupportMessageInput};
+use primitives::{DateTime, Device, Platform, RequestError, SupportAction, SupportContact, SupportMessage, SupportMessageInput};
 use storage::DeviceRecord;
 
 use super::chatwoot::ChatwootClient;
@@ -59,14 +59,14 @@ impl SupportApiClient {
         .await
     }
 
-    pub async fn update_contact(&self, device_id: i32, device: &Device) -> Result<(), Box<dyn Error + Send + Sync>> {
+    pub async fn update_contact(&self, device_id: i32, device: &Device, country: Option<String>, contact: Option<SupportContact>) -> Result<(), Box<dyn Error + Send + Sync>> {
         let Some(session) = self.get_session(device_id).await? else {
             return Ok(());
         };
         let chatwoot = self.chatwoot(device.platform);
-        let session = match chatwoot.update_contact(&session, device).await? {
+        let session = match chatwoot.update_contact(&session, device, country.clone(), contact.clone()).await? {
             Some(session) => session,
-            None => chatwoot.create_session(device).await?,
+            None => chatwoot.create_session(device, country, contact).await?,
         };
         self.set_session(device_id, &session).await?;
         Ok(())
@@ -98,7 +98,7 @@ impl SupportApiClient {
     }
 
     async fn create_session(&self, chatwoot: &ChatwootClient, device: &DeviceRecord) -> Result<ChatwootSession, Box<dyn Error + Send + Sync>> {
-        let session = chatwoot.create_session(&device.device).await?;
+        let session = chatwoot.create_session(&device.device, None, None).await?;
         self.set_session(device.id, &session).await?;
         Ok(session)
     }

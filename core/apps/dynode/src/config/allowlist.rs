@@ -87,6 +87,16 @@ mod tests {
     }
 
     #[test]
+    fn test_refuses_jsonrpc_outside_the_root_path() {
+        let body = Bytes::from_static(br#"{"jsonrpc":"2.0","method":"eth_call","params":[],"id":1}"#);
+        let request = |path: &str| RequestType::from_request("POST", path.to_string(), body.clone());
+
+        assert_eq!(route(&AllowlistConfig::mock(), &request("/")).as_deref(), Ok(RPC_ROUTE));
+        assert_eq!(route(&AllowlistConfig::mock(), &request("/admin")), Err(Refusal::Path));
+        assert_eq!(route(&AllowlistConfig::mock(), &request("/?key=value")), Err(Refusal::Path));
+    }
+
+    #[test]
     fn test_allows_jsonrpc_batch_only_when_all_methods_allowed() {
         let config = AllowlistConfig::mock();
         let allowed = RequestType::from_request(

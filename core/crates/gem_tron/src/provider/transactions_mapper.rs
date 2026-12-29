@@ -1,12 +1,16 @@
 use alloy_primitives::{Address, U256};
 use chain_primitives::{BalanceDiff, SwapMapper};
-use gem_evm::contracts::{IOkxDexRouter, ISunSwapReferralVault, OkxCommission};
+use gem_evm::{
+    abi::SolCallBounded,
+    contracts::{IERC20, IOkxDexRouter, ISunSwapReferralVault, OkxCommission},
+    u256::u256_to_biguint,
+};
 use num_bigint::BigUint;
 use primitives::{
-    Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionSwapReferralFee, TransactionType,
+    Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionAssetValue, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
     chain::Chain,
     contract_constants::{EVM_NATIVE_TOKEN_ADDRESS, TRON_SUNSWAP_REFERRAL_VAULT_CONTRACT, TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT},
-    hex::decode_hex_utf8,
+    hex::{self, decode_hex_utf8},
     stake_type::Resource,
     swap::TRON_REFERRAL_ADDRESS,
 };
@@ -46,7 +50,7 @@ fn swap_provider(contract: Option<&str>, logs: &[TronLog]) -> Option<SwapProvide
     logs.iter().any(|log| log.decode_event::<IOkxDexRouter::OrderRecord>().is_some()).then_some(SwapProvider::Okx)
 }
 
-fn referral_fee(chain: Chain, owner: &TronAddress, logs: &[TronLog]) -> Option<TransactionSwapReferralFee> {
+fn referral_fee(chain: Chain, owner: &TronAddress, logs: &[TronLog]) -> Option<TransactionAssetValue> {
     let referral = TronAddress::from_hex_or_base58(TRON_REFERRAL_ADDRESS)?;
     if *owner == referral {
         return None;
@@ -54,7 +58,7 @@ fn referral_fee(chain: Chain, owner: &TronAddress, logs: &[TronLog]) -> Option<T
     okx_referral_fee(chain, &referral, logs).or_else(|| sunswap_referral_fee(chain, &referral, logs))
 }
 
-fn okx_referral_fee(chain: Chain, referral: &TronAddress, logs: &[TronLog]) -> Option<TransactionSwapReferralFee> {
+fn okx_referral_fee(chain: Chain, referral: &TronAddress, logs: &[TronLog]) -> Option<TransactionAssetValue> {
     let native_token = Address::from_str(EVM_NATIVE_TOKEN_ADDRESS).ok()?;
     logs.iter().find_map(|log| {
         let commission = log
@@ -65,7 +69,7 @@ fn okx_referral_fee(chain: Chain, referral: &TronAddress, logs: &[TronLog]) -> O
     })
 }
 
-fn sunswap_referral_fee(chain: Chain, referral: &TronAddress, logs: &[TronLog]) -> Option<TransactionSwapReferralFee> {
+fn sunswap_referral_fee(chain: Chain, referral: &TronAddress, logs: &[TronLog]) -> Option<TransactionAssetValue> {
     let vault = TronAddress::from_hex_or_base58(TRON_SUNSWAP_REFERRAL_VAULT_CONTRACT)?;
     logs.iter().filter(|log| log.address == Some(vault)).find_map(|log| {
         let allocation = log.decode_event::<ISunSwapReferralVault::ReferralAllocated>()?;
@@ -73,8 +77,8 @@ fn sunswap_referral_fee(chain: Chain, referral: &TronAddress, logs: &[TronLog]) 
     })
 }
 
-fn referral_fee_value(chain: Chain, token: Address, native_token: Address, amount: U256) -> TransactionSwapReferralFee {
-    TransactionSwapReferralFee {
+fn referral_fee_value(chain: Chain, token: Address, native_token: Address, amount: U256) -> TransactionAssetValue {
+    TransactionAssetValue {
         asset_id: match token == native_token {
             true => chain.as_asset_id(),
             false => AssetId::from_token(chain, &TronAddress::from(token).encode()),
@@ -198,19 +202,31 @@ impl TransactionContext {
 
         Some(Transaction {
             contract: contract_value.contract_address.clone(),
-            ..self.build_transaction(swap.from_asset.clone(), self.from.clone(), self.from.clone(), TransactionType::Swap, swap.from_value.clone(), serde_json::to_value(&swap).ok())
+            ..self.build_transaction(
+                swap.from.asset_id.clone(),
+                self.from.clone(),
+                self.from.clone(),
+                TransactionType::Swap,
+                swap.from.value.clone(),
+                serde_json::to_value(&swap).ok(),
+            )
         })
     }
 
     fn map_token_transfer(&self, contract_value: &ContractParameterValue, logs: &[TronLog]) -> Option<Transaction> {
-        if logs.len() != 1 {
-            return None;
-        }
-
-        let (_, from, to, value) = decode_token_transfer(logs.first()?)?;
         let asset_id = AssetId::from_token(self.chain, contract_value.contract_address.as_ref()?);
+        let (from, to, value) = if self.state.is_failed() {
+            let call = IERC20::transferCall::abi_decode_bounded(&hex::decode(contract_value.data.as_deref()?).ok()?).ok()?;
+            (self.from.clone(), TronAddress::from(call.to), u256_to_biguint(&call.value))
+        } else {
+            let [log] = logs else {
+                return None;
+            };
+            let (_, from, to, value) = decode_token_transfer(log)?;
+            (from.encode(), to, value)
+        };
 
-        Some(self.build_transaction(asset_id, from.encode(), to.encode(), TransactionType::Transfer, value, None))
+        Some(self.build_transaction(asset_id, from, to.encode(), TransactionType::Transfer, value, None))
     }
 
     fn map_contract_call(&self, contract_value: &ContractParameterValue) -> Option<Transaction> {
@@ -266,7 +282,7 @@ impl TransactionContext {
     }
 }
 
-fn map_transaction_state(contract_ret: &str) -> TransactionState {
+pub(crate) fn map_transaction_state(contract_ret: &str) -> TransactionState {
     if contract_ret == "SUCCESS" { TransactionState::Confirmed } else { TransactionState::Failed }
 }
 
@@ -436,13 +452,13 @@ mod tests {
 
         assert_eq!(transaction.transaction_type, TransactionType::Swap);
         assert_eq!(metadata.provider, Some(SwapProvider::Okx.as_ref().to_string()));
-        assert_eq!(metadata.from_asset, Chain::Tron.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(220000000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"));
-        assert_eq!(metadata.to_value, BigUint::from(72857124u64));
+        assert_eq!(metadata.from.asset_id, Chain::Tron.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(220000000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_token(Chain::Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"));
+        assert_eq!(metadata.to.value, BigUint::from(72857124u64));
         assert_eq!(
             metadata.referral_fee,
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::Tron.as_asset_id(),
                 value: BigUint::from(1540000u64),
             })
@@ -460,14 +476,14 @@ mod tests {
 
         assert_eq!(transaction.transaction_type, TransactionType::Swap);
         assert_eq!(metadata.provider, Some(SwapProvider::SunswapV3.as_ref().to_string()));
-        assert_eq!(metadata.from_asset, Chain::Tron.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(23_000_000u64));
-        assert_eq!(metadata.to_asset, AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID));
-        assert_eq!(metadata.to_value, BigUint::from(7_617_087u64));
+        assert_eq!(metadata.from.asset_id, Chain::Tron.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(23_000_000u64));
+        assert_eq!(metadata.to.asset_id, AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID));
+        assert_eq!(metadata.to.value, BigUint::from(7_617_087u64));
         assert_eq!(metadata.referral_fee, None);
         assert_eq!(
             sunswap_referral_fee(Chain::Tron, &TronAddress::from_hex("df76f8a341abe1a06627eb01f7b0b4520ecb2c10").unwrap(), &logs),
-            Some(TransactionSwapReferralFee {
+            Some(TransactionAssetValue {
                 asset_id: Chain::Tron.as_asset_id(),
                 value: BigUint::from(34_500u64),
             })
@@ -497,6 +513,29 @@ mod tests {
         assert_eq!(transaction.value, BigUint::from(25000000u64));
         assert_eq!(transaction.fee, BigUint::from(1000u64));
         assert_eq!(transaction.fee_asset_id, Chain::Tron.as_asset_id());
+    }
+
+    #[test]
+    fn test_map_transaction_failed_token_transfer() {
+        let transaction: TronTransaction = serde_json::from_str(include_str!("../../testdata/transaction_token_transfer_failed.json")).unwrap();
+        let receipt: TransactionReceiptData = serde_json::from_str(include_str!("../../testdata/transaction_token_transfer_failed_receipt.json")).unwrap();
+
+        let transaction = map_transaction(Chain::Tron, transaction, receipt).unwrap();
+
+        assert_eq!(transaction.hash(), "3f8095409e9ea15da3202eb92cb8e6fc523f35e23df652ca2139337f1fff4ab1");
+        assert_eq!(transaction.state, TransactionState::Failed);
+        assert_eq!(transaction.asset_id, AssetId::from_token(Chain::Tron, TRON_USDT_TOKEN_ID));
+        assert_eq!(transaction.transaction_type, TransactionType::Transfer);
+        assert_eq!(transaction.from, "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH");
+        assert_eq!(transaction.to, "TK4RfsFkEGmYB8obTLBZpiSY8G2ZnoxtUt");
+        assert_eq!(transaction.value, BigUint::from(25000000u64));
+
+        let mut prefixed_recipient: TronTransaction = serde_json::from_str(include_str!("../../testdata/transaction_token_transfer.json")).unwrap();
+        prefixed_recipient.ret[0].contract_ret = "OUT_OF_ENERGY".to_string();
+        let transaction = map_transaction(Chain::Tron, prefixed_recipient, TransactionReceiptData::mock_with_result("OUT_OF_ENERGY")).unwrap();
+
+        assert_eq!(transaction.transaction_type, TransactionType::Transfer);
+        assert_eq!(transaction.to, TronAddress::from_hex("416e2cf2878020b966786f01ab45ea1fcef6880092").unwrap().encode());
     }
 
     #[test]
@@ -586,16 +625,16 @@ mod tests {
         assert_eq!(transaction.value, BigUint::from(1000000u64));
         let output_token = TronAddress::from_hex("4e4bee11cea0070f957b98fd8cf4138ef3295e0e").unwrap().encode();
         let metadata = transaction.swap_metadata().unwrap();
-        assert_eq!(metadata.from_asset, Chain::Tron.as_asset_id());
-        assert_eq!(metadata.from_value, BigUint::from(1000000u64));
+        assert_eq!(metadata.from.asset_id, Chain::Tron.as_asset_id());
+        assert_eq!(metadata.from.value, BigUint::from(1000000u64));
         assert_eq!(
-            metadata.to_asset,
+            metadata.to.asset_id,
             AssetId {
                 chain: Chain::Tron,
                 token_id: Some(output_token)
             }
         );
-        assert_eq!(metadata.to_value, BigUint::from(329114u64));
+        assert_eq!(metadata.to.value, BigUint::from(329114u64));
     }
 
     #[test]
@@ -620,10 +659,10 @@ mod tests {
 
         let metadata = transaction.swap_metadata().unwrap();
         let usdt = TronAddress::from_hex("41a614f803b6fd780986a42c78ec9c7f77e6ded13c").unwrap().encode();
-        assert_eq!(metadata.from_asset, AssetId { chain: Chain::Tron, token_id: Some(usdt) });
-        assert_eq!(metadata.from_value, BigUint::from(25000000u64));
-        assert_eq!(metadata.to_asset, Chain::Tron.as_asset_id());
-        assert_eq!(metadata.to_value, BigUint::from(900000u64));
+        assert_eq!(metadata.from.asset_id, AssetId { chain: Chain::Tron, token_id: Some(usdt) });
+        assert_eq!(metadata.from.value, BigUint::from(25000000u64));
+        assert_eq!(metadata.to.asset_id, Chain::Tron.as_asset_id());
+        assert_eq!(metadata.to.value, BigUint::from(900000u64));
     }
 
     #[test]

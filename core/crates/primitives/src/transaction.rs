@@ -274,12 +274,12 @@ impl Transaction {
             && let Some((wallet, swap)) = Self::asset_swap(&transfers, addresses)
         {
             return Some(Self {
-                asset_id: swap.from_asset.clone(),
+                asset_id: swap.from.asset_id.clone(),
                 direction: TransactionDirection::SelfTransfer,
                 from: wallet.clone(),
                 to: wallet,
                 transaction_type: TransactionType::Swap,
-                value: swap.from_value.clone(),
+                value: swap.from.value.clone(),
                 metadata: serde_json::to_value(swap).ok(),
                 ..self.clone()
             });
@@ -287,28 +287,28 @@ impl Transaction {
         let (transfer, metadata) = TransactionAssetTransfersMetadata::first_with_metadata(transfers)?;
 
         Some(Self {
-            asset_id: transfer.asset_id,
+            asset_id: transfer.asset.asset_id,
             direction: TransactionDirection::from_parties(&transfer.from, &transfer.to, addresses),
             from: transfer.from,
             to: transfer.to,
             transaction_type: TransactionType::Transfer,
-            value: transfer.value,
+            value: transfer.asset.value,
             metadata,
             ..self.clone()
         })
     }
 
     fn moving_value(transfers: Vec<TransactionAssetTransfer>) -> Vec<TransactionAssetTransfer> {
-        let moves_value = transfers.iter().any(|transfer| transfer.value != BigUint::ZERO);
-        transfers.into_iter().filter(|transfer| !moves_value || transfer.value != BigUint::ZERO).collect()
+        let moves_value = transfers.iter().any(|transfer| transfer.asset.value != BigUint::ZERO);
+        transfers.into_iter().filter(|transfer| !moves_value || transfer.asset.value != BigUint::ZERO).collect()
     }
 
     fn asset_swap(transfers: &[TransactionAssetTransfer], addresses: &[String]) -> Option<(String, TransactionSwapMetadata)> {
         let legs = |direction: TransactionDirection| transfers.iter().filter(|transfer| TransactionDirection::from_parties(&transfer.from, &transfer.to, addresses) == direction).collect::<Vec<_>>();
         match (legs(TransactionDirection::Outgoing).as_slice(), legs(TransactionDirection::Incoming).as_slice()) {
-            ([sent], [received]) if sent.asset_id != received.asset_id => Some((
+            ([sent], [received]) if sent.asset.asset_id != received.asset.asset_id => Some((
                 sent.from.clone(),
-                TransactionSwapMetadata::from_provider_id(sent.asset_id.clone(), sent.value.clone(), received.asset_id.clone(), received.value.clone(), None),
+                TransactionSwapMetadata::from_provider_id(sent.asset.asset_id.clone(), sent.asset.value.clone(), received.asset.asset_id.clone(), received.asset.value.clone(), None),
             )),
             _ => None,
         }
@@ -362,13 +362,22 @@ impl Transaction {
             | TransactionType::EarnWithdraw => vec![self.asset_id.clone()],
             TransactionType::Swap => self
                 .swap_metadata()
-                .map(|metadata| [Some(metadata.from_asset), Some(metadata.to_asset), metadata.referral_fee.map(|fee| fee.asset_id)].into_iter().flatten().collect())
+                .map(|metadata| [Some(metadata.from), Some(metadata.to), metadata.referral_fee, metadata.refund].into_iter().flatten().map(|asset| asset.asset_id).collect())
                 .unwrap_or_else(|| vec![self.asset_id.clone()]),
         };
         if let Some(metadata) = self.asset_transfers_metadata() {
-            asset_ids.extend(metadata.asset_transfers.into_iter().map(|transfer| transfer.asset_id));
+            asset_ids.extend(metadata.asset_transfers.into_iter().map(|transfer| transfer.asset.asset_id));
         }
         asset_ids.into_iter().collect::<HashSet<_>>().into_iter().collect()
+    }
+
+    pub fn refund_asset_id(&self) -> Option<AssetId> {
+        self.swap_metadata()?.refund.map(|refund| refund.asset_id)
+    }
+
+    pub fn refund_asset_address(&self) -> Option<AssetAddress> {
+        let asset_id = self.refund_asset_id().filter(|asset_id| asset_id.chain == self.asset_id.chain)?;
+        Some(AssetAddress::new(asset_id, self.sender_address()?, None))
     }
 
     pub fn associated_asset_ids(&self) -> Vec<AssetId> {
@@ -376,11 +385,19 @@ impl Transaction {
     }
 
     pub fn assets_addresses(&self) -> Vec<AssetAddress> {
+        if self.state.is_failed() {
+            let senders = self.addresses().into_iter().filter(|address| self.is_sent(address.clone())).collect::<Vec<_>>();
+            return self
+                .asset_ids()
+                .into_iter()
+                .flat_map(|asset_id| senders.iter().map(move |sender| AssetAddress::new(asset_id.clone(), sender.clone(), None)))
+                .collect();
+        }
         if let Some(metadata) = self.asset_transfers_metadata() {
             return metadata
                 .asset_transfers
                 .into_iter()
-                .flat_map(|transfer| [AssetAddress::new(transfer.asset_id.clone(), transfer.from, None), AssetAddress::new(transfer.asset_id, transfer.to, None)])
+                .flat_map(|transfer| [AssetAddress::new(transfer.asset.asset_id.clone(), transfer.from, None), AssetAddress::new(transfer.asset.asset_id, transfer.to, None)])
                 .collect::<HashSet<_>>()
                 .into_iter()
                 .collect();
@@ -406,8 +423,13 @@ impl Transaction {
             TransactionType::TokenApproval => vec![AssetAddress::new(self.asset_id.clone(), self.from.clone(), None)],
             TransactionType::Swap => self
                 .swap_metadata()
-                .map(|metadata| vec![AssetAddress::new(metadata.from_asset, self.from.clone(), None), AssetAddress::new(metadata.to_asset, self.to.clone(), None)])
-                .unwrap_or_default(),
+                .map(|metadata| vec![AssetAddress::new(metadata.from.asset_id, self.from.clone(), None), AssetAddress::new(metadata.to.asset_id, self.to.clone(), None)])
+                .unwrap_or_default()
+                .into_iter()
+                .chain(self.refund_asset_address())
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect(),
         }
     }
 
@@ -436,7 +458,7 @@ impl Transaction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Asset, Chain, SwapProvider, TransactionUtxoInput, transaction_metadata_types::TransactionAssetTransfer};
+    use crate::{Asset, Chain, SwapProvider, TransactionAssetValue, TransactionUtxoInput, transaction_metadata_types::TransactionAssetTransfer};
 
     #[test]
     fn test_asset_ids_transfer() {
@@ -484,6 +506,21 @@ mod tests {
         };
 
         assert_eq!(transaction.asset_ids(), vec![transaction.asset_id]);
+    }
+
+    #[test]
+    fn test_refund_asset() {
+        let usdc = Asset::mock_ethereum_usdc().id;
+        let transaction = Transaction::mock_refunded_swap(usdc.clone());
+
+        assert!(transaction.asset_ids().contains(&usdc));
+        assert!(transaction.assets_addresses().contains(&AssetAddress::new(usdc.clone(), transaction.from.clone(), None)));
+        assert_eq!(transaction.refund_asset_address(), Some(AssetAddress::new(usdc, transaction.from.clone(), None)));
+        assert_eq!(
+            Transaction::mock_refunded_swap(AssetId::from_chain(Chain::Solana)).refund_asset_address(),
+            None,
+            "a refund on another network goes to an address the source transaction does not know"
+        );
     }
 
     #[test]
@@ -576,6 +613,36 @@ mod tests {
     }
 
     #[test]
+    fn test_failed_transaction_is_listed_only_by_the_sender() {
+        let transfer = |asset_id: AssetId, to: &str| TransactionAssetTransfer {
+            asset: TransactionAssetValue::new(asset_id, BigUint::from(1u32)),
+            from: "0xfrom".to_string(),
+            to: to.to_string(),
+        };
+        let batch = Transaction::mock_with_asset_transfers(vec![transfer(Asset::mock_eth().id, "0xfirst"), transfer(Asset::mock_ethereum_usdc().id, "0xsecond")]);
+
+        let utxo = Transaction::mock_utxo(
+            vec![TransactionUtxoInput::new("0xfrom".to_string(), BigUint::from(2u32))],
+            vec![TransactionUtxoInput::new("0xto".to_string(), BigUint::from(1u32))],
+        );
+
+        let swap = Transaction {
+            from: "0xfrom".to_string(),
+            ..Transaction::mock_swap()
+        };
+
+        for transaction in [Transaction::mock(), swap, batch, utxo] {
+            for state in [TransactionState::Failed, TransactionState::Reverted] {
+                let failed = Transaction { state, ..transaction.clone() };
+                let listed = failed.assets_addresses().into_iter().map(|address| (address.asset_id, address.address)).collect::<HashSet<_>>();
+
+                assert_eq!(listed, transaction.asset_ids().into_iter().map(|asset_id| (asset_id, "0xfrom".to_string())).collect());
+                assert_eq!(failed.addresses(), transaction.addresses());
+            }
+        }
+    }
+
+    #[test]
     fn test_finalize_incoming_utxo() {
         let transaction = Transaction::mock_utxo(
             vec![TransactionUtxoInput::new("sender".into(), 50_000u32.into())],
@@ -637,16 +704,14 @@ mod tests {
             transaction_type: TransactionType::SmartContractCall,
             ..Transaction::mock_with_asset_transfers(vec![
                 TransactionAssetTransfer {
-                    asset_id: usdc.clone(),
+                    asset: TransactionAssetValue::new(usdc.clone(), BigUint::from(10u8)),
                     from: "0xContract".to_string(),
                     to: "0xUser".to_string(),
-                    value: BigUint::from(10u8),
                 },
                 TransactionAssetTransfer {
-                    asset_id: usdc.clone(),
+                    asset: TransactionAssetValue::new(usdc.clone(), BigUint::from(20u8)),
                     from: "0xContract".to_string(),
                     to: "0xOther".to_string(),
-                    value: BigUint::from(20u8),
                 },
             ])
         };
@@ -678,16 +743,15 @@ mod tests {
     fn test_finalize_batch_shows_only_wallet_transfers() {
         let usdc = Asset::mock_ethereum_usdc().id;
         let transfer = |from: &str, to: &str, value: u8| TransactionAssetTransfer {
-            asset_id: usdc.clone(),
+            asset: TransactionAssetValue::new(usdc.clone(), BigUint::from(value)),
             from: from.to_string(),
             to: to.to_string(),
-            value: BigUint::from(value),
         };
         let batch = |asset_transfers: Vec<TransactionAssetTransfer>| Transaction {
             asset_id: usdc.clone(),
             from: asset_transfers[0].from.clone(),
             to: asset_transfers[0].to.clone(),
-            value: asset_transfers[0].value.clone(),
+            value: asset_transfers[0].asset.value.clone(),
             ..Transaction::mock_with_asset_transfers(asset_transfers)
         };
         let user = vec!["0xUser".to_string()];
@@ -715,19 +779,18 @@ mod tests {
     fn test_finalize_batch_swap() {
         let (usdc, eth, pool_share) = (Asset::mock_ethereum_usdc().id, Asset::mock().id, AssetId::from_token(Chain::Ethereum, "0xPoolShare"));
         let transfer = |asset_id: &AssetId, from: &str, to: &str, value: u8| TransactionAssetTransfer {
-            asset_id: asset_id.clone(),
+            asset: TransactionAssetValue::new(asset_id.clone(), BigUint::from(value)),
             from: from.to_string(),
             to: to.to_string(),
-            value: BigUint::from(value),
         };
         let batch = |transaction_type: TransactionType, transfers: Vec<TransactionAssetTransfer>| {
             let foreign = transfer(&usdc, "0xOther", "0xSolver", 200);
             Transaction {
                 transaction_type,
-                asset_id: foreign.asset_id.clone(),
+                asset_id: foreign.asset.asset_id.clone(),
                 from: foreign.from.clone(),
                 to: foreign.to.clone(),
-                value: foreign.value.clone(),
+                value: foreign.asset.value.clone(),
                 ..Transaction::mock_with_asset_transfers([vec![foreign], transfers].concat())
             }
             .finalize(vec!["0xUser".to_string()])
@@ -768,10 +831,9 @@ mod tests {
     #[test]
     fn test_with_asset_transfers_for() {
         let transfer = |to: &str| TransactionAssetTransfer {
-            asset_id: Asset::mock_ethereum_usdc().id,
+            asset: TransactionAssetValue::new(Asset::mock_ethereum_usdc().id, BigUint::from(10u8)),
             from: "0xExchange".to_string(),
             to: to.to_string(),
-            value: BigUint::from(10u8),
         };
         let original = Transaction::mock_with_asset_transfers(vec![transfer("0xUser"), transfer("0xOther"), transfer("0xSecond")]);
         let user_transfers = |transaction: Transaction| transaction.asset_transfers_metadata().map(|metadata| metadata.asset_transfers);

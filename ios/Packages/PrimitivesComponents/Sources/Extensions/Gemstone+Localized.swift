@@ -1113,6 +1113,7 @@ public extension GemInfoDescription {
         case .maliciousTransaction: Localized.Errors.ScanTransaction.Malicious.description
         case let .memoRequired(symbol): Localized.Errors.ScanTransaction.memoRequired(symbol.boldMarkdown())
         case let .dustThreshold(network): Localized.Errors.dustThreshold(network.boldMarkdown())
+        case let .externallyControlledAccount(network): Localized.Warnings.externallyControlledAccount(network.boldMarkdown())
         case .fullyDilutedValuation: Localized.Info.FullyDilutedValuation.description
         case .circulatingSupply: Localized.Info.CirculatingSupply.description
         case .totalSupply: Localized.Info.TotalSupply.description

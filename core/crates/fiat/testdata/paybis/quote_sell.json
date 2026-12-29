@@ -1,0 +1,45 @@
+{
+  "id": "7c0d3b52-4c1e-4b3f-8f5b-1f6e2a9d7e44",
+  "currencyCodeFrom": "ETH",
+  "currencyCodeTo": "USD",
+  "payoutMethods": [
+    {
+      "id": "gem-wallet-credit-card-out",
+      "amountFrom": {
+        "amount": "0.0016",
+        "currencyCode": "ETH"
+      },
+      "amountTo": {
+        "amount": "5.00",
+        "currencyCode": "USD"
+      }
+    },
+    {
+      "id": "gem-wallet-swift-bank-transfer-out",
+      "amountFrom": {
+        "amount": "0.0016",
+        "currencyCode": "ETH"
+      },
+      "amountTo": {
+        "amount": "5.00",
+        "currencyCode": "USD"
+      }
+    }
+  ],
+  "payoutMethodErrors": [
+    {
+      "payoutMethod": "gem-wallet-credit-card-out",
+      "error": {
+        "message": "You have to buy or sell at least 5.1 USD per order",
+        "code": "d20d4269-5e95-4234-9e4b-64e3279017b6"
+      }
+    },
+    {
+      "payoutMethod": "gem-wallet-swift-bank-transfer-out",
+      "error": {
+        "message": "You have to buy or sell at least 915.89 USD per order",
+        "code": "d20d4269-5e95-4234-9e4b-64e3279017b6"
+      }
+    }
+  ]
+}

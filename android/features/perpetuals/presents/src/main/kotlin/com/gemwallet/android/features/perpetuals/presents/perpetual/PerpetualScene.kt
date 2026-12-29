@@ -99,6 +99,7 @@ internal fun PerpetualScene(
                         onPan = { onAction(PerpetualAction.PanChart(it)) },
                     )
                 }
+                val allowsActions = details?.allowsActions == true
                 details?.sections.orEmpty().forEach { section ->
                     when (section) {
                         is GemPerpetualSection.Position -> {
@@ -106,13 +107,14 @@ internal fun PerpetualScene(
                             positionProperties(
                                 position = details?.positionRow?.row,
                                 rows = section.rows,
+                                enabled = allowsActions,
                                 onAutocloseClick = onAutocloseClick,
                             )
                         }
 
                         is GemPerpetualSection.Info -> {
                             if (section.buttons.isNotEmpty()) {
-                                item { PerpetualActions(section.buttons) { onButton(it) } }
+                                item { PerpetualActions(section.buttons, allowsActions) { onButton(it) } }
                             }
                             item { SubheaderItem(section.stringRes()) }
                             itemsPositioned(section.rows) { rowPosition, row -> GemListRowView(row = row, listPosition = rowPosition) }
@@ -150,6 +152,7 @@ private fun PerpetualScenePreview() {
         PerpetualScene(
             details = GemPerpetualDetails(
                 title = "Bitcoin Perpetual",
+                allowsActions = true,
                 sections = listOf(
                     GemPerpetualSection.Position(
                         rows = listOf(

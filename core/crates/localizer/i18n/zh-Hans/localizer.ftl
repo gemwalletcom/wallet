@@ -84,3 +84,4 @@ notification_action_freeze = 冻结
 notification_action_unfreeze = 解冻
 notification_action_smart_contract = 智能合约
 notification_transaction_failed_title = ❌ {$action}：失败
+notification_transaction_refunded_title = ↩️ {$action}：已退款

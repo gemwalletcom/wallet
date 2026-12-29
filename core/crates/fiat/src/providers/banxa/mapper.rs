@@ -2,7 +2,7 @@ use crate::model::{FiatProviderAsset, filter_token_id};
 use primitives::asset_constants::{APTOS_USDC_TOKEN_ID, TON_USDT_TOKEN_ID};
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{Chain, FiatFailureReason, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+use primitives::{Chain, FiatFailureReason, FiatOrder, FiatProviderName, FiatPurchase, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 use serde_json::Value;
 
 use super::models::{Asset, FiatCurrency, Order};
@@ -55,11 +55,28 @@ fn map_token_id(symbol: &str, chain: &str) -> Option<String> {
     }
 }
 
-pub fn map_order(order: Order) -> Result<FiatTransactionUpdate, Box<dyn std::error::Error + Send + Sync>> {
-    match order.order_type.as_str() {
-        "BUY" | "SELL" => {}
+fn map_asset_code(symbol: &str, blockchain: &str) -> String {
+    format!("{symbol}-{blockchain}")
+}
+
+fn map_purchase(order: &Order) -> Option<FiatPurchase> {
+    let crypto = order.crypto.as_ref()?;
+
+    Some(FiatPurchase {
+        asset_code: map_asset_code(&crypto.id, &crypto.blockchain),
+        wallet_address: order.wallet_address.clone()?,
+        fiat_amount: order.fiat_amount,
+        fiat_currency: order.fiat.to_ascii_uppercase(),
+        crypto_amount: order.crypto_amount.clone()?,
+    })
+}
+
+pub fn map_order(order: Order) -> Result<FiatOrder, Box<dyn std::error::Error + Send + Sync>> {
+    let purchase = match order.order_type.as_str() {
+        "BUY" => map_purchase(&order),
+        "SELL" => None,
         _ => return Err(format!("Unsupported Banxa order type: {}", order.order_type).into()),
-    }
+    };
 
     let provider_order_id = order.id.clone();
     let transaction_id = order.external_order_id.clone().unwrap_or_else(|| provider_order_id.clone());
@@ -67,14 +84,17 @@ pub fn map_order(order: Order) -> Result<FiatTransactionUpdate, Box<dyn std::err
 
     let status = map_status(&order.status);
 
-    Ok(FiatTransactionUpdate {
-        transaction_id,
-        provider_transaction_id,
-        status,
-        transaction_hash: order.transaction_hash,
-        fiat_amount: Some(order.fiat_amount),
-        fiat_currency: Some(order.fiat.to_ascii_uppercase()),
-        reason: (status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&order.status)),
+    Ok(FiatOrder {
+        update: FiatTransactionUpdate {
+            transaction_id,
+            provider_transaction_id,
+            status,
+            transaction_hash: order.transaction_hash,
+            fiat_amount: Some(order.fiat_amount),
+            fiat_currency: Some(order.fiat.to_ascii_uppercase()),
+            reason: (status == FiatTransactionStatus::Failed).then(|| map_failure_reason(&order.status)),
+        },
+        purchase,
     })
 }
 
@@ -115,7 +135,7 @@ fn map_asset_base(asset: Asset, buy_limits: Vec<FiatAssetLimits>, sell_limits: V
             let chain = chain.filter(|chain| token_id.is_some() || primitives::Asset::from_chain(*chain).symbol.eq_ignore_ascii_case(&symbol));
 
             FiatProviderAsset {
-                id: format!("{symbol}-{}", blockchain.id),
+                id: map_asset_code(&symbol, &blockchain.id),
                 provider: FiatProviderName::Banxa,
                 chain,
                 symbol: symbol.clone(),
@@ -173,7 +193,7 @@ mod tests {
     use crate::providers::banxa::models::{Asset, FiatCurrency, Order};
     use primitives::asset_constants::{APTOS_USDC_ASSET_ID, TON_USDT_ASSET_ID};
     use primitives::currency::Currency;
-    use primitives::{AssetId, Chain, FiatFailureReason, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
+    use primitives::{AssetId, Chain, FiatFailureReason, FiatOrder, FiatPurchase, FiatTransactionStatus, FiatTransactionUpdate, PaymentType};
 
     use super::{map_asset_with_limits, map_limits, map_order};
 
@@ -215,14 +235,44 @@ mod tests {
 
         assert_eq!(
             result,
-            FiatTransactionUpdate {
-                transaction_id: "123".to_string(),
-                provider_transaction_id: None,
-                status: FiatTransactionStatus::Failed,
-                transaction_hash: None,
-                fiat_amount: Some(595.3),
-                fiat_currency: Some("USD".to_string()),
-                reason: Some(FiatFailureReason::Expired),
+            FiatOrder {
+                update: FiatTransactionUpdate {
+                    transaction_id: "123".to_string(),
+                    provider_transaction_id: None,
+                    status: FiatTransactionStatus::Failed,
+                    transaction_hash: None,
+                    fiat_amount: Some(595.3),
+                    fiat_currency: Some("USD".to_string()),
+                    reason: Some(FiatFailureReason::Expired),
+                },
+                purchase: None,
+            }
+        );
+    }
+
+    #[test]
+    fn test_map_order_without_external_order_id() {
+        let response: Order = serde_json::from_str(include_str!("../../../testdata/banxa/order_complete.json")).unwrap();
+
+        assert_eq!(
+            map_order(response).unwrap(),
+            FiatOrder {
+                update: FiatTransactionUpdate {
+                    transaction_id: "banxa_order_123".to_string(),
+                    provider_transaction_id: None,
+                    status: FiatTransactionStatus::Complete,
+                    transaction_hash: Some("0xhash".to_string()),
+                    fiat_amount: Some(100.5),
+                    fiat_currency: Some("USD".to_string()),
+                    reason: None,
+                },
+                purchase: Some(FiatPurchase {
+                    asset_code: "USDT-ETH".to_string(),
+                    wallet_address: "0x5615deb798bb3e4dfa0139dfa1b3d433cc23b72f".to_string(),
+                    fiat_amount: 100.5,
+                    fiat_currency: "USD".to_string(),
+                    crypto_amount: "99.25".to_string(),
+                }),
             }
         );
     }
@@ -237,19 +287,25 @@ mod tests {
             fiat_amount: 100.0,
             transaction_hash: Some("tx_hash".to_string()),
             order_type: "BUY".to_string(),
+            crypto: None,
+            crypto_amount: None,
+            wallet_address: None,
         })
         .unwrap();
 
         assert_eq!(
             result,
-            FiatTransactionUpdate {
-                transaction_id: "quote_123".to_string(),
-                provider_transaction_id: Some("banxa_order_123".to_string()),
-                status: FiatTransactionStatus::Complete,
-                transaction_hash: Some("tx_hash".to_string()),
-                fiat_amount: Some(100.0),
-                fiat_currency: Some("USD".to_string()),
-                reason: None,
+            FiatOrder {
+                update: FiatTransactionUpdate {
+                    transaction_id: "quote_123".to_string(),
+                    provider_transaction_id: Some("banxa_order_123".to_string()),
+                    status: FiatTransactionStatus::Complete,
+                    transaction_hash: Some("tx_hash".to_string()),
+                    fiat_amount: Some(100.0),
+                    fiat_currency: Some("USD".to_string()),
+                    reason: None,
+                },
+                purchase: None,
             }
         );
     }

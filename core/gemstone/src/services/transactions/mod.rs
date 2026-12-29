@@ -8,12 +8,12 @@ use crate::services::error::GemServiceError;
 use crate::services::transaction_state::GemTransactionStateStore;
 use std::sync::Arc;
 
-use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, Wallet, WalletId};
+use primitives::{AssetId, Chain, DateTime, Transaction, TransactionId, TransactionsResponse, Wallet, WalletId};
 
 pub use details::GemTransactionDetailsService;
 pub use model::{
     GemAmountSign, GemSwapAgain, GemSwapProgress, GemSwapProgressStep, GemTransactionAmount, GemTransactionDetailRow, GemTransactionDetailRows, GemTransactionFilter, GemTransactionHeader, GemTransactionHeaderAction,
-    GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRow, GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionTitle,
+    GemTransactionHeaderKind, GemTransactionParticipantRole, GemTransactionRefund, GemTransactionRow, GemTransactionRowSubtitle, GemTransactionRowValue, GemTransactionStateTone, GemTransactionStatus, GemTransactionTitle,
 };
 
 use crate::api::{GemApiError, GemDeviceApiClient};
@@ -41,8 +41,8 @@ pub struct GemTransactionsService {
 #[uniffi::export]
 pub fn transaction_swap_pair(transaction: Transaction) -> Option<GemSwapPair> {
     transaction.swap_metadata().map(|metadata| GemSwapPair {
-        from_asset_id: metadata.from_asset,
-        to_asset_id: metadata.to_asset,
+        from_asset_id: metadata.from.asset_id,
+        to_asset_id: metadata.to.asset_id,
     })
 }
 
@@ -98,10 +98,14 @@ impl GemTransactionsService {
         let timestamp = DateTime::now().timestamp() as u64;
         let response = self.api.client.get_transactions(wallet_id.id(), asset_id.as_ref().map(ToString::to_string), from_timestamp).await.map_err(GemApiError::from)?;
 
-        self.save_api_transactions(wallet_id.clone(), response.transactions).await?;
-        self.names.save_names(response.address_names).await?;
+        self.save_response(wallet_id.clone(), response).await?;
         self.wallet_preferences.set_transactions_timestamp(wallet_id, asset_id, timestamp)?;
         Ok(())
+    }
+
+    pub async fn save_response(&self, wallet_id: WalletId, response: TransactionsResponse) -> Result<(), GemServiceError> {
+        self.save_api_transactions(wallet_id, response.transactions).await?;
+        self.names.save_names(response.address_names).await
     }
 
     async fn wallet_transaction(&self, wallet_id: WalletId, transaction_id: TransactionId) -> Result<Transaction, GemServiceError> {
@@ -171,6 +175,17 @@ mod tests {
     }
 
     #[test]
+    fn test_a_response_that_came_with_an_event_is_stored_without_asking_for_the_transactions() {
+        let (wallet, transaction) = (Wallet::mock(), Transaction::mock());
+        let testkit = DiscoveryTestkit::with_provider(Arc::new(TestAlienProvider::with_json_by_path(200, &[("/v1/assets", "[]")])), wallet.clone());
+
+        block_on(testkit.transactions.save_response(wallet.id.clone(), TransactionsResponse::new(vec![transaction.clone()], vec![]))).unwrap();
+
+        assert_eq!(*testkit.transaction_store.added.lock().unwrap(), vec![(wallet.id, vec![transaction])]);
+        assert!(!testkit.provider.requested_paths().iter().any(|path| path.contains("/v1/devices/transactions")));
+    }
+
+    #[test]
     fn test_a_transaction_the_server_does_not_return_reports_an_error_and_stores_nothing() {
         let (state, testkit) = load_transaction(TestAlienProvider::with_status(404), None, Transaction::mock().id);
 
@@ -184,8 +199,8 @@ mod tests {
         assert_eq!(
             transaction_swap_pair(swap.clone()),
             Some(GemSwapPair {
-                from_asset_id: TransactionSwapMetadata::mock().from_asset,
-                to_asset_id: TransactionSwapMetadata::mock().to_asset,
+                from_asset_id: TransactionSwapMetadata::mock().from.asset_id,
+                to_asset_id: TransactionSwapMetadata::mock().to.asset_id,
             })
         );
         let unreadable = Transaction {

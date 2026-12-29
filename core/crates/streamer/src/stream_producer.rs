@@ -12,6 +12,8 @@ use crate::connection::connect;
 use crate::{ExchangeName, QueueName, Retry, ShutdownReceiver, StreamConnection, with_retry};
 
 const ROUTING_KEY_EXCHANGE_SUFFIX: &str = "_exchange";
+const NOT_FOUND: u16 = 404;
+const PRECONDITION_FAILED: u16 = 406;
 
 #[derive(Clone)]
 pub struct StreamProducerConfig {
@@ -112,7 +114,7 @@ impl StreamProducer {
             match operation(channel).await {
                 Ok(value) => return Ok(value),
                 Err(error) => {
-                    if *self.shutdown.borrow() {
+                    if *self.shutdown.borrow() || error.downcast_ref().and_then(reply_code) == Some(PRECONDITION_FAILED) {
                         return Err(error);
                     }
                     attempt += 1;
@@ -152,14 +154,8 @@ impl StreamProducer {
         let channel = self.channel().await?;
         match channel.queue_declare(name.into(), QueueDeclareOptions { passive: true, ..Default::default() }, FieldTable::default()).await {
             Ok(_) => Ok(true),
-            Err(error) => {
-                if let ErrorKind::ProtocolError(protocol_error) = error.kind()
-                    && protocol_error.get_id() == 404
-                {
-                    return Ok(false);
-                }
-                Err(Box::new(error))
-            }
+            Err(error) if reply_code(&error) == Some(NOT_FOUND) => Ok(false),
+            Err(error) => Err(Box::new(error)),
         }
     }
 
@@ -263,6 +259,13 @@ impl StreamProducer {
     {
         let exchange_name = format!("{}{}", queue, ROUTING_KEY_EXCHANGE_SUFFIX);
         self.publish_message(&exchange_name, routing_key, message).await
+    }
+}
+
+fn reply_code(error: &lapin::Error) -> Option<u16> {
+    match error.kind() {
+        ErrorKind::ProtocolError(error) => Some(error.get_id()),
+        _ => None,
     }
 }
 

@@ -51,6 +51,9 @@ pub enum InfoRequest {
     UserRole {
         user: String,
     },
+    UserToMultiSigSigners {
+        user: String,
+    },
     UserFees {
         user: String,
     },

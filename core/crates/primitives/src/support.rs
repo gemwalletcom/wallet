@@ -1,6 +1,9 @@
-use crate::DateTime;
+use std::collections::BTreeMap;
+
+use crate::{Chain, DateTime, WalletId};
 use model_derive::Model;
 use serde::{Deserialize, Serialize};
+use strum::AsRefStr;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[model(swift = "Equatable, CaseIterable, Sendable")]
@@ -105,4 +108,22 @@ pub enum SupportStreamEvent {
 pub enum SupportAction {
     Typing(SupportTypingStatus),
     LastSeen,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportContact {
+    pub timezone: String,
+    pub current_wallet_id: Option<WalletId>,
+    pub nodes: BTreeMap<Chain, SupportNode>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, AsRefStr)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum SupportNode {
+    GemEu,
+    GemAsia,
+    Public,
+    Custom,
 }

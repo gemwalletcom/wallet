@@ -89,6 +89,7 @@ public final class PerpetualSceneViewModel {
 
     var details: GemPerpetualDetails {
         service.details(
+            walletId: wallet.id,
             perpetual: perpetual.toGem(),
             asset: asset.toGem(),
             positions: positions.map { $0.position.toGem() },

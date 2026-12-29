@@ -37,6 +37,7 @@ Markets come from two sets on Hyperliquid:
 | When | Expected | Why |
 |---|---|---|
 | The wallet is not Multi-Coin or has no Hyperliquid account, or the user has not switched Perpetuals on | Perpetuals are not offered, and a Perpetuals link leaves the app where it is | a link opens only what the wallet screen shows |
+| The Hyperliquid account is blocked by multisig | Deposit, Withdraw, Long, Short, Modify and Close are disabled and the Auto Close row opens nothing; these screens show no warning | this wallet cannot sign for the account, so every order would fail; the wallet and HyperCore asset screens already show the warning |
 | The user switches Perpetuals off | the markets, positions and every wallet's perpetual recents are removed | search must not offer a market the app no longer has |
 | The user switches Perpetuals on | the markets load before the Hyperliquid socket subscribes; if they cannot load, the next launch or return to the foreground tries again | a position is stored against its market, so the first account snapshot needs the markets |
 | The app launches, returns to the foreground or switches wallet | cached positions show at once, then Hyperliquid's live account replaces them; nothing else delays the live connection | the user sees positions without waiting; stored markets refresh when Perpetuals opens |
@@ -103,6 +104,7 @@ flowchart TD
 | When | Expected | Why |
 |---|---|---|
 | An order placed in Gem fills | the wallet is watched from that fill on | Gem sees its own orders as they are sent |
+| An order fills in parts | one push and one row in Activity, with the size filled so far | it is one order, however many trades fill it |
 | A wallet that already traded on Hyperliquid is imported | the wallet is not watched until its next order in Gem, or until Hyperliquid reports new volume for a wallet Gem referred | past trades do not show that a wallet is trading now |
 | A wallet Gem referred to Hyperliquid trades on Hyperliquid's own site | the wallet is watched within an hour | Hyperliquid reports a referred wallet's trading volume, and Gem checks it hourly |
 | A position comes close to its liquidation, take profit or stop loss price | the position is checked more often than the others | a push that arrives late is worth little |

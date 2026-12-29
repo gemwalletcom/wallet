@@ -83,13 +83,13 @@ import com.wallet.core.primitives.SupportMessageImage
 import com.wallet.core.primitives.SupportMessageSender
 import com.wallet.core.primitives.SupportMessageStatus
 import com.wallet.core.primitives.Transaction
+import com.wallet.core.primitives.TransactionAssetValue
 import com.wallet.core.primitives.TransactionDirection
 import com.wallet.core.primitives.TransactionExtended
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.TransactionListItem
 import com.wallet.core.primitives.TransactionState
 import com.wallet.core.primitives.TransactionSwapMetadata
-import com.wallet.core.primitives.TransactionSwapReferralFee
 import com.wallet.core.primitives.TransactionType
 import com.wallet.core.primitives.TransactionUtxoInput
 import com.wallet.core.primitives.TransactionsFilter
@@ -803,6 +803,14 @@ fun mockTransaction(
     createdAt = createdAt,
 )
 
+fun mockTransactionAssetValue(
+    assetId: AssetId = mockAssetId(),
+    value: String = "0",
+) = TransactionAssetValue(
+    assetId = assetId,
+    value = value,
+)
+
 fun mockTransactionExtended(
     recordId: Long = 0,
     transaction: Transaction = mockTransaction(),
@@ -844,17 +852,13 @@ fun mockTransactionListItem(
 )
 
 fun mockTransactionSwapMetadata(
-    fromAsset: AssetId = mockAssetId(),
-    fromValue: String = "0",
-    toAsset: AssetId = mockAssetId(),
-    toValue: String = "0",
+    from: TransactionAssetValue = mockTransactionAssetValue(),
+    to: TransactionAssetValue = mockTransactionAssetValue(),
     provider: String? = null,
-    referralFee: TransactionSwapReferralFee? = null,
+    referralFee: TransactionAssetValue? = null,
 ) = TransactionSwapMetadata(
-    fromAsset = fromAsset,
-    fromValue = fromValue,
-    toAsset = toAsset,
-    toValue = toValue,
+    from = from,
+    to = to,
     provider = provider,
     referralFee = referralFee,
 )
@@ -1265,18 +1269,14 @@ fun mockGemChartData(
     isZoomed = isZoomed,
 )
 
-fun mockGemConfirmFee(
-    value: java.math.BigInteger = java.math.BigInteger.ZERO,
-    formatted: uniffi.gemstone.GemFeeAmount = mockGemFeeAmount(),
-    additionalFees: List<uniffi.gemstone.GemFeeOptionItem> = emptyList(),
-    selectedPriority: uniffi.gemstone.FeePriority = uniffi.gemstone.FeePriority.NORMAL,
-    amount: uniffi.gemstone.GemTransferAmountResult = mockGemTransferAmountResult(),
-) = uniffi.gemstone.GemConfirmFee(
-    value = value,
-    formatted = formatted,
-    additionalFees = additionalFees,
-    selectedPriority = selectedPriority,
-    amount = amount,
+fun mockGemConfirmButton(
+    kind: uniffi.gemstone.GemConfirmButtonKind = uniffi.gemstone.GemConfirmButtonKind.CONFIRM,
+    state: uniffi.gemstone.GemButtonState = uniffi.gemstone.GemButtonState.DISABLED,
+    icon: uniffi.gemstone.GemKeystoreAuthentication = uniffi.gemstone.GemKeystoreAuthentication.BIOMETRICS,
+) = uniffi.gemstone.GemConfirmButton(
+    kind = kind,
+    state = state,
+    icon = icon,
 )
 
 fun mockGemConfirmFeeRow(
@@ -1301,72 +1301,38 @@ fun mockGemConfirmHeader(
     isReserved = isReserved,
 )
 
-fun mockGemConfirmLoad(
+fun mockGemConfirmSnapshot(
+    revision: ULong = 0u,
+    isSending: Boolean = false,
     transfer: uniffi.gemstone.GemTransferData = mockGemTransferData(),
-    sender: uniffi.gemstone.Account = mockAccount().toGem(),
-    feeAsset: uniffi.gemstone.Asset = mockAsset().toGem(),
-    metadata: uniffi.gemstone.GemConfirmMetadata = mockGemConfirmMetadata(),
-    feeAssets: List<uniffi.gemstone.GemFeeAsset> = emptyList(),
-    simulation: uniffi.gemstone.GemConfirmSimulationState = mockGemConfirmSimulationState(),
-    addressName: uniffi.gemstone.AddressName? = null,
-    fee: uniffi.gemstone.GemConfirmFee? = null,
-) = uniffi.gemstone.GemConfirmLoad(
+    action: uniffi.gemstone.GemConfirmAction? = null,
+    header: uniffi.gemstone.GemConfirmHeader = mockGemConfirmHeader(),
+    viewState: uniffi.gemstone.GemConfirmViewState = mockGemConfirmViewState(),
+    networkFee: uniffi.gemstone.GemNetworkFeeScreen? = null,
+) = uniffi.gemstone.GemConfirmSnapshot(
+    revision = revision,
+    isSending = isSending,
     transfer = transfer,
-    sender = sender,
-    feeAsset = feeAsset,
-    metadata = metadata,
-    feeAssets = feeAssets,
-    simulation = simulation,
-    addressName = addressName,
-    fee = fee,
-)
-
-fun mockGemConfirmMetadata(
-    assetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
-    feeAssetBalance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
-    prices: List<uniffi.gemstone.AssetPrice> = emptyList(),
-) = uniffi.gemstone.GemConfirmMetadata(
-    assetBalance = assetBalance,
-    feeAssetBalance = feeAssetBalance,
-    prices = prices,
-)
-
-fun mockGemConfirmScreen(
-    phase: uniffi.gemstone.GemConfirmPhase = uniffi.gemstone.GemConfirmPhase.LOADING,
-    hasCriticalWarning: Boolean = false,
-    failure: uniffi.gemstone.GemConfirmFailure? = null,
-    hasFee: Boolean = false,
-    shownSheet: uniffi.gemstone.GemConfirmErrorSheet? = null,
-) = uniffi.gemstone.GemConfirmScreen(
-    phase = phase,
-    hasCriticalWarning = hasCriticalWarning,
-    failure = failure,
-    hasFee = hasFee,
-    shownSheet = shownSheet,
-)
-
-fun mockGemConfirmSimulation(
-    primaryFields: List<uniffi.gemstone.GemListRow> = emptyList(),
-    secondaryFields: List<uniffi.gemstone.GemListRow> = emptyList(),
-    header: uniffi.gemstone.GemSimulationValue? = null,
-    balanceChanges: List<uniffi.gemstone.GemListRow> = emptyList(),
-    hasCriticalWarning: Boolean = false,
-) = uniffi.gemstone.GemConfirmSimulation(
-    primaryFields = primaryFields,
-    secondaryFields = secondaryFields,
+    action = action,
     header = header,
-    balanceChanges = balanceChanges,
-    hasCriticalWarning = hasCriticalWarning,
+    viewState = viewState,
+    networkFee = networkFee,
 )
 
-fun mockGemConfirmSimulationState(
-    chain: String = com.wallet.core.primitives.Chain.Bitcoin.string,
-    warnings: List<uniffi.gemstone.GemListRow> = emptyList(),
-    simulation: uniffi.gemstone.GemConfirmSimulation? = null,
-) = uniffi.gemstone.GemConfirmSimulationState(
-    chain = chain,
-    warnings = warnings,
-    simulation = simulation,
+fun mockGemConfirmViewState(
+    button: uniffi.gemstone.GemConfirmButton = mockGemConfirmButton(),
+    feeRow: uniffi.gemstone.GemConfirmFeeRow = mockGemConfirmFeeRow(),
+    title: uniffi.gemstone.GemConfirmTitle = uniffi.gemstone.GemConfirmTitle.Send,
+    verification: uniffi.gemstone.PaymentVerification? = null,
+    sections: List<uniffi.gemstone.GemConfirmSection> = emptyList(),
+    sheet: uniffi.gemstone.GemConfirmErrorInfo? = null,
+) = uniffi.gemstone.GemConfirmViewState(
+    button = button,
+    feeRow = feeRow,
+    title = title,
+    verification = verification,
+    sections = sections,
+    sheet = sheet,
 )
 
 fun mockGemConnectionRow(
@@ -1519,13 +1485,9 @@ fun mockGemFeeAmount(
 
 fun mockGemFeeAsset(
     asset: uniffi.gemstone.Asset = mockAsset().toGem(),
-    balance: uniffi.gemstone.GemAssetBalance = mockGemAssetBalance(),
-    price: uniffi.gemstone.AssetPrice? = null,
     row: uniffi.gemstone.GemAssetItemRow = mockGemAssetItemRow(),
 ) = uniffi.gemstone.GemFeeAsset(
     asset = asset,
-    balance = balance,
-    price = price,
     row = row,
 )
 
@@ -1681,6 +1643,7 @@ fun mockGemLocalizedText(): uniffi.gemstone.GemLocalizedText = uniffi.gemstone.G
 
 fun mockGemNetworkFeeScreen(
     fee: uniffi.gemstone.GemFeeAmount? = null,
+    isLoading: Boolean = false,
     additionalFees: List<uniffi.gemstone.GemFeeOptionItem> = emptyList(),
     rates: uniffi.gemstone.GemFeeRateRows? = null,
     feeAsset: uniffi.gemstone.GemFeeAsset? = null,
@@ -1688,6 +1651,7 @@ fun mockGemNetworkFeeScreen(
     custom: uniffi.gemstone.GemCustomFeeSession? = null,
 ) = uniffi.gemstone.GemNetworkFeeScreen(
     fee = fee,
+    isLoading = isLoading,
     additionalFees = additionalFees,
     rates = rates,
     feeAsset = feeAsset,
@@ -1781,6 +1745,7 @@ fun mockGemPerpetualAmountSession(
 
 fun mockGemPerpetualDetails(
     title: String = "",
+    allowsActions: Boolean = false,
     sections: List<uniffi.gemstone.GemPerpetualSection> = emptyList(),
     modifyButtons: List<uniffi.gemstone.GemPerpetualButtonRow> = emptyList(),
     position: uniffi.gemstone.PerpetualPosition? = null,
@@ -1788,6 +1753,7 @@ fun mockGemPerpetualDetails(
     associatedAssets: List<uniffi.gemstone.GemPerpetualAssociatedAssetRow> = emptyList(),
 ) = uniffi.gemstone.GemPerpetualDetails(
     title = title,
+    allowsActions = allowsActions,
     sections = sections,
     modifyButtons = modifyButtons,
     position = position,
@@ -1823,6 +1789,16 @@ fun mockGemPickerOption(
 ) = uniffi.gemstone.GemPickerOption(
     value = value,
     label = label,
+)
+
+fun mockGemPortfolioAsset(
+    assetId: String = mockAssetId().toIdentifier(),
+    row: uniffi.gemstone.GemAssetItemRow = mockGemAssetItemRow(),
+    isSelected: Boolean = false,
+) = uniffi.gemstone.GemPortfolioAsset(
+    assetId = assetId,
+    row = row,
+    isSelected = isSelected,
 )
 
 fun mockGemPrecision(): uniffi.gemstone.GemPrecision = uniffi.gemstone.GemPrecision.Fraction(min = 0, max = 0)
@@ -1995,6 +1971,7 @@ fun mockGemTransactionDetailRows(
     header: uniffi.gemstone.GemTransactionHeader = mockGemTransactionHeader(),
     headerAction: uniffi.gemstone.GemTransactionHeaderAction? = null,
     swapProgress: uniffi.gemstone.GemSwapProgress? = null,
+    refund: uniffi.gemstone.GemTransactionRefund? = null,
     swapAgain: uniffi.gemstone.GemSwapAgain? = null,
     estimatedConfirmationSeconds: UInt? = null,
     participant: uniffi.gemstone.GemAddressRow? = null,
@@ -2020,6 +1997,7 @@ fun mockGemTransactionDetailRows(
     header = header,
     headerAction = headerAction,
     swapProgress = swapProgress,
+    refund = refund,
     swapAgain = swapAgain,
     estimatedConfirmationSeconds = estimatedConfirmationSeconds,
     participant = participant,
@@ -2058,8 +2036,6 @@ fun mockGemTransactionStatus(
     showsBadge = showsBadge,
     showsProgress = showsProgress,
 )
-
-fun mockGemTransferAmountResult(): uniffi.gemstone.GemTransferAmountResult = uniffi.gemstone.GemTransferAmountResult.Amount(amount = mockTransferAmount())
 
 fun mockGemTransferData(
     inputType: uniffi.gemstone.TransactionInputType = mockTransactionInputType(),
@@ -2760,16 +2736,6 @@ fun mockSwapperSlippage(
 )
 
 fun mockTransactionInputType(): uniffi.gemstone.TransactionInputType = uniffi.gemstone.TransactionInputType.Transfer(asset = mockAsset().toGem())
-
-fun mockTransferAmount(
-    value: java.math.BigInteger = java.math.BigInteger.ZERO,
-    networkFee: java.math.BigInteger = java.math.BigInteger.ZERO,
-    isMaxAmount: Boolean = false,
-) = uniffi.gemstone.TransferAmount(
-    value = value,
-    networkFee = networkFee,
-    isMaxAmount = isMaxAmount,
-)
 
 fun mockTransferDataExtra(
     to: String = "",

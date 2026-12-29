@@ -16,6 +16,7 @@ pub(crate) enum CacheKey<'a> {
     DeviceStreamEvents(&'a str, Duration),
 
     FetchCoinAddresses(&'a str, &'a str),
+    FetchBalanceChanges(&'a str, &'a str),
     FetchTokenAddresses(&'a str, &'a str),
     FetchNftAssetsAddresses(&'a str, &'a str),
     FetchAddressTransactions(&'a str, &'a str),
@@ -39,6 +40,7 @@ pub(crate) enum CacheKey<'a> {
     AccessToken(&'a str, Duration),
 
     AddressStatus(&'a str, &'a str),
+    LastAddressStatus(&'a str, &'a str),
 
     JobStatus(&'a str),
 
@@ -57,7 +59,6 @@ pub(crate) enum CacheKey<'a> {
     PerpetualPriorityAddresses(&'a str),
     PerpetualObserverCheckpoint(&'a str, &'a str),
 
-    FetchTransaction(&'a str, &'a str),
     PendingTransactions(&'a str),
     TransactionCheckSchedule(&'a str),
     TransactionFeeEstimates(&'a str),
@@ -72,10 +73,10 @@ impl CacheKey<'_> {
             Self::InactiveDeviceObserver(device_id) => format!("device:inactive_observer:{}", device_id),
             Self::DeviceStreamEvents(device_id, _) => format!("stream:device:events:{}", device_id),
             Self::FetchCoinAddresses(chain, address) => format!("fetch:coin_addresses:{}:{}", chain, address),
+            Self::FetchBalanceChanges(chain, address) => format!("fetch:balance_changes:{}:{}", chain, address),
             Self::FetchTokenAddresses(chain, address) => format!("fetch:token_addresses:{}:{}", chain, address),
             Self::FetchNftAssetsAddresses(chain, address) => format!("fetch:nft_assets_addresses:{}:{}", chain, address),
             Self::FetchAddressTransactions(chain, address) => format!("fetch:address_transactions:{}:{}", chain, address),
-            Self::FetchTransaction(chain, hash) => format!("fetch:transaction:{}:{}", chain, hash),
             Self::FetchAssets(asset_id) => format!("fetch:assets:{}", asset_id),
             Self::FetchNftAsset(asset_id) => format!("fetch:nft_asset:{}", asset_id),
             Self::NftAssetIds(chain, address) => format!("nft:asset_ids:{}:{}", chain, address),
@@ -91,6 +92,7 @@ impl CacheKey<'_> {
             Self::AuthNonce(device_id, nonce) => format!("auth:nonce:{}:{}", device_id, nonce),
             Self::AccessToken(provider, _) => format!("access_token:{}", provider),
             Self::AddressStatus(chain, address) => format!("address:statuses:{}:{}", chain, address),
+            Self::LastAddressStatus(chain, address) => format!("address:last_statuses:{}:{}", chain, address),
             Self::JobStatus(name) => format!("jobs:status:{}", name),
             Self::Markets => "markets:markets".to_string(),
             Self::SwapDepositIds(provider) => format!("swap:deposit_ids:{}", provider),
@@ -114,7 +116,8 @@ impl CacheKey<'_> {
             Self::ReferralIpCheck(_) | Self::FiatIpCheck(_) => CacheRetention::Config(CacheRetentionKey::IpCheck),
             Self::InactiveDeviceObserver(_) => CacheRetention::Config(CacheRetentionKey::InactiveDevice),
             Self::FetchCoinAddresses(_, _) => CacheRetention::Config(CacheRetentionKey::CoinAddresses),
-            Self::FetchTokenAddresses(_, _) | Self::FetchNftAssetsAddresses(_, _) | Self::FetchAddressTransactions(_, _) | Self::FetchTransaction(_, _) | Self::FetchAssets(_) => CacheRetention::Config(CacheRetentionKey::ProcessedPayload),
+            Self::FetchBalanceChanges(_, _) => CacheRetention::Config(CacheRetentionKey::BalanceChanges),
+            Self::FetchTokenAddresses(_, _) | Self::FetchNftAssetsAddresses(_, _) | Self::FetchAddressTransactions(_, _) | Self::FetchAssets(_) => CacheRetention::Config(CacheRetentionKey::ProcessedPayload),
             Self::FetchNftAsset(_) => CacheRetention::Config(CacheRetentionKey::NftAsset),
             Self::NftAssetIds(_, _) => CacheRetention::Config(CacheRetentionKey::NftAssetIds),
             Self::PriceProviders => CacheRetention::Config(CacheRetentionKey::PriceProviders),
@@ -122,6 +125,7 @@ impl CacheKey<'_> {
             Self::FiatQuote(_, _, _) => CacheRetention::Config(CacheRetentionKey::FiatQuote),
             Self::AuthNonce(_, _) => CacheRetention::Config(CacheRetentionKey::AuthNonce),
             Self::AddressStatus(_, _) => CacheRetention::Config(CacheRetentionKey::AddressStatus),
+            Self::LastAddressStatus(_, _) => CacheRetention::Config(CacheRetentionKey::LastAddressStatus),
             Self::JobStatus(_) => CacheRetention::Config(CacheRetentionKey::JobStatus),
             Self::Markets => CacheRetention::Config(CacheRetentionKey::Markets),
             Self::SwapDepositIds(_) => CacheRetention::Config(CacheRetentionKey::SwapDepositIds),
@@ -156,7 +160,7 @@ mod tests {
     #[test]
     fn test_retention_from_config() {
         for (key, name, retention) in [
-            (CacheKey::FetchTransaction("ethereum", "0x123"), "fetch:transaction:ethereum:0x123", CacheRetentionKey::ProcessedPayload),
+            (CacheKey::FetchAddressTransactions("ethereum", "0x123"), "fetch:address_transactions:ethereum:0x123", CacheRetentionKey::ProcessedPayload),
             (CacheKey::TransactionFeeEstimates("tron"), "transactions:fee_estimates:tron", CacheRetentionKey::TransactionFeeEstimates),
             (CacheKey::FiatQuote(1, 2, "quote"), "fiat:quote:1:2:quote", CacheRetentionKey::FiatQuote),
             (CacheKey::ReferralIpCheck("1.1.1.1"), "referral:ip_check:1.1.1.1", CacheRetentionKey::IpCheck),

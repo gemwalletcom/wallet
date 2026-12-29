@@ -1,5 +1,6 @@
 package com.gemwallet.android.features.wallet.presents
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import com.gemwallet.android.ui.R
 import com.gemwallet.android.ui.components.RefreshOnTimer
 import com.gemwallet.android.ui.components.TabsBar
 import com.gemwallet.android.ui.components.chart.ChartSection
+import com.gemwallet.android.ui.components.list_item.AssetListItem
 import com.gemwallet.android.ui.components.list_item.GemListRowView
 import com.gemwallet.android.ui.components.list_item.SubheaderItem
 import com.gemwallet.android.ui.components.list_item.property.itemsPositioned
@@ -36,7 +38,6 @@ import com.gemwallet.android.ui.components.screen.Scene
 import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.localization.stringRes
 import com.wallet.core.primitives.PortfolioType
-import uniffi.gemstone.GemChartPhase
 import uniffi.gemstone.PortfolioChartType
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,12 +47,11 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
     RefreshOnTimer(refreshIntervalMillis, viewModel::refresh)
 
     val statistics by viewModel.statistics.collectAsStateWithLifecycle()
+    val assets by viewModel.assets.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
     val showSegmentedControl by viewModel.showSegmentedControl.collectAsStateWithLifecycle()
     val selectedChartType by viewModel.selectedChartType.collectAsStateWithLifecycle()
-    val state by viewModel.chartUIState.collectAsStateWithLifecycle()
-    val showChartTypePicker by viewModel.showChartTypePicker.collectAsStateWithLifecycle()
 
     Scene(
         titleContent = {
@@ -62,11 +62,7 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
             }
         },
         onClose = onCancel,
-        actions = {
-            if (showChartTypePicker) {
-                ChartTypeSelector(selected = selectedChartType, onSelect = viewModel::setChartType)
-            }
-        },
+        actions = { ChartTypeSelector(selected = selectedChartType, onSelect = viewModel::setChartType) },
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -75,10 +71,19 @@ fun PortfolioScreen(onCancel: () -> Unit, viewModel: PortfolioViewModel = hiltVi
         ) {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item { PortfolioChart(viewModel) }
-                if (state.phase is GemChartPhase.Data || state.phase is GemChartPhase.NoData) {
-                    if (statistics.isNotEmpty()) {
-                        item { SubheaderItem(R.string.common_info) }
-                        itemsPositioned(statistics) { position, row -> GemListRowView(row = row, listPosition = position) }
+                if (statistics.isNotEmpty()) {
+                    item { SubheaderItem(R.string.common_info) }
+                    itemsPositioned(statistics) { position, row -> GemListRowView(row = row, listPosition = position) }
+                }
+                if (assets.isNotEmpty()) {
+                    item { SubheaderItem(R.string.assets_title) }
+                    itemsPositioned(assets) { position, asset ->
+                        AssetListItem(
+                            row = asset.row,
+                            listPosition = position,
+                            modifier = Modifier.clickable { viewModel.onSelectAsset(asset) },
+                            isSelected = asset.isSelected,
+                        )
                     }
                 }
             }

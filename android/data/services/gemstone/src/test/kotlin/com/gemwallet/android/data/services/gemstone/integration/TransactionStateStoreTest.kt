@@ -11,12 +11,13 @@ import com.gemwallet.android.ext.toIdentifier
 import com.gemwallet.android.serializer.toJson
 import com.gemwallet.android.testkit.mockAssetId
 import com.gemwallet.android.testkit.mockTransaction
+import com.gemwallet.android.testkit.mockTransactionAssetValue
 import com.gemwallet.android.testkit.mockTransactionId
+import com.gemwallet.android.testkit.mockTransactionSwapMetadata
 import com.gemwallet.android.testkit.mockWallet
 import com.wallet.core.primitives.Chain
 import com.wallet.core.primitives.TransactionId
 import com.wallet.core.primitives.TransactionState
-import com.wallet.core.primitives.TransactionSwapMetadata
 import com.wallet.core.primitives.TransactionType
 import com.wallet.core.primitives.WalletId
 import kotlinx.coroutines.Dispatchers
@@ -39,10 +40,10 @@ class TransactionStateStoreTest {
             val otherWallet = mockWallet(id = WalletId("wallet-2"))
             database.walletsDao().insert(wallet.toRecord())
             database.walletsDao().insert(otherWallet.toRecord())
-            val metadata = TransactionSwapMetadata(mockAssetId(), "100", mockAssetId(chain = Chain.Ethereum), "200")
-            val swapAssets = listOf(metadata.fromAsset.toIdentifier(), metadata.toAsset.toIdentifier()).sorted()
+            val metadata = mockTransactionSwapMetadata(to = mockTransactionAssetValue(mockAssetId(chain = Chain.Ethereum), "200"))
+            val swapAssets = listOf(metadata.from.assetId.toIdentifier(), metadata.to.assetId.toIdentifier()).sorted()
             val pending = mockTransaction(type = TransactionType.Swap, state = TransactionState.Pending, metadata = metadata.toJson())
-            val confirmed = pending.copy(id = mockTransactionId(hash = "final-hash"), state = TransactionState.Confirmed, metadata = metadata.copy(toValue = "250").toJson())
+            val confirmed = pending.copy(id = mockTransactionId(hash = "final-hash"), state = TransactionState.Confirmed, metadata = metadata.copy(to = metadata.to.copy(value = "250")).toJson())
             store.addTransactions(wallet.id.id, listOf(pending.toGem(), confirmed.toGem()))
             store.addTransactions(otherWallet.id.id, listOf(pending.toGem()))
             val recordId = database.transactionsDao().getTransaction(pending.id, wallet.id)?.recordId
@@ -77,11 +78,11 @@ class TransactionStateStoreTest {
             val store = GemstoneTransactionStateStore(database.transactionsDao(), RoomStoreTransactionRunner(database))
             val wallet = mockWallet()
             database.walletsDao().insert(wallet.toRecord())
-            val quoted = TransactionSwapMetadata(mockAssetId(), "100", mockAssetId(chain = Chain.Ethereum), "200")
+            val quoted = mockTransactionSwapMetadata(to = mockTransactionAssetValue(mockAssetId(chain = Chain.Ethereum), "200"))
             val pending = mockTransaction(type = TransactionType.Swap, state = TransactionState.Pending, metadata = quoted.toJson())
             store.addTransactions(wallet.id.id, listOf(pending.toGem()))
-            val delivered = quoted.copy(toAsset = mockAssetId(chain = Chain.Solana), toValue = "499590000")
-            val assetIds = listOf(delivered.fromAsset.toIdentifier(), delivered.toAsset.toIdentifier())
+            val delivered = quoted.copy(to = mockTransactionAssetValue(mockAssetId(chain = Chain.Solana), "499590000"))
+            val assetIds = listOf(delivered.from.assetId.toIdentifier(), delivered.to.assetId.toIdentifier())
 
             store.updateTransaction(wallet.id.id, pending.id.identifier, GemTransactionStateUpdate(TransactionState.Confirmed.toGem(), null, BigInteger("499590000"), null, delivered.toJson(), null, assetIds))
 

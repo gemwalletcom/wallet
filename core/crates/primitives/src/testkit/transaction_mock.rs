@@ -1,5 +1,8 @@
 use crate::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
-use crate::{AssetId, Chain, DateTime, PerpetualDirection, SwapProvider, Transaction, TransactionDirection, TransactionId, TransactionPerpetualMetadata, TransactionState, TransactionSwapMetadata, TransactionType, TransactionUtxoInput};
+use crate::{
+    AssetId, Chain, DateTime, PerpetualDirection, SwapProvider, Transaction, TransactionAssetValue, TransactionDirection, TransactionId, TransactionPerpetualMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
+    TransactionUtxoInput,
+};
 use num_bigint::BigUint;
 
 impl Transaction {
@@ -61,12 +64,13 @@ impl Transaction {
     }
 
     pub fn mock_swap_with_provider(state: TransactionState, provider: Option<&str>) -> Self {
-        let metadata = TransactionSwapMetadata {
-            from_value: BigUint::from(5u32),
-            to_value: BigUint::from(1u32),
-            provider: provider.map(str::to_string),
-            ..TransactionSwapMetadata::mock()
-        };
+        let metadata = TransactionSwapMetadata::from_provider_id(
+            AssetId::from_chain(Chain::Ethereum),
+            BigUint::from(5u32),
+            AssetId::from_chain(Chain::Bitcoin),
+            BigUint::from(1u32),
+            provider.map(str::to_string),
+        );
         Self {
             transaction_type: TransactionType::Swap,
             state,
@@ -100,6 +104,15 @@ impl Transaction {
         )
     }
 
+    pub fn mock_refunded_swap(refund_asset_id: AssetId) -> Self {
+        let metadata = TransactionSwapMetadata::mock().with_refund(Some(TransactionAssetValue::mock(refund_asset_id)));
+        Self {
+            state: TransactionState::Refunded,
+            metadata: Some(serde_json::to_value(metadata).unwrap()),
+            ..Self::mock_swap()
+        }
+    }
+
     pub fn mock_utxo(utxo_inputs: Vec<TransactionUtxoInput>, utxo_outputs: Vec<TransactionUtxoInput>) -> Self {
         Transaction::new_with_utxo(
             "btc_tx_hash".to_string(),
@@ -127,6 +140,12 @@ impl TransactionSwapMetadata {
             BigUint::from(10_000_000_000_000_000_000u128),
             SwapProvider::Thorchain,
         )
+    }
+}
+
+impl TransactionAssetValue {
+    pub fn mock(asset_id: AssetId) -> Self {
+        Self::new(asset_id, BigUint::from(1121786u32))
     }
 }
 

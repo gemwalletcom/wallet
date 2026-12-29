@@ -8,6 +8,7 @@ import class Gemstone.GemReceiveService
 import class Gemstone.GemRecipientService
 import enum Gemstone.GemRecipientType
 import enum Gemstone.GemStakeAmountInput
+import struct Gemstone.GemSubmitResult
 import class Gemstone.GemSwapQuoteService
 import struct Gemstone.GemTransferData
 import struct Gemstone.GemValidatorRow
@@ -44,20 +45,15 @@ public extension ViewModelFactory {
     func confirmTransferScene(
         wallet: Wallet,
         data: GemTransferData,
-        confirmTransferDelegate: TransferDataCallback.ConfirmTransferDelegate? = nil,
         simulation: SimulationResult? = nil,
-        onComplete: VoidAction,
+        onComplete: ((GemSubmitResult) -> Void)? = nil,
     ) -> ConfirmTransferSceneViewModel {
         ConfirmTransferSceneViewModel(
-            request: ConfirmTransferRequest(
-                data: data,
-                delegate: confirmTransferDelegate,
-            ),
             wallet: wallet,
-            confirmation: confirmTransferService.confirmation(wallet: wallet.toGem(), transfer: data, simulation: simulation),
+            confirmation: confirmTransferService.confirmation(wallet: wallet.toGem(), transfer: data, simulation: simulation, format: NumberInput.format()),
             onComplete: { [toastPresenter] result in
                 Task { toastPresenter.present(.transfer(result)) }
-                onComplete?()
+                onComplete?(result)
             },
         )
     }
