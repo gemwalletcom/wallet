@@ -41,7 +41,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn update_price_flags(&self) -> Result<(usize, usize), DatabaseError>;
     async fn update_usage_ranks(&self, windows: Vec<(DateTime, i64)>, retain_since: DateTime, batch_size: usize) -> Result<usize, DatabaseError>;
     async fn update_perpetuals(&self, assets: Vec<Asset>, asset_updates: Vec<AssetUpdate>, perpetuals: Vec<Perpetual>) -> Result<Result<usize, DatabaseError>, DatabaseError>;
-    async fn get_asset_catalog(&self) -> Result<AssetCatalog, DatabaseError>;
+    async fn get_asset_catalog(&self, swap_limit: usize) -> Result<AssetCatalog, DatabaseError>;
     async fn get_list_tag(&self, tag_id: String) -> Result<Option<Tag>, DatabaseError>;
     async fn get_list_tags(&self) -> Result<Vec<Tag>, DatabaseError>;
     async fn set_list_assets(&self, tag_id: String, list_name: String, list_id: ListId, asset_ids: Vec<AssetId>, is_new_tag: bool) -> Result<Option<usize>, DatabaseError>;
@@ -209,8 +209,8 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn get_asset_catalog(&self) -> Result<AssetCatalog, DatabaseError> {
-        self.database.run(AssetsRepository::get_asset_catalog).await
+    async fn get_asset_catalog(&self, swap_limit: usize) -> Result<AssetCatalog, DatabaseError> {
+        self.database.run(move |client| client.get_asset_catalog(swap_limit)).await
     }
 
     async fn get_list_tag(&self, tag_id: String) -> Result<Option<Tag>, DatabaseError> {

@@ -14,8 +14,6 @@ use crate::repositories::{Condition, QueryFilter, in_key_order, matching};
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
-const SWAP_RANK: i32 = 21;
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum AssetUpdate {
     IsEnabled(bool),
@@ -70,7 +68,7 @@ pub trait AssetsRepository {
     fn get_assets(&mut self, asset_ids: Vec<AssetId>) -> Result<Vec<Asset>, DatabaseError>;
     fn get_assets_basic(&mut self, asset_ids: Vec<AssetId>) -> Result<Vec<AssetBasic>, DatabaseError>;
     fn get_assets_with_prices(&mut self, filters: Vec<AssetFilter>, max_age: Duration) -> Result<Vec<AssetPriceMetadata>, DatabaseError>;
-    fn get_asset_catalog(&mut self) -> Result<AssetCatalog, DatabaseError>;
+    fn get_asset_catalog(&mut self, swap_limit: usize) -> Result<AssetCatalog, DatabaseError>;
 }
 
 fn asset_row(client: &mut DatabaseClient, asset_id: &str) -> Result<AssetRow, diesel::result::Error> {
@@ -253,16 +251,18 @@ impl AssetsRepository for DatabaseClient {
             .collect())
     }
 
-    fn get_asset_catalog(&mut self) -> Result<AssetCatalog, DatabaseError> {
+    fn get_asset_catalog(&mut self, swap_limit: usize) -> Result<AssetCatalog, DatabaseError> {
         use crate::schema::assets::dsl::*;
-        let rows = assets
-            .filter(is_enabled.and(is_buyable.or(is_sellable)).or(is_swappable.and(rank.gt(SWAP_RANK))))
-            .select((id, is_enabled.and(is_buyable), is_enabled.and(is_sellable), is_swappable.and(rank.gt(SWAP_RANK))))
-            .order((rank.desc(), id.asc()))
-            .load::<(String, bool, bool, bool)>(&mut self.connection)?;
-        let ids = |is_listed: fn(&(String, bool, bool, bool)) -> bool| rows.iter().filter(|row| is_listed(row)).map(|row| row.0.clone()).collect();
-
-        Ok(AssetCatalog::new(ids(|row| row.1), ids(|row| row.2), ids(|row| row.3)))
+        let by_rank = (rank.desc(), id.asc());
+        let fiat = assets
+            .filter(is_enabled.and(is_buyable.or(is_sellable)))
+            .select((id, is_buyable, is_sellable))
+            .order(by_rank)
+            .load::<(String, bool, bool)>(&mut self.connection)?;
+        let swappable = assets.filter(is_swappable).select(id).order(by_rank).limit(swap_limit as i64).load(&mut self.connection)?;
+        let buyable = fiat.iter().filter(|(_, buyable, _)| *buyable).map(|(asset_id, _, _)| asset_id.clone()).collect();
+        let sellable = fiat.into_iter().filter(|(_, _, sellable)| *sellable).map(|(asset_id, _, _)| asset_id).collect();
+        Ok(AssetCatalog::new(buyable, sellable, swappable))
     }
 }
 
@@ -323,7 +323,7 @@ mod database_integration_tests {
                     vec![AssetUpdate::IsEnabled(true), AssetUpdate::IsBuyable(true), AssetUpdate::IsSellable(true), AssetUpdate::IsSwappable(true), AssetUpdate::Rank(22)],
                 )?;
                 update(client, Chain::Bitcoin, vec![AssetUpdate::IsBuyable(true), AssetUpdate::IsSellable(true), AssetUpdate::IsSwappable(true), AssetUpdate::Rank(90)])?;
-                client.get_asset_catalog()
+                client.get_asset_catalog(2)
             })
             .await
             .unwrap();
