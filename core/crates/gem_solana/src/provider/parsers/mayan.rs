@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use gem_encoding::{borsh::BorshDeserialize, decode_base58};
 use num_bigint::{BigInt, BigUint, Sign};
 use primitives::decode_hex_literal;
@@ -17,8 +19,6 @@ use super::{JupiterParser, ParseContext, ParseContextExt, TransactionParser, jup
 
 const TARGET_PROGRAM_ACCOUNT_INDEX: usize = 0;
 const TRADER_ACCOUNT_INDEX: usize = 1;
-const ORDER_STATE_ACCOUNT_INDEX: usize = 3;
-const ORDER_TOKEN_ACCOUNT_INDEX: usize = 4;
 const SETTLE_DISCRIMINATOR: [u8; 8] = decode_hex_literal("af2ab957908366d4");
 const SETTLE_STATE_TOKEN_ACCOUNT_INDEX: usize = 1;
 const SETTLE_PAYER_ACCOUNT_INDEX: usize = 2;
@@ -64,16 +64,16 @@ impl TransactionParser<ParseContext<'_>, Transaction> for MayanParser {
 
     fn parse(&self, context: &ParseContext<'_>) -> Option<Transaction> {
         let instructions = &context.transaction.transaction.message.instructions;
-        let reverted = context.transaction.meta.has_error();
-        let deposit = instructions.iter().find_map(|instruction| {
-            let layout = deposit_layout(context.transaction, instruction)?;
-            (reverted || layout.program_id == MAYAN_SWIFT_V2_PROGRAM_ID).then_some((instruction, layout))
-        });
+        let deposit = instructions.iter().find_map(|instruction| Some((instruction, deposit_layout(context.transaction, instruction)?)));
         let Some((instruction, layout)) = deposit else {
             return settle_payout(context);
         };
         let trader = context.transaction.instruction_signer(instruction, TRADER_ACCOUNT_INDEX)?.clone();
-        let (asset_id, value) = if reverted { requested_input(context, instruction, layout)? } else { source_debit(context, instruction, &trader)? };
+        let (asset_id, value) = if context.transaction.meta.has_error() {
+            requested_input(context, instruction, layout)?
+        } else {
+            source_debit(context.transaction, instruction, &trader)?
+        };
 
         context.make_swap_transaction(trader, MAYAN_CPI_PROXY_PROGRAM_ID, asset_id, value)
     }
@@ -179,37 +179,30 @@ fn requested_input(context: &ParseContext<'_>, instruction: &Instruction, layout
     Some((mint_asset_id(mint), BigUint::from(amount)))
 }
 
-fn source_debit(context: &ParseContext<'_>, instruction: &Instruction, trader: &str) -> Option<(AssetId, BigUint)> {
-    let mut debits = context.transaction.meta.get_token_balance_changes_by_owner(trader).into_iter().filter(|change| change.amount.sign() == Sign::Minus);
+fn source_debit(transaction: &BlockTransaction, instruction: &Instruction, trader: &str) -> Option<(AssetId, BigUint)> {
+    let mut debits = transaction.meta.get_token_balance_changes_by_owner(trader).into_iter().filter(|change| change.amount.sign() == Sign::Minus);
     if let Some(debit) = debits.next() {
         return debits.next().is_none().then(|| (debit.asset_id, debit.amount.into_parts().1));
     }
 
-    let native = context.transaction.get_balance_changes_by_owner(trader);
-    let amount = native.amount + created_order_accounts_rent(context, instruction);
-    (amount.sign() == Sign::Minus).then(|| (Chain::Solana.as_asset_id(), amount.magnitude().clone()))
+    let native = transaction.get_balance_change_without_rent_by_owner(trader);
+    let amount = native.amount + created_order_accounts_rent(transaction, instruction, trader);
+    (amount.sign() == Sign::Minus).then(|| (native.asset_id, amount.into_parts().1))
 }
 
-fn created_order_accounts_rent(context: &ParseContext<'_>, instruction: &Instruction) -> BigInt {
-    [ORDER_STATE_ACCOUNT_INDEX, ORDER_TOKEN_ACCOUNT_INDEX]
+fn created_order_accounts_rent(transaction: &BlockTransaction, instruction: &Instruction, trader: &str) -> BigInt {
+    let meta = &transaction.meta;
+    let accounts: BTreeSet<u8> = instruction.accounts.iter().copied().collect();
+    accounts
         .into_iter()
-        .filter_map(|account_position| instruction.accounts.get(account_position).copied())
-        .map(|account_index| {
-            let index = account_index as usize;
-            let pre = context.transaction.meta.pre_balances.get(index).copied().unwrap_or(0);
-            let post = context.transaction.meta.post_balances.get(index).copied().unwrap_or(0);
-            if pre != 0 || post <= pre {
-                return BigInt::from(0);
+        .filter(|account| meta.pre_balances.get(usize::from(*account)) == Some(&0))
+        .filter_map(|account| {
+            let balance = BigInt::from(*meta.post_balances.get(usize::from(account))?);
+            match meta.get_post_token_balance(i64::from(account)) {
+                Some(token) if token.owner == trader => None,
+                Some(token) if token.mint == WSOL_TOKEN_ADDRESS => Some(balance - BigInt::from(token.get_amount())),
+                _ => Some(balance),
             }
-
-            let wrapped_sol = context
-                .transaction
-                .meta
-                .get_post_token_balance(i64::from(account_index))
-                .filter(|balance| balance.mint == WSOL_TOKEN_ADDRESS)
-                .map(|balance| BigInt::from(balance.get_amount()))
-                .unwrap_or_default();
-            BigInt::from(post - pre) - wrapped_sol
         })
         .sum()
 }
@@ -345,6 +338,27 @@ mod tests {
         assert_eq!(transaction.from, "BnPkG7QaDZQ4k4m2sPYb5mVEA2GgpphY9kgzWAHxjtvC");
         assert_eq!(transaction.to, MAYAN_CPI_PROXY_PROGRAM_ID);
         assert_eq!(transaction.value, BigUint::from(10_000_000u64));
+    }
+
+    #[test]
+    fn test_parse_mctp_deposit() {
+        for (payload, trader, value) in [
+            (include_str!("../../../testdata/mayan_mctp_order.json"), "2KJa5CnskVXMJ7XJrSMt3uhmYxY47n1WBB2nxXaxTQjd", 20_000_000u64),
+            (include_str!("../../../testdata/mayan_fast_mctp_order.json"), "FqyL3KzNfNYP2xoxSPN5hpiSG1THBhsnM9PsV8T8yGyj", 15_000_000),
+        ] {
+            let swap = parse_transaction(payload);
+
+            assert_eq!((swap.transaction_type.clone(), swap.state), (TransactionType::Swap, TransactionState::Confirmed));
+            assert_eq!((swap.asset_id.clone(), swap.value.clone()), (Chain::Solana.as_asset_id(), BigUint::from(value)));
+            assert_eq!((swap.from.as_str(), swap.to.as_str()), (trader, MAYAN_CPI_PROXY_PROGRAM_ID));
+            assert!(swap.metadata.is_none());
+
+            let reverted = Transaction {
+                state: TransactionState::Reverted,
+                ..swap
+            };
+            assert_eq!(map_reverted_transaction(load_json_rpc_result(payload)), Some(reverted));
+        }
     }
 
     #[test]

@@ -7,7 +7,7 @@ use crate::{
     ASSOCIATED_TOKEN_ACCOUNT_PROGRAM, COMPUTE_BUDGET_PROGRAM_ID, MEMO_PROGRAM_ID, METAPLEX_CORE_PROGRAM, METAPLEX_PROGRAM, STAKE_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022,
     constants::STAKE_ACCOUNT_SPACE,
     instructions::{stake, system},
-    models::{BlockTransaction, BlockTransactions, Instruction, SingleTransaction, TokenBalanceChange, TransactionSignature},
+    models::{BlockTransaction, BlockTransactions, Instruction, SingleTransaction, TransactionSignature},
 };
 use primitives::solana_rent::rent_exempt_minimum_at_slot;
 use primitives::transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata};
@@ -277,15 +277,11 @@ fn get_swap_provider(account_keys: &[String]) -> Option<(SwapProvider, &'static 
 }
 
 fn map_swap_metadata(transaction: &BlockTransaction, owner: &str, provider: SwapProvider) -> Option<TransactionSwapMetadata> {
-    let native_change = transaction.get_balance_changes_by_owner(owner);
-    let balance_changes = TokenBalanceChange {
-        amount: native_change.amount + transaction.get_created_token_accounts_rent_by_owner(owner),
-        ..native_change
-    };
+    let native_change = transaction.get_balance_change_without_rent_by_owner(owner);
     let token_balance_changes = transaction.meta.get_token_balance_changes_by_owner(owner);
 
     let (first, second) = match token_balance_changes.as_slice() {
-        [change] => (&balance_changes, change),
+        [change] => (&native_change, change),
         [first, second] => (first, second),
         _ => return None,
     };

@@ -216,7 +216,15 @@ impl BlockTransaction {
         }
     }
 
-    pub fn get_created_token_accounts_rent_by_owner(&self, owner: &str) -> BigInt {
+    pub fn get_balance_change_without_rent_by_owner(&self, owner: &str) -> TokenBalanceChange {
+        let change = self.get_balance_changes_by_owner(owner);
+        TokenBalanceChange {
+            amount: change.amount + self.get_created_token_accounts_rent_by_owner(owner),
+            ..change
+        }
+    }
+
+    fn get_created_token_accounts_rent_by_owner(&self, owner: &str) -> BigInt {
         if !self.is_fee_payer(owner) {
             return BigInt::from(0);
         }

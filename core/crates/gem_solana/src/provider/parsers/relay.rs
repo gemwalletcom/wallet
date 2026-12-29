@@ -9,7 +9,7 @@ use primitives::{AssetId, Chain, Transaction};
 
 use crate::{
     RELAY_DEPOSITORY_PROGRAM_ID, RELAY_FORWARDER_PROGRAM_ID,
-    models::{BlockTransaction, Instruction, TokenBalanceChange},
+    models::{BlockTransaction, Instruction},
 };
 
 use super::{ParseContext, ParseContextExt, TransactionParser, jupiter};
@@ -114,13 +114,11 @@ fn decode_forward(context: &ParseContext<'_>, instruction: &Instruction) -> Opti
 }
 
 fn spent_balance_change(transaction: &BlockTransaction, owner: &str) -> Option<(AssetId, BigUint)> {
-    let change = transaction.meta.get_token_balance_changes_by_owner(owner).into_iter().find(|change| change.amount.sign() == Sign::Minus).unwrap_or_else(|| {
-        let native = transaction.get_balance_changes_by_owner(owner);
-        TokenBalanceChange {
-            amount: native.amount + transaction.get_created_token_accounts_rent_by_owner(owner),
-            ..native
-        }
-    });
+    let token_changes = transaction.meta.get_token_balance_changes_by_owner(owner);
+    let change = token_changes
+        .into_iter()
+        .find(|change| change.amount.sign() == Sign::Minus)
+        .unwrap_or_else(|| transaction.get_balance_change_without_rent_by_owner(owner));
     (change.amount.sign() == Sign::Minus).then(|| (change.asset_id, change.amount.into_parts().1))
 }
 
