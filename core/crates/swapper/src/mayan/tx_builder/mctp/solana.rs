@@ -2,7 +2,16 @@ use std::{fmt::Debug, sync::Arc};
 
 use gem_client::Client;
 use gem_crypto::random;
-use gem_solana::{AccountMeta, Instruction, Pubkey, SolanaAddress, anchor::global_discriminator, associated_token::get_associated_token_address_with_program_id, find_program_address, instructions::program_ids};
+use gem_solana::{
+    AccountMeta, Instruction, Pubkey, SolanaAddress,
+    anchor::global_discriminator,
+    associated_token::get_associated_token_address_with_program_id,
+    find_program_address,
+    instructions::{
+        program_ids,
+        swap::{MAYAN_MCTP_INIT_BRIDGE_LEDGER, MAYAN_MCTP_INIT_ORDER_LEDGER},
+    },
+};
 use strum::IntoStaticStr;
 
 use super::redeem_relayer_fee;
@@ -207,7 +216,7 @@ fn create_mctp_swap_ledger_instruction(route: &MayanMctpQuote, context: &MctpBui
     let destination_chain_id = wormhole_chain_id(&route.to_chain)?;
     let mctp_program = SolanaAddress::parse(MAYAN_MCTP_PROGRAM_ID).map_err(solana_error)?.into();
     let mut data = bridge_ledger_data(route, context, amount_in_min64, destination_chain_id)?;
-    data[..8].copy_from_slice(&global_discriminator("init_order_ledger_gasless"));
+    data[..8].copy_from_slice(&global_discriminator(MAYAN_MCTP_INIT_ORDER_LEDGER));
     data[8 + 32 + 8 + 8 + 8 + 8 + 2 + 32] = MCTP_MODE_SWAP;
     data.extend_from_slice(&native_address_to_bytes32(&context.token_out, destination_chain_id)?);
     data.extend_from_slice(&min_amount_out(&route.min_amount_out, route.to_token.decimals, &route.to_chain, &QuoteType::Mctp)?.to_le_bytes());
@@ -231,7 +240,7 @@ fn create_mctp_swap_ledger_instruction(route: &MayanMctpQuote, context: &MctpBui
 
 fn bridge_ledger_data(route: &MayanMctpQuote, context: &MctpBuildContext, amount_in_min64: u64, destination_chain_id: u16) -> Result<Vec<u8>, SwapperError> {
     let mut data = Vec::new();
-    data.extend_from_slice(&global_discriminator("init_bridge_ledger_gasless"));
+    data.extend_from_slice(&global_discriminator(MAYAN_MCTP_INIT_BRIDGE_LEDGER));
     data.extend_from_slice(&native_address_to_bytes32(&context.destination_address, destination_chain_id)?);
     data.extend_from_slice(&amount_in_min64.to_le_bytes());
     data.extend_from_slice(&gas_drop_amount(&route.gas_drop, &route.to_chain, &QuoteType::Mctp, false)?.to_le_bytes());
@@ -281,7 +290,7 @@ mod tests {
         assert_eq!(instruction.accounts[3].pubkey.to_string(), MAYAN_MCTP_PROGRAM_ID);
         assert_eq!(instruction.accounts[4].pubkey.to_string(), SOLANA_USDC_TOKEN_ID);
         assert_eq!(instruction.accounts[7].pubkey, mctp_referrer_pubkey(&route).unwrap());
-        assert_eq!(&instruction.data[..8], global_discriminator("init_bridge_ledger_gasless").as_slice());
+        assert_eq!(&instruction.data[..8], global_discriminator(MAYAN_MCTP_INIT_BRIDGE_LEDGER).as_slice());
         assert_eq!(instruction.data[8 + 32 + 8 + 8 + 8 + 8 + 2 + 32], MCTP_MODE_WITH_FEE);
     }
 
@@ -297,7 +306,7 @@ mod tests {
 
         assert_eq!(instruction.program_id.to_string(), MAYAN_MCTP_PROGRAM_ID);
         assert_eq!(instruction.accounts.len(), 6);
-        assert_eq!(&instruction.data[..8], global_discriminator("init_order_ledger_gasless").as_slice());
+        assert_eq!(&instruction.data[..8], global_discriminator(MAYAN_MCTP_INIT_ORDER_LEDGER).as_slice());
         assert_eq!(instruction.data[8 + 32 + 8 + 8 + 8 + 8 + 2 + 32], MCTP_MODE_SWAP);
     }
 }

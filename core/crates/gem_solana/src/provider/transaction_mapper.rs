@@ -169,12 +169,16 @@ fn map_stake_action(transaction: &BlockTransaction, slot: u64) -> Option<StakeAc
                 let action = match *data.first_chunk::<4>()? {
                     stake::INITIALIZE_DISCRIMINANT => continue,
                     stake::DELEGATE_STAKE_DISCRIMINANT => {
-                        let requested = if transaction.meta.has_error() { requested_account_lamports(transaction, stake_account) } else { None };
+                        let lamports = if transaction.meta.has_error() {
+                            requested_account_lamports(transaction, stake_account).unwrap_or(balance)
+                        } else {
+                            balance
+                        };
                         StakeAction {
                             transaction_type: TransactionType::StakeDelegate,
                             from: transaction.instruction_signer(instruction, 5)?.clone(),
                             to: transaction.instruction_account(instruction, 1)?.clone(),
-                            value: BigUint::from(requested.unwrap_or(balance).saturating_sub(rent_exempt_minimum_at_slot(STAKE_ACCOUNT_SPACE, slot))),
+                            value: BigUint::from(lamports.saturating_sub(rent_exempt_minimum_at_slot(STAKE_ACCOUNT_SPACE, slot))),
                         }
                     }
                     stake::DEACTIVATE_DISCRIMINANT => StakeAction {

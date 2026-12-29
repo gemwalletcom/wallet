@@ -5,12 +5,15 @@ use primitives::transaction_metadata_types::{TransactionAssetTransfer, Transacti
 use primitives::{AssetId, Chain, Transaction, TransactionState, TransactionType};
 
 use crate::{
-    MAYAN_CPI_PROXY_PROGRAM_ID, MAYAN_FAST_MCTP_PROGRAM_ID, MAYAN_MCTP_PROGRAM_ID, MAYAN_SWIFT_V2_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, WSOL_TOKEN_ADDRESS, anchor,
-    instructions::{system, token},
+    MAYAN_CPI_PROXY_PROGRAM_ID, MAYAN_FAST_MCTP_PROGRAM_ID, MAYAN_MCTP_PROGRAM_ID, MAYAN_SWIFT_V2_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSTEM_PROGRAMS, TOKEN_PROGRAM, TOKEN_PROGRAM_2022, WSOL_TOKEN_ADDRESS, anchor,
+    instructions::{
+        swap::{MAYAN_FAST_MCTP_INIT_BRIDGE_LEDGER, MAYAN_FAST_MCTP_INIT_ORDER_LEDGER, MAYAN_MCTP_INIT_BRIDGE_LEDGER, MAYAN_MCTP_INIT_ORDER_LEDGER, MAYAN_SWIFT_INIT_ORDER},
+        system, token,
+    },
     models::{BlockTransaction, Instruction},
 };
 
-use super::{ParseContext, ParseContextExt, TransactionParser, jupiter, mint_asset_id};
+use super::{JupiterParser, ParseContext, ParseContextExt, TransactionParser, jupiter, mint_asset_id};
 
 const TARGET_PROGRAM_ACCOUNT_INDEX: usize = 0;
 const TRADER_ACCOUNT_INDEX: usize = 1;
@@ -23,12 +26,15 @@ const SETTLE_MINT_ACCOUNT_INDEX: usize = 3;
 const SETTLE_RECIPIENT_ACCOUNT_INDEX: usize = 4;
 const SETTLE_RECIPIENT_TOKEN_ACCOUNT_INDEX: usize = 6;
 
+const SWIFT_AMOUNT_OFFSET: usize = 8;
+const LEDGER_AMOUNT_OFFSET: usize = 40;
+
 const DEPOSITS: [DepositLayout; 5] = [
-    DepositLayout::new(MAYAN_SWIFT_V2_PROGRAM_ID, "init_order", 8, 7),
-    DepositLayout::new(MAYAN_MCTP_PROGRAM_ID, "init_bridge_ledger_gasless", 40, 5),
-    DepositLayout::new(MAYAN_MCTP_PROGRAM_ID, "init_order_ledger_gasless", 40, 4),
-    DepositLayout::new(MAYAN_FAST_MCTP_PROGRAM_ID, "init_bridge_ledger", 40, 6),
-    DepositLayout::new(MAYAN_FAST_MCTP_PROGRAM_ID, "init_order_ledger", 40, 5),
+    DepositLayout::new(MAYAN_SWIFT_V2_PROGRAM_ID, MAYAN_SWIFT_INIT_ORDER, SWIFT_AMOUNT_OFFSET, 7),
+    DepositLayout::new(MAYAN_MCTP_PROGRAM_ID, MAYAN_MCTP_INIT_BRIDGE_LEDGER, LEDGER_AMOUNT_OFFSET, 5),
+    DepositLayout::new(MAYAN_MCTP_PROGRAM_ID, MAYAN_MCTP_INIT_ORDER_LEDGER, LEDGER_AMOUNT_OFFSET, 4),
+    DepositLayout::new(MAYAN_FAST_MCTP_PROGRAM_ID, MAYAN_FAST_MCTP_INIT_BRIDGE_LEDGER, LEDGER_AMOUNT_OFFSET, 6),
+    DepositLayout::new(MAYAN_FAST_MCTP_PROGRAM_ID, MAYAN_FAST_MCTP_INIT_ORDER_LEDGER, LEDGER_AMOUNT_OFFSET, 5),
 ];
 
 struct DepositLayout {
@@ -53,11 +59,7 @@ pub(super) struct MayanParser;
 
 impl TransactionParser<ParseContext<'_>, Transaction> for MayanParser {
     fn matches(&self, context: &ParseContext<'_>) -> bool {
-        let transaction = context.transaction;
-        let instructions = &transaction.transaction.message.instructions;
-        instructions
-            .iter()
-            .any(|instruction| matches!(transaction.instruction_program(instruction), Some(MAYAN_CPI_PROXY_PROGRAM_ID | MAYAN_SWIFT_V2_PROGRAM_ID)))
+        context.transaction.transaction.message.instructions.iter().any(|instruction| is_cross_chain_instruction(context.transaction, instruction))
     }
 
     fn parse(&self, context: &ParseContext<'_>) -> Option<Transaction> {
@@ -74,6 +76,14 @@ impl TransactionParser<ParseContext<'_>, Transaction> for MayanParser {
         let (asset_id, value) = if reverted { requested_input(context, instruction, layout)? } else { source_debit(context, instruction, &trader)? };
 
         context.make_swap_transaction(trader, MAYAN_CPI_PROXY_PROGRAM_ID, asset_id, value)
+    }
+}
+
+fn is_cross_chain_instruction(transaction: &BlockTransaction, instruction: &Instruction) -> bool {
+    match transaction.instruction_program(instruction) {
+        Some(MAYAN_SWIFT_V2_PROGRAM_ID) => true,
+        Some(MAYAN_CPI_PROXY_PROGRAM_ID) => transaction.instruction_account(instruction, TARGET_PROGRAM_ACCOUNT_INDEX).is_some_and(|target| !SYSTEM_PROGRAMS.contains(&target.as_str())),
+        _ => false,
     }
 }
 
@@ -161,7 +171,7 @@ fn deposit_layout(transaction: &BlockTransaction, instruction: &Instruction) -> 
 }
 
 fn requested_input(context: &ParseContext<'_>, instruction: &Instruction, layout: &DepositLayout) -> Option<(AssetId, BigUint)> {
-    if jupiter::JupiterParser.matches(context) {
+    if JupiterParser.matches(context) {
         return jupiter::requested_input(context);
     }
     let mint = context.transaction.instruction_account(instruction, layout.mint_account_index)?;
@@ -208,7 +218,7 @@ fn created_order_accounts_rent(context: &ParseContext<'_>, instruction: &Instruc
 #[cfg(test)]
 mod tests {
     use num_bigint::BigUint;
-    use primitives::{AssetId, Chain, DateTime, TransactionId, TransactionState, TransactionType, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json_rpc::load_json_rpc_result};
+    use primitives::{AssetId, Chain, DateTime, SwapProvider, TransactionId, TransactionState, TransactionSwapMetadata, TransactionType, asset_constants::SOLANA_USDC_ASSET_ID, testkit::json_rpc::load_json_rpc_result};
 
     use crate::{
         JUPITER_PROGRAM_ID, USDT_TOKEN_MINT,
@@ -355,6 +365,35 @@ mod tests {
             };
             assert_eq!(map_reverted_transaction(load_json_rpc_result(payload)), Some(expected));
         }
+    }
+
+    #[test]
+    fn test_parse_reverted_same_chain_swap() {
+        let (cross_chain, created_at) = decode_transaction(include_str!("../../../testdata/mayan_deposit_jupiter_route_reverted.json"));
+        let deposit = cross_chain.transaction.message.instructions.iter().position(|instruction| deposit_layout(&cross_chain, instruction).is_some()).unwrap();
+        let mut same_chain = cross_chain.clone();
+        same_chain.transaction.message.instructions.remove(deposit);
+        let mut other_program = cross_chain;
+        let accounts = &mut other_program.transaction.message.instructions[deposit].accounts;
+        accounts[TARGET_PROGRAM_ACCOUNT_INDEX] = accounts[TRADER_ACCOUNT_INDEX];
+
+        let swap = ProtocolParsers::map_transaction(&same_chain, created_at, None).unwrap();
+
+        assert_eq!(
+            (swap.transaction_type.clone(), swap.state, swap.contract.as_deref()),
+            (TransactionType::Swap, TransactionState::Reverted, Some(JUPITER_PROGRAM_ID))
+        );
+        assert_eq!(
+            swap.swap_metadata(),
+            Some(TransactionSwapMetadata::new(
+                Chain::Solana.as_asset_id(),
+                BigUint::from(311_060_459u64),
+                AssetId::from_token(Chain::Solana, USDT_TOKEN_MINT),
+                BigUint::from(18_544_755u64),
+                SwapProvider::Jupiter,
+            ))
+        );
+        assert_eq!(ProtocolParsers::map_transaction(&other_program, created_at, None), None);
     }
 
     #[test]

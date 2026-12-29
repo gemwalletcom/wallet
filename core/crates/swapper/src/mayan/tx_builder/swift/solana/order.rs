@@ -1,6 +1,10 @@
 use gem_evm::EVM_ZERO_ADDRESS;
 use gem_hash::keccak::keccak256;
-use gem_solana::{AccountMeta, Instruction, Pubkey, SolanaAddress, anchor::global_discriminator, instructions::program_ids};
+use gem_solana::{
+    AccountMeta, Instruction, Pubkey, SolanaAddress,
+    anchor::global_discriminator,
+    instructions::{program_ids, swap::MAYAN_SWIFT_INIT_ORDER},
+};
 
 use crate::{
     SwapperError,
@@ -41,7 +45,7 @@ pub(super) fn create_init_instruction(
     };
 
     let mut data = Vec::new();
-    data.extend_from_slice(&global_discriminator("init_order"));
+    data.extend_from_slice(&global_discriminator(MAYAN_SWIFT_INIT_ORDER));
     data.extend_from_slice(&amount_in_min.to_le_bytes());
     data.push(u8::from(swift_input_contract == EVM_ZERO_ADDRESS));
     data.extend_from_slice(&required_u64(route.submit_relayer_fee64.as_deref())?.to_le_bytes());

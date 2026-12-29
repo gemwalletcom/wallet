@@ -14,7 +14,7 @@ const ROUTE_SOURCE_TOKEN_ACCOUNT_INDEX: usize = 2;
 const ROUTE_DESTINATION_MINT_INDEX: usize = 5;
 const SHARED_ACCOUNTS_ROUTE_SOURCE_MINT_INDEX: usize = 7;
 const SHARED_ACCOUNTS_ROUTE_DESTINATION_MINT_INDEX: usize = 8;
-const ROUTE_AMOUNTS_LEN: usize = 19;
+const ROUTE_AMOUNTS_LEN: usize = 2 * size_of::<u64>() + size_of::<u16>() + size_of::<u8>();
 const ROUTE_V2_SOURCE_MINT_INDEX: usize = 3;
 const ROUTE_V2_DESTINATION_MINT_INDEX: usize = 4;
 const SHARED_ACCOUNTS_ROUTE_V2_SOURCE_MINT_INDEX: usize = 6;
@@ -58,8 +58,8 @@ impl TransactionParser<ParseContext<'_>, Transaction> for JupiterParser {
 }
 
 pub(super) fn requested_input(context: &ParseContext<'_>) -> Option<(AssetId, BigUint)> {
-    let swap = JupiterParser.parse(context)?;
-    Some((swap.asset_id, swap.value))
+    let (_, swap) = context.requested_swap(decode_swap_request)?;
+    Some((swap.from_asset, swap.from_value))
 }
 
 fn route_arguments(data: &[u8], name: &str) -> Option<RouteArguments> {
