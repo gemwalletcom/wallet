@@ -58,21 +58,23 @@ The Cetus package-version guard is not a stub: it turns one on-chain failure int
 
 On-chain providers swap a fixed amount at the exact slippage; only OKX DEX takes a flexible amount and sets its slippage itself (Auto). They have no route status to track and no vaults to discover.
 
-| Provider | Amount | Slippage | Status tracking | Vault discovery |
-| --- | --- | --- | :---: | :---: |
-| [NEAR Intents](../../core/crates/swapper/src/near_intents/provider.rs) | Flexible | Exact | ✅ | ✅ |
-| [Relay](../../core/crates/swapper/src/relay/provider.rs) | Flexible from Bitcoin; fixed otherwise | Auto | ✅ | ✅ |
-| [Across](../../core/crates/swapper/src/across/provider.rs) | Fixed | Exact | ✅ | ✅ |
-| [THORChain](../../core/crates/swapper/src/thorchain/provider.rs) | Fixed from EVM; flexible otherwise | Exact | ✅ | ✅ |
-| [Mayan](../../core/crates/swapper/src/mayan/provider.rs) | Fixed | Auto | ✅ | ✅ |
-| [Chainflip](../../core/crates/swapper/src/chainflip/provider.rs) | Fixed | Exact | ✅ | ✅ |
-| [Swaps.xyz](../../core/crates/swapper/src/swaps_xyz/provider.rs) | Fixed | Exact | ✅ | ✅ (quoted address) |
-| [Bridgers](../../core/crates/swapper/src/bridgers/provider.rs) | Fixed | Exact | ✅ (sender records) | ✅ (router allowlist) |
-| [Hyperliquid](../../core/crates/swapper/src/hyperliquid/provider/bridge.rs) | Flexible | Exact | ➖ (assumed complete) | ➖ |
+| Provider | Amount | Slippage | Status tracking | Vault discovery | Refund returns | Refund recorded |
+| --- | --- | --- | :---: | :---: | --- | --- |
+| [NEAR Intents](../../core/crates/swapper/src/near_intents/provider.rs) | Flexible | Exact | ✅ | ✅ | Asset paid; rarely a part, beside the payout | 🏗️ |
+| [Relay](../../core/crates/swapper/src/relay/provider.rs) | Flexible from Bitcoin; fixed otherwise | Auto | ✅ | ✅ | Asset paid, or the one Relay already swapped it into, usually USDC | 🏗️ |
+| [Across](../../core/crates/swapper/src/across/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid; ETH as WETH | 🏗️ (shows Refunded about an hour before the funds arrive) |
+| [THORChain](../../core/crates/swapper/src/thorchain/provider.rs) | Fixed from EVM; flexible otherwise | Exact | ✅ | ✅ | Asset paid less the network fee; whole, or a part beside the payout | 🏗️ (swap pair missing too) |
+| [Mayan](../../core/crates/swapper/src/mayan/provider.rs) | Fixed | Auto | ✅ | ✅ | Swift: asset paid, or the one the order held; MCTP: USDC on the destination network | 🏗️ (Fast MCTP reports less than arrives; a canceled Swift order reports no refund) |
+| [Chainflip](../../core/crates/swapper/src/chainflip/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid less fees; whole, or a part beside the payout | 🏗️ (swap pair missing too; refund shows as a separate transfer) |
+| [Swaps.xyz](../../core/crates/swapper/src/swaps_xyz/provider.rs) | Fixed | Exact | ✅ | ✅ (quoted address) | Not reported | 🏗️ (only the transaction is reported; swap pair missing too; refund shows as a separate transfer) |
+| [Bridgers](../../core/crates/swapper/src/bridgers/provider.rs) | Fixed | Exact | ✅ (sender records) | ✅ (router allowlist) | Asset paid | 🏗️ |
+| [Hyperliquid](../../core/crates/swapper/src/hyperliquid/provider/bridge.rs) | Flexible | Exact | ➖ (assumed complete) | ➖ | ➖ | ➖ |
 
-<sub>Sources: [provider modes and slippage](../../core/crates/swapper/src/models.rs), [amount-mode implementations](../../core/crates/swapper/src), and [active provider registry](../../core/crates/swapper/src/swapper.rs).</sub>
+<sub>Sources: [provider modes and slippage](../../core/crates/swapper/src/models.rs), [amount-mode implementations](../../core/crates/swapper/src), and [active provider registry](../../core/crates/swapper/src/swapper.rs). Refunds reviewed 2026-12-28 against live refunds; none was found for Bridgers, read from a test response, or Swaps.xyz, read from its documentation.</sub>
 
 On-chain swaps use normal transaction tracking; cross-chain providers may also track route completion.
+
+Refund recorded means Core keeps the asset, amount and transaction that came back. Unless its row says otherwise, a refund returns on the source network and its transfer is hidden, because it belongs to the swap. A swap that pays out a part and refunds the rest usually shows as completed, without the refund.
 
 `Omnichain` providers may be eligible for selected same-chain routes as well as cross-chain routes. Chainflip allows same-chain swaps on Tron (USDT ↔ TRX), subject to broker liquidity. `Bridge` and `Cross-chain` providers require different source and destination chains.
 
