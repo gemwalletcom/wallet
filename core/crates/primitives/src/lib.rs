@@ -249,7 +249,7 @@ pub use self::websocket::WebSocketPricePayload;
 pub mod stream;
 pub use self::stream::{StreamBalanceUpdate, StreamEvent, StreamMessage, StreamMessagePrices, StreamTransactionsUpdate, StreamWalletUpdate, device_stream_channel};
 pub mod support;
-pub use self::support::{SupportAction, SupportAgent, SupportContact, SupportMessage, SupportMessageImage, SupportMessageInput, SupportMessageSender, SupportMessageStatus, SupportNode, SupportStreamEvent, SupportTyping, SupportTypingStatus};
+pub use self::support::{SupportAgent, SupportContact, SupportMessage, SupportMessageImage, SupportMessageInput, SupportMessageSender, SupportMessageStatus, SupportNode, SupportStreamEvent, SupportTyping, SupportTypingStatus};
 pub mod balance_history_source;
 pub use self::balance_history_source::BalanceHistorySource;
 pub mod asset_balance;

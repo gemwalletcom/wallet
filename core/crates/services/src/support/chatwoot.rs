@@ -4,14 +4,13 @@ use std::io;
 
 use gem_client::{CONTENT_TYPE, ClientError, ClientExt, MultipartForm};
 use gem_reqwest::{ReqwestClient, reqwest_client};
-use primitives::{DateTime, Device, SupportContact, SupportMessage, SupportTypingStatus};
+use primitives::{DateTime, Device, SupportContact, SupportMessage};
 use serde::Serialize;
-use serde_json::Value;
 use support::identifier_hash;
 
 use super::chatwoot_target::ChatwootTarget;
 use super::constants::QUERY_WIDGET_PUBLIC_TOKEN;
-use super::model::{ChatwootConfigResponse, ChatwootContactResponse, ChatwootContactUpdate, ChatwootMessageInput, ChatwootMessagesResponse, ChatwootSession, ChatwootTypingInput, Message, support_public_messages};
+use super::model::{ChatwootConfigResponse, ChatwootContactResponse, ChatwootContactUpdate, ChatwootMessageInput, ChatwootMessagesResponse, ChatwootSession, Message, support_public_messages};
 
 const AUTH_TOKEN_HEADER: &str = "x-auth-token";
 
@@ -90,24 +89,6 @@ impl ChatwootClient {
         let message: Message = self.client.post(ChatwootTarget::Messages, &form.into_body()).query(&self.token_query()).headers(headers).await?;
 
         message.support_message().ok_or_else(|| io::Error::other("image message response is not a public image message").into())
-    }
-
-    pub async fn set_typing(&self, session: &ChatwootSession, status: SupportTypingStatus) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        self.client
-            .post::<_, Value>(ChatwootTarget::ToggleTyping, &ChatwootTypingInput::new(status))
-            .query(&self.token_query())
-            .headers(Self::auth_headers(&session.auth_token))
-            .await?;
-        Ok(true)
-    }
-
-    pub async fn update_last_seen(&self, session: &ChatwootSession) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        self.client
-            .post::<_, Value>(ChatwootTarget::UpdateLastSeen, &EmptyBody {})
-            .query(&self.token_query())
-            .headers(Self::auth_headers(&session.auth_token))
-            .await?;
-        Ok(true)
     }
 
     fn token_query(&self) -> [(&'static str, &str); 1] {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use cacher::RateLimitCacher;
 use config_keys::RateLimitKey;
-use primitives::{DateTime, Device, Platform, RequestError, SupportAction, SupportContact, SupportMessage, SupportMessageInput};
+use primitives::{DateTime, Device, Platform, RequestError, SupportContact, SupportMessage, SupportMessageInput};
 use storage::DeviceRecord;
 
 use super::chatwoot::ChatwootClient;
@@ -46,17 +46,6 @@ impl SupportApiClient {
         self.consume_message_limit(device).await?;
         let chatwoot = self.chatwoot(device.device.platform);
         self.with_session(device, |session| async move { chatwoot.send_image(&session, data, file_name, content_type).await }).await
-    }
-
-    pub async fn run_action(&self, device: &DeviceRecord, action: SupportAction) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        let chatwoot = self.chatwoot(device.device.platform);
-        self.with_session(device, |session| async move {
-            match action {
-                SupportAction::Typing(status) => chatwoot.set_typing(&session, status).await,
-                SupportAction::LastSeen => chatwoot.update_last_seen(&session).await,
-            }
-        })
-        .await
     }
 
     pub async fn update_contact(&self, device_id: i32, device: &Device, country: Option<String>, contact: Option<SupportContact>) -> Result<(), Box<dyn Error + Send + Sync>> {
