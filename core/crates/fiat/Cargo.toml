@@ -10,7 +10,6 @@ serde_json = { workspace = true }
 reqwest = { workspace = true }
 url = { workspace = true }
 gem_encoding = { path = "../gem_encoding" }
-gem_crypto = { path = "../gem_crypto" }
 gem_hash = { path = "../gem_hash" }
 gem_uuid = { path = "../gem_uuid" }
 gem_jwt = { path = "../gem_jwt" }

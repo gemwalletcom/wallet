@@ -1106,6 +1106,20 @@ public extension Gemstone.GemPickerOption {
     }
 }
 
+public extension Gemstone.GemPortfolioAsset {
+    static func mock(
+        assetId: Primitives.AssetId = .mock(),
+        row: Gemstone.GemAssetItemRow = .mock(),
+        isSelected: Bool = false,
+    ) -> Gemstone.GemPortfolioAsset {
+        Gemstone.GemPortfolioAsset(
+            assetId: assetId,
+            row: row,
+            isSelected: isSelected,
+        )
+    }
+}
+
 public extension Gemstone.GemPrecision {
     static func mock() -> Gemstone.GemPrecision {
         .fraction(min: 0, max: 0)

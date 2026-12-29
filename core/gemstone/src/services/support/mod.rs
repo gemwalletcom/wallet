@@ -10,12 +10,14 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use primitives::{DateTime, SupportMessage, SupportMessageInput, SupportMessageStatus, SupportTyping};
+use primitives::{DateTime, SupportContact, SupportMessage, SupportMessageInput, SupportMessageStatus, SupportTyping};
 
 use crate::alien::AlienProvider;
 use crate::api::{GemApiError, GemDeviceApiClient};
 use crate::services::file::{GemFileStore, download};
+use crate::services::node::GemNodeService;
 use crate::services::notifications::{GemNotificationsService, GemPushState};
+use crate::services::wallet_session::GemWalletSessionService;
 
 pub use model::{GemSupportChatGroup, GemSupportMessageOutcome, GemSupportMessageRow};
 pub use store::GemSupportStore;
@@ -27,19 +29,23 @@ pub struct GemSupportService {
     files: Arc<dyn GemFileStore>,
     provider: Arc<dyn AlienProvider>,
     notifications: Arc<GemNotificationsService>,
+    nodes: Arc<GemNodeService>,
+    session: Arc<GemWalletSessionService>,
     sending: Mutex<HashSet<String>>,
 }
 
 #[uniffi::export]
 impl GemSupportService {
     #[uniffi::constructor]
-    pub fn new(api: Arc<GemDeviceApiClient>, store: Arc<dyn GemSupportStore>, files: Arc<dyn GemFileStore>, provider: Arc<dyn AlienProvider>, notifications: Arc<GemNotificationsService>) -> Self {
+    pub fn new(api: Arc<GemDeviceApiClient>, store: Arc<dyn GemSupportStore>, files: Arc<dyn GemFileStore>, provider: Arc<dyn AlienProvider>, notifications: Arc<GemNotificationsService>, nodes: Arc<GemNodeService>, session: Arc<GemWalletSessionService>) -> Self {
         Self {
             api,
             store,
             files,
             provider,
             notifications,
+            nodes,
+            session,
             sending: Mutex::new(HashSet::new()),
         }
     }
@@ -59,6 +65,13 @@ impl GemSupportService {
 
     pub async fn refresh(&self, messages: Vec<SupportMessage>) -> GemLoadState {
         GemLoadState::of(&self.sync_messages(rules::sync_from_timestamp(messages)).await)
+    }
+
+    pub async fn update_contact(&self, timezone: String) {
+        let Ok(contact) = self.contact(timezone) else {
+            return;
+        };
+        let _ = self.api.client.update_support_contact(contact).await;
     }
 
     pub async fn send_text(&self, content: String) -> Result<(), GemServiceError> {
@@ -104,6 +117,14 @@ impl GemSupportService {
         self.store.clear_typing()
     }
 
+    fn contact(&self, timezone: String) -> Result<SupportContact, GemServiceError> {
+        Ok(SupportContact {
+            timezone,
+            current_wallet_id: self.session.get_current_wallet_id()?,
+            nodes: self.nodes.support_nodes(),
+        })
+    }
+
     async fn sync_messages(&self, from_timestamp: u64) -> Result<(), GemServiceError> {
         let messages = self.api.client.get_support_messages(from_timestamp).await.map_err(GemApiError::from)?;
         self.store.save_messages(messages).await
@@ -131,7 +152,9 @@ impl GemSupportService {
 #[cfg(test)]
 mod tests {
     use futures::executor::block_on;
-    use primitives::SupportMessageSender;
+    use std::collections::BTreeMap;
+
+    use primitives::{Chain, SupportMessageSender, SupportNode, WalletId};
 
     use super::testkit::MemorySupportStore;
     use super::*;
@@ -166,6 +189,33 @@ mod tests {
 
             assert!(service.sending.lock().unwrap().is_empty(), "a finished send leaves nothing to recover");
             assert_eq!(store.statuses().into_iter().map(|(_, status)| status).collect::<Vec<_>>(), vec![SupportMessageStatus::Failed]);
+        })
+    }
+
+    #[test]
+    fn test_the_contact_names_the_open_wallet_and_never_a_node_address() {
+        block_on(async {
+            let provider = Arc::new(crate::testkit::TestAlienProvider::with_json(200, "true"));
+            let service = GemSupportService::mock_with_provider(Arc::new(MemorySupportStore::default()), provider.clone());
+            let wallet_id = WalletId::Multicoin("0x1".to_string());
+            let node_url = "https://custom.example/secret-key".to_string();
+            service.session.set_current_wallet_id(Some(wallet_id.clone())).unwrap();
+            service.nodes.add_node(Chain::Ethereum, node_url.clone()).await.unwrap();
+            service.nodes.select_node(Chain::Ethereum, node_url).await.unwrap();
+
+            let contact = service.contact("Europe/Berlin".to_string()).unwrap();
+            assert_eq!(
+                contact,
+                SupportContact {
+                    timezone: "Europe/Berlin".to_string(),
+                    current_wallet_id: Some(wallet_id),
+                    nodes: BTreeMap::from([(Chain::Ethereum, SupportNode::Custom)]),
+                }
+            );
+            assert_eq!(serde_json::to_string(&contact).unwrap(), r#"{"timezone":"Europe/Berlin","currentWalletId":"multicoin_0x1","nodes":{"ethereum":"custom"}}"#);
+
+            service.update_contact("Europe/Berlin".to_string()).await;
+            assert_eq!(provider.requested_paths(), vec!["/v1/devices/support/contact".to_string()]);
         })
     }
 

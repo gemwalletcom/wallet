@@ -268,30 +268,18 @@ fn map_swap_metadata(transaction: &BlockTransaction, owner: &str, provider: Swap
     };
     let token_balance_changes = transaction.meta.get_token_balance_changes_by_owner(owner);
 
-    let (from_asset, from_value, to_asset, to_value) = match token_balance_changes.as_slice() {
-        [change] => {
-            let (from, to) = match change.amount.sign() {
-                Sign::Plus => (&balance_changes, change),
-                Sign::Minus => (change, &balance_changes),
-                Sign::NoSign => return None,
-            };
-            if to.amount.sign() != Sign::Plus || from.amount.sign() != Sign::Minus {
-                return None;
-            }
-            (from.asset_id.clone(), from.amount.magnitude().clone(), to.asset_id.clone(), to.amount.magnitude().clone())
-        }
-        [a, b] => {
-            let (from, to) = match a.amount.sign() {
-                Sign::Plus => (b, a),
-                Sign::Minus => (a, b),
-                Sign::NoSign => return None,
-            };
-            (from.asset_id.clone(), from.amount.magnitude().clone(), to.asset_id.clone(), to.amount.magnitude().clone())
-        }
+    let (first, second) = match token_balance_changes.as_slice() {
+        [change] => (&balance_changes, change),
+        [first, second] => (first, second),
+        _ => return None,
+    };
+    let (from, to) = match (first.amount.sign(), second.amount.sign()) {
+        (Sign::Minus, Sign::Plus) => (first, second),
+        (Sign::Plus, Sign::Minus) => (second, first),
         _ => return None,
     };
 
-    Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, provider).with_referral_fee(map_referral_fee(transaction, owner)))
+    Some(TransactionSwapMetadata::new(from.asset_id.clone(), from.amount.magnitude().clone(), to.asset_id.clone(), to.amount.magnitude().clone(), provider).with_referral_fee(map_referral_fee(transaction, owner)))
 }
 
 fn map_referral_fee(transaction: &BlockTransaction, owner: &str) -> Option<TransactionAssetValue> {
@@ -651,6 +639,14 @@ mod tests {
         );
 
         assert_eq!(transaction.metadata, Some(serde_json::to_value(expected).unwrap()));
+    }
+
+    #[test]
+    fn test_transaction_removed_liquidity_is_not_a_swap() {
+        let mut result: JsonRpcResult<BlockTransaction> = serde_json::from_str(include_str!("../../testdata/swap_token_to_token.json")).unwrap();
+        result.result.meta.pre_token_balances.clear();
+
+        assert_eq!(map_transaction(&result.result, DateTime::from_timestamp(1), 0).unwrap().transaction_type, TransactionType::SmartContractCall);
     }
 
     #[test]

@@ -1791,6 +1791,16 @@ fun mockGemPickerOption(
     label = label,
 )
 
+fun mockGemPortfolioAsset(
+    assetId: String = mockAssetId().toIdentifier(),
+    row: uniffi.gemstone.GemAssetItemRow = mockGemAssetItemRow(),
+    isSelected: Boolean = false,
+) = uniffi.gemstone.GemPortfolioAsset(
+    assetId = assetId,
+    row = row,
+    isSelected = isSelected,
+)
+
 fun mockGemPrecision(): uniffi.gemstone.GemPrecision = uniffi.gemstone.GemPrecision.Fraction(min = 0, max = 0)
 
 fun mockGemProviderKind(): uniffi.gemstone.GemProviderKind = uniffi.gemstone.GemProviderKind.Swap(provider = uniffi.gemstone.SwapProvider.UNISWAP_V3)

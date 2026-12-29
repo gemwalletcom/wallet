@@ -57,8 +57,8 @@ pub async fn get_fiat_quote_url(
     ClientCountry(country): ClientCountry,
     State(client): State<Arc<FiatClient>>,
 ) -> Result<ApiResponse<FiatQuoteUrl>, ApiError> {
-    let locale = device.record.device.locale.as_ref();
+    let locale = device.record.device.locale;
     let context = fiat::FiatDeviceContext::new(device.record.id, device.wallet_id, device.wallet_type, ip.to_string(), country);
-    let url = client.get_quote_url(&quote_id, &context, locale).await.map_err(|error| fiat_error(error, locale))?;
+    let url = client.get_quote_url(&quote_id, &context, locale).await.map_err(|error| fiat_error(error, locale.as_ref()))?;
     Ok(url.into())
 }

@@ -1,6 +1,7 @@
-use crate::models::account::BitcoinAccount;
+use crate::models::account::{BitcoinAccount, BitcoinBalanceChange};
+use num_bigint::BigInt;
 use num_traits::CheckedSub;
-use primitives::{AssetBalance, Balance, BitcoinChain};
+use primitives::{AssetBalance, AssetBalanceChange, Balance, BitcoinChain};
 
 pub fn map_balance_coin(account: &BitcoinAccount, chain: BitcoinChain) -> AssetBalance {
     let available = account.balance.checked_sub(&account.immature_balance).unwrap_or_default();
@@ -9,10 +10,22 @@ pub fn map_balance_coin(account: &BitcoinAccount, chain: BitcoinChain) -> AssetB
     AssetBalance::new_balance(chain.get_chain().as_asset_id(), balance)
 }
 
+pub fn map_balance_changes(changes: Vec<BitcoinBalanceChange>, chain: BitcoinChain) -> Vec<AssetBalanceChange> {
+    changes
+        .into_iter()
+        .map(|change| AssetBalanceChange {
+            asset_id: chain.get_chain().as_asset_id(),
+            value: BigInt::from(change.received) - BigInt::from(change.sent),
+            created_at: change.time,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use num_bigint::{BigInt, BigUint};
+    use num_bigint::BigUint;
+    use primitives::Chain;
 
     #[test]
     fn test_map_balance_coin_positive_unconfirmed() {
@@ -51,5 +64,16 @@ mod tests {
 
         assert_eq!(result.balance.available, BigUint::from(50000_u64));
         assert_eq!(result.balance.pending_unconfirmed, BigUint::from(307892765_u64));
+    }
+
+    #[test]
+    fn test_map_balance_changes() {
+        let changes = serde_json::from_str(include_str!("../../testdata/balance_history.json")).unwrap();
+        let bitcoin = |value, timestamp| AssetBalanceChange::mock(Chain::Bitcoin.as_asset_id(), value, timestamp);
+
+        assert_eq!(
+            map_balance_changes(changes, BitcoinChain::Bitcoin),
+            vec![bitcoin(890_600, 1_689_571_020), bitcoin(-202_256, 1_690_318_926), bitcoin(-688_344, 1_690_342_810)]
+        );
     }
 }

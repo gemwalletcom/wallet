@@ -1,5 +1,6 @@
 // Copyright (c). Gem Wallet. All rights reserved.
 
+import struct Gemstone.GemPortfolioAsset
 import GemstonePrimitivesTestKit
 import GemstoneServicesTestKit
 import Primitives
@@ -47,5 +48,23 @@ struct PortfolioSceneViewModelTests {
         await model.loadIfNeeded()
 
         #expect(service.requests.map(\.portfolioType) == [.wallet, .perpetuals])
+    }
+
+    @Test
+    func selectingAnAssetAsksForItsChartAndSelectingItAgainAsksForAllOfThem() async {
+        let asset = GemPortfolioAsset.mock()
+        let service = GemPortfolioServiceMock()
+        service.assets = [asset]
+        let model = PortfolioSceneViewModel.mock(service: service)
+        await model.load()
+
+        model.onSelectAsset(asset)
+        await model.loadIfNeeded()
+        #expect(model.selectedAsset?.assetId == asset.assetId)
+
+        model.onSelectAsset(asset)
+        await model.loadIfNeeded()
+        #expect(model.selectedAsset == nil)
+        #expect(service.requests.map(\.assetId) == [nil, asset.assetId, nil])
     }
 }

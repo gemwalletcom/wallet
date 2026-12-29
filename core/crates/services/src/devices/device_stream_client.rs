@@ -44,7 +44,11 @@ impl DeviceStreamClient {
 
     pub async fn restore_events(&self, device_id: &str, events: &[PendingStreamEvent]) -> Result<(), Box<dyn Error + Send + Sync>> {
         let entries = events.iter().map(|event| (event.value.clone(), event.expires_at)).collect::<Vec<_>>();
-        self.events.add_events(device_id, self.retention, &entries).await
+        self.events.restore_events(device_id, self.retention, &entries).await
+    }
+
+    pub async fn add_events(&self, device_id: &str, events: &[StreamEvent]) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.events.add_events(device_id, self.retention, events).await
     }
 }
 

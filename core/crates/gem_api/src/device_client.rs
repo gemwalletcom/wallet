@@ -9,7 +9,7 @@ use primitives::name::NameRecord;
 use primitives::rewards::{RedemptionRequest, RedemptionResult};
 use primitives::{
     AddressDetails, AddressName, AuthNonce, AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrl, FiatQuotes, FiatTransactionData, InAppNotification, NFTAssetData, NFTAssetId, NFTData, PortfolioAssets,
-    PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportMessage, SupportMessageInput, Transaction, TransactionsResponse, WalletConfigurationResult, WalletSubscription,
+    PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportContact, SupportMessage, SupportMessageInput, Transaction, TransactionsResponse, WalletConfigurationResult, WalletSubscription,
     WalletSubscriptionChains, transactions_page_limit,
 };
 use serde::de::DeserializeOwned;
@@ -177,6 +177,10 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
         self.send(GemDeviceApiTarget::SendSupportMessage(input)).await
     }
 
+    pub async fn update_support_contact(&self, contact: SupportContact) -> Result<bool, ClientError> {
+        self.send(GemDeviceApiTarget::UpdateSupportContact(contact)).await
+    }
+
     pub async fn send_support_image(&self, image: Vec<u8>, file_name: String, mime_type: String) -> Result<SupportMessage, ClientError> {
         self.send(GemDeviceApiTarget::SendSupportImage { image, file_name, mime_type }).await
     }
@@ -236,8 +240,8 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
         self.send(GemDeviceApiTarget::GetAddressDetails(request)).await
     }
 
-    pub async fn get_portfolio_assets(&self, period: ChartPeriod, request: PortfolioAssetsRequest) -> Result<PortfolioAssets, ClientError> {
-        self.send(GemDeviceApiTarget::GetPortfolioAssets { period, request }).await
+    pub async fn get_portfolio(&self, wallet_id: String, period: ChartPeriod, request: PortfolioAssetsRequest) -> Result<PortfolioAssets, ClientError> {
+        self.send(GemDeviceApiTarget::GetPortfolio { wallet_id, period, request }).await
     }
 
     async fn send<R: DeserializeOwned>(&self, target: GemDeviceApiTarget) -> Result<R, ClientError> {

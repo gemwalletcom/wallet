@@ -86,7 +86,6 @@ impl Services {
             self.chain_providers_for(chain, user_agent),
             self.swapper(),
             Arc::new(stream_producer),
-            self.cacher().await?,
             self.transactions_repository(),
         ))
     }

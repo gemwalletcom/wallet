@@ -1704,7 +1704,6 @@ dependencies = [
  "chain_primitives",
  "futures",
  "gem_client",
- "gem_crypto",
  "gem_encoding",
  "gem_hash",
  "gem_jwt",

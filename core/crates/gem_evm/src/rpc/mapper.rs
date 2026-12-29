@@ -33,6 +33,7 @@ impl EthereumMapper {
             Some(call) => Cow::Owned(Transaction {
                 from: transaction.from.clone(),
                 gas: transaction.gas,
+                gas_price: transaction.gas_price.clone(),
                 hash: transaction.hash.clone(),
                 input: call.input.clone(),
                 to: call.to.clone(),
@@ -43,7 +44,7 @@ impl EthereumMapper {
         };
         let transaction = transaction.as_ref();
         let transaction_receipt = transaction_receipt.strip_system_logs(chain);
-        let transaction_receipt = transaction_receipt.with_status(transaction);
+        let transaction_receipt = transaction_receipt.with_missing_fields(transaction);
         let transaction_receipt = transaction_receipt.as_ref();
         let state = transaction_receipt.get_state();
         let hash = transaction.hash.clone();
@@ -295,6 +296,19 @@ mod tests {
             let mapped = EthereumMapper::map_transaction(Chain::Ethereum, transaction, receipt, &BigUint::from(1735671600u64)).unwrap();
             assert_eq!(mapped.state, expected);
         }
+    }
+
+    #[test]
+    fn test_receipt_without_gas_price_takes_the_price_of_its_transaction() {
+        let transaction = load_json_rpc_result::<Transaction>(include_str!("../../testdata/optimism_pre_bedrock_native_transfer_transaction.json"));
+        let receipt = load_json_rpc_result::<TransactionReceipt>(include_str!("../../testdata/optimism_pre_bedrock_native_transfer_receipt.json"));
+
+        let mapped = EthereumMapper::map_transaction(Chain::Optimism, &transaction, &receipt, &BigUint::from(1671101783u64)).unwrap();
+
+        assert_eq!(receipt.effective_gas_price, None);
+        assert_eq!(mapped.state, TransactionState::Confirmed);
+        assert_eq!(mapped.value, BigUint::from(11_077_976_700_382_924u64));
+        assert_eq!(mapped.fee, BigUint::from(48_243_410_411_748u64));
     }
 
     #[test]
@@ -589,6 +603,7 @@ mod tests {
             hash: "0xc56cc9636631087a3595310f2b6b5713e2633921a12a444ee744ac94f2e26343".to_string(),
             from: "0x9810762578accf1f314320cca5b72506ae7d7630".to_string(),
             gas: 30_000,
+            gas_price: None,
             input: INPUT_0X.to_string(),
             to: Some("0xf170892b35fe3d17c75e066fbeb37a73d5b7e5d6".to_string()),
             value: BigUint::from(44_665_000_000_000_000_000u128),
@@ -596,7 +611,7 @@ mod tests {
         };
         let receipt = TransactionReceipt {
             gas_used: BigUint::from(21_000u64),
-            effective_gas_price: BigUint::from(610_596_383_502u64),
+            effective_gas_price: Some(BigUint::from(610_596_383_502u64)),
             l1_fee: None,
             logs: vec![Log {
                 address: "0x0000000000000000000000000000000000001010".to_string(),
@@ -639,6 +654,7 @@ mod tests {
             hash: "0xabc123".to_string(),
             from: "0xf1a3687303606a6fd48179ce503164cdcbabeab6".to_string(),
             gas: 50000,
+            gas_price: None,
             input: INPUT_0X.to_string(),
             to: Some("0x0700572b54cca24dad0ed4cdad2c3d3ab6db652a".to_string()),
             value: BigUint::from(0u8),
@@ -646,7 +662,7 @@ mod tests {
         };
         let receipt = TransactionReceipt {
             gas_used: BigUint::from(21442u64),
-            effective_gas_price: BigUint::from(5_000_000_000u64),
+            effective_gas_price: Some(BigUint::from(5_000_000_000u64)),
             ..TransactionReceipt::mock()
         };
 
@@ -719,13 +735,14 @@ mod tests {
             to: Some("0x0700572b54cca24dad0ed4cdad2c3d3ab6db652a".to_string()),
             value: BigUint::from(1_000_000_000_000_000_000u64),
             gas: 50000,
+            gas_price: None,
             input: input.clone(),
             calls: None,
         };
 
         let receipt = TransactionReceipt {
             gas_used: BigUint::from(21880u32),
-            effective_gas_price: BigUint::from(5_000_000_000u64),
+            effective_gas_price: Some(BigUint::from(5_000_000_000u64)),
             ..TransactionReceipt::mock()
         };
         let contract_call_receipt = TransactionReceipt {

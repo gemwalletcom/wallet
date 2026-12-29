@@ -199,6 +199,7 @@ mod tests {
         let transfer_tx = Transaction {
             from: "0x8d7460E51bCf4eD26877cb77E56f3ce7E9f5EB8F".to_string(),
             gas: 750000,
+            gas_price: None,
             hash: "0x77144af6766c014ad05b0ae90979dc5df9978ecb5829c89925659445b8630dd2".to_string(),
             input: encode_with_0x(&IOkxDexRouter::dagSwapByOrderIdCall::SELECTOR),
             to: Some("0x4409921ae43a39a11d90f7b7f96cfd0b8093d9fc".to_string()),
@@ -207,7 +208,7 @@ mod tests {
         };
         let transfer_receipt = TransactionReceipt {
             gas_used: BigUint::from(318420u32),
-            effective_gas_price: BigUint::from(10_000_000u64),
+            effective_gas_price: Some(BigUint::from(10_000_000u64)),
             logs: vec![
                 Log::mock_erc20_transfer(BASE_USDC_TOKEN_ID, "0x8d7460E51bCf4eD26877cb77E56f3ce7E9f5EB8F", "0x4409921ae43a39a11d90f7b7f96cfd0b8093d9fc", 995000),
                 Log::mock_erc20_transfer("0x0000000f2eB9f69274678c76222B35eEc7588a65", "0x4409921ae43a39a11d90f7b7f96cfd0b8093d9fc", "0x8d7460E51bCf4eD26877cb77E56f3ce7E9f5EB8F", 928345),
@@ -239,6 +240,7 @@ mod tests {
         let uniswap_v3_swap_to_tx = Transaction {
             from: "0xAdaf6f9B702718E3CEC12F944be7dF8b34E59E2f".to_string(),
             gas: 920000,
+            gas_price: None,
             hash: "0x336524846fec8f7a4a37ebac417f3ddd2d25b6fdf9b9cf0b88e1f69bb5601393".to_string(),
             input: "0x0d5f0e3b00000000000000003bbc864aadaf6f9b702718e3cec12f944be7df8b34e59e2f00000000000000000000000000000000000000000000043c33c19375648000000000000000000000000000000000000000000000000000000036e5945adfeb74000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000012000000000000000000000009bdc7dfd19b75b023e28bbb8e197295c51ce55e4777777771111800000000000000000000000000000000000003798ea0b0a14fd777777771111000000000064fa00a9ed787f3793db668bff3e6e6e7db0f92a1b800000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3ca20afc2bbb0000004c4b400d9dab1a248f63b0a48965ba8435e4de7497a3dc".to_string(),
             to: Some("0x5e1f62dac767b0491e3ce72469c217365d5b48cc".to_string()),
@@ -247,7 +249,7 @@ mod tests {
         };
         let uniswap_v3_swap_to_receipt = TransactionReceipt {
             gas_used: BigUint::from(203405u32),
-            effective_gas_price: BigUint::from(230068341u32),
+            effective_gas_price: Some(BigUint::from(230068341u32)),
             logs: vec![Log {
                 address: "0x5e1f62dac767b0491e3ce72469c217365d5b48cc".to_string(),
                 topics: vec![IOkxDexRouter::OrderRecord::SIGNATURE_HASH.to_string()],
@@ -272,6 +274,7 @@ mod tests {
         let unxswap_by_order_id_tx = Transaction {
             from: "0xAdaf6f9B702718E3CEC12F944be7dF8b34E59E2f".to_string(),
             gas: 920000,
+            gas_price: None,
             hash: "0xf3714f46b23016a349e549e6212c6e39fd3f2ef3926039775377ba70d962bfa5".to_string(),
             input: "0x9871efa400000000000000003bbc864a249e38ea4102d0cf8264d3701f1a0e39c4f2dc3b000000000000000000000000000000000000000001c47e5d3263f59c9d062a020000000000000000000000000000000000000000000000000020068f78c840c70000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000170000000000000003b6d034097e1fcb93ae7267dbafad23f7b9afaa08264cfd87777777711118000000000000000000000000000000000000020595fca29f3dc777777771111000000000064fa00a9ed787f3793db668bff3e6e6e7db0f92a1b800000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3ca20afc2bbb0000004c4b400d9dab1a248f63b0a48965ba8435e4de7497a3dc".to_string(),
             to: Some("0x5e1f62dac767b0491e3ce72469c217365d5b48cc".to_string()),
@@ -280,7 +283,7 @@ mod tests {
         };
         let unxswap_by_order_id_receipt = TransactionReceipt {
             gas_used: BigUint::from(176410u32),
-            effective_gas_price: BigUint::from(221977999u32),
+            effective_gas_price: Some(BigUint::from(221977999u32)),
             logs: vec![Log {
                 address: "0x5e1f62dac767b0491e3ce72469c217365d5b48cc".to_string(),
                 topics: vec![IOkxDexRouter::OrderRecord::SIGNATURE_HASH.to_string()],

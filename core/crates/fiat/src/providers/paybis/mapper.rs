@@ -8,7 +8,7 @@ use primitives::asset_constants::{
 };
 use primitives::currency::Currency;
 use primitives::fiat_assets::FiatAssetLimits;
-use primitives::{AssetId, Chain, FiatFailureReason, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
+use primitives::{AssetId, Chain, DeviceLocale, FiatFailureReason, FiatProviderName, FiatTransactionStatus, FiatTransactionUpdate, FiatWebhook};
 
 use super::models::{Currency as PaybisCurrency, PaybisAmount, PaybisWebhook, PaybisWebhookData};
 
@@ -112,6 +112,15 @@ pub fn map_asset_id(currency: PaybisCurrency) -> Option<AssetId> {
         return None;
     }
     map_symbol_to_asset_id(&currency.code)
+}
+
+pub fn map_locale(locale: &DeviceLocale) -> &str {
+    match locale {
+        DeviceLocale::FIL => "tl",
+        DeviceLocale::PtBR => "pt",
+        DeviceLocale::ZhHans | DeviceLocale::ZhHant => "zh",
+        _ => locale.as_ref(),
+    }
 }
 
 pub fn map_status(status: &str) -> FiatTransactionStatus {
@@ -271,6 +280,13 @@ mod tests {
             }),
             None
         );
+    }
+
+    #[test]
+    fn test_map_locale() {
+        for (locale, expected) in [(DeviceLocale::EN, "en"), (DeviceLocale::FIL, "tl"), (DeviceLocale::PtBR, "pt"), (DeviceLocale::ZhHans, "zh"), (DeviceLocale::ZhHant, "zh")] {
+            assert_eq!(map_locale(&locale), expected);
+        }
     }
 
     #[test]

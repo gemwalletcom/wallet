@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.gemstone.GemChartPhase
 import uniffi.gemstone.GemListRow
+import uniffi.gemstone.GemPortfolioAsset
 import uniffi.gemstone.GemPortfolioPhase
 import uniffi.gemstone.GemPortfolioServiceInterface
 import uniffi.gemstone.GemPortfolioViewState
@@ -69,6 +70,10 @@ class PortfolioViewModel internal constructor(
         .map { it.statistics }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val assets: StateFlow<List<GemPortfolioAsset>> = viewState
+        .map { it.assets }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val currency: StateFlow<Currency> = viewState
         .map { it.currency.toPrimitives() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, Currency.USD)
@@ -84,10 +89,6 @@ class PortfolioViewModel internal constructor(
     val showSegmentedControl: StateFlow<Boolean> = wallet
         .map { wallet -> wallet?.let { service.showPerpetuals(it.type.toGem(), it.chainIds) } ?: false }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val showChartTypePicker: StateFlow<Boolean> = viewState
-        .map { it.showsChartTypePicker }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, viewState.value.showsChartTypePicker)
 
     val refreshIntervalMillis = observeRefreshInterval.refreshIntervalMillis(GemRefreshKind.Chart)
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
@@ -110,6 +111,8 @@ class PortfolioViewModel internal constructor(
     fun setChartType(chartType: PortfolioChartType) = session.update { it.onSelectChartType(chartType) }
 
     fun setPeriod(period: ChartPeriod) = session.update { it.onSelectPeriod(period.toGem()) }
+
+    fun onSelectAsset(asset: GemPortfolioAsset) = session.update { it.onSelectAsset(asset.assetId) }
 
     fun refresh() {
         session.update { it.onRefresh() }

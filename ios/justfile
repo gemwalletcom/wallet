@@ -59,7 +59,7 @@ _build action scheme="Gem":
     -scheme {{ scheme }} \
     {{ SIMULATOR_BUILD_FLAGS }} \
     -showBuildTimingSummary \
-    {{ action }} | xcbeautify {{ XCBEAUTIFY_ARGS }}
+    {{ action }} | scripts/fail-on-warnings.sh | xcbeautify {{ XCBEAUTIFY_ARGS }}
 
 # Example: just build
 build: (_build "build")
@@ -77,7 +77,7 @@ build-mac:
     {{ COMPILATION_CACHE_FLAGS }} \
     CODE_SIGNING_ALLOWED=NO \
     -showBuildTimingSummary \
-    build | xcbeautify {{ XCBEAUTIFY_ARGS }}
+    build | scripts/fail-on-warnings.sh | xcbeautify {{ XCBEAUTIFY_ARGS }}
 
 clean:
     #!/usr/bin/env bash
@@ -148,7 +148,7 @@ _test action target="":
     -scheme Gem \
     {{ SIMULATOR_BUILD_FLAGS }} \
     {{ if target != "" { "-only-testing " + target + " -parallel-testing-enabled NO" } else { "-parallel-testing-enabled YES" } }} \
-    {{ action }} | xcbeautify {{ XCBEAUTIFY_ARGS }}
+    {{ action }} | scripts/fail-on-warnings.sh | xcbeautify {{ XCBEAUTIFY_ARGS }}
 
 test-without-building TARGET="": (_test "test-without-building" TARGET)
 
@@ -167,7 +167,7 @@ _test-integration action:
     {{ SIMULATOR_BUILD_FLAGS }} \
     -allowProvisioningUpdates \
     -allowProvisioningDeviceRegistration \
-    {{ action }} | xcbeautify {{ XCBEAUTIFY_ARGS }}
+    {{ action }} | scripts/fail-on-warnings.sh | xcbeautify {{ XCBEAUTIFY_ARGS }}
 
 test-integration: reset-simulator (_test-integration "test")
 
