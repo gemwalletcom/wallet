@@ -9,7 +9,7 @@ Where the [Portfolio](../product/portfolio.md) gets a coin's past from. A networ
 | Chains | Status | Source | Adds up to the balance | To do | Client |
 | --- | :---: | --- | --- | --- | --- |
 | Bitcoin, Bitcoin Cash, Litecoin, Dogecoin, Dash, Zcash | ✅ | The node's own balance history | Yes | ➖ | [Bitcoin](../../core/crates/gem_bitcoin/src/provider/balances.rs) |
-| Tron | 🏗️ | TronGrid transactions and TRC-20 transfers | Yes, TRX and TRC-20 | Map both to balance changes | [TronGrid](../../core/crates/gem_tron/src/rpc/trongrid/client.rs) |
+| Tron | ✅ | TronGrid transactions, TRC-20 transfers and payments made by contracts | Yes, TRX and TRC-20 | ➖ | [TronGrid](../../core/crates/gem_tron/src/rpc/trongrid/client.rs) |
 | Ethereum, Base, Arbitrum, Polygon, Optimism, Gnosis, Celo, World Chain, Berachain, Ink, Unichain, Robinhood Chain, Arc | 🏗️ | Blockscout native balance history and token transfers | Not checked | Check it on each network, then map both | [Blockscout](../../core/crates/gem_evm/src/rpc/blockscout.rs) |
 | TON | 🏗️ | Toncenter balance before and after each transaction, and jetton transfers | Yes, TON; jettons except those created without a transfer | Map both to balance changes | [Toncenter](../../core/crates/gem_ton/src/rpc/client.rs) |
 | XRP Ledger | 🏗️ | Balances before and after each transaction | Yes, XRP; tokens not checked | Check tokens, then map both | [XRP](../../core/crates/gem_xrp/src/rpc/client.rs) |
@@ -20,4 +20,4 @@ Where the [Portfolio](../product/portfolio.md) gets a coin's past from. A networ
 | Stellar | ❌ | None complete | No, the public server keeps about a year | Needs a server with the full history | [Stellar](../../core/crates/gem_stellar/src/rpc/client.rs) |
 | Other chains | ❌ | Not reviewed | Not checked | Review the source | ➖ |
 
-<sub>Reviewed 2026-12-28 with the public test addresses of each network's tests. Sources: [history source per chain](../../core/crates/primitives/src/chain.rs), [balance history contract](../../core/crates/chain_traits/src/lib.rs), [Blockscout balance history](https://docs.blockscout.com/api-reference/addresses/get-native-coin-balance-history-for-an-address-showing-all-balance-changes).</sub>
+<sub>Reviewed 2026-12-29 with the public test addresses of each network's tests. Sources: [history source per chain](../../core/crates/primitives/src/chain.rs), [balance history contract](../../core/crates/chain_traits/src/lib.rs), [Blockscout balance history](https://docs.blockscout.com/api-reference/addresses/get-native-coin-balance-history-for-an-address-showing-all-balance-changes).</sub>

@@ -33,8 +33,8 @@ impl<C: Client> ChainBalances for ZcashProvider<C> {
         self.client.get_balance_coin(address).await
     }
 
-    async fn get_balance_changes(&self, address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
-        self.client.get_balance_changes(address).await
+    async fn get_balance_changes(&self, address: String, limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        self.client.get_balance_changes(address, limit).await
     }
 }
 

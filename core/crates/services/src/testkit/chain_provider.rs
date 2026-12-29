@@ -41,7 +41,7 @@ impl ChainBalances for StaticChainProvider {
         Ok(Some(self.balances.clone()))
     }
 
-    async fn get_balance_changes(&self, _address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+    async fn get_balance_changes(&self, _address: String, _limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
         Ok(self.balance_changes.clone())
     }
 }

@@ -17,7 +17,7 @@ impl<C: Client> ChainBalances for BitcoinClient<C> {
         Ok(map_balance_coin(&account, self.chain))
     }
 
-    async fn get_balance_changes(&self, address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+    async fn get_balance_changes(&self, address: String, _limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
         let address = &Address::new(&address, self.get_chain()).full();
         Ok(map_balance_changes(self.get_balance_history(address).await?, self.chain))
     }
@@ -42,7 +42,7 @@ mod chain_integration_tests {
     #[tokio::test]
     async fn test_bitcoin_get_balance_changes() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let client = create_bitcoin_test_client();
-        let (changes, account) = tokio::try_join!(client.get_balance_changes(TEST_ADDRESS.to_string()), client.get_balance(TEST_ADDRESS))?;
+        let (changes, account) = tokio::try_join!(client.get_balance_changes(TEST_ADDRESS.to_string(), 10_000), client.get_balance(TEST_ADDRESS))?;
 
         assert_eq!(changes.into_iter().map(|change| change.value).sum::<BigInt>(), BigInt::from(account.balance));
         Ok(())

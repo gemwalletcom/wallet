@@ -152,7 +152,10 @@ impl Chain {
     }
 
     pub fn balance_history_source(&self) -> Option<BalanceHistorySource> {
-        (self.chain_type() == ChainType::Bitcoin).then_some(BalanceHistorySource::Endpoint)
+        match self.chain_type() {
+            ChainType::Bitcoin | ChainType::Tron => Some(BalanceHistorySource::Endpoint),
+            _ => None,
+        }
     }
 
     pub fn is_nft_supported(&self) -> bool {

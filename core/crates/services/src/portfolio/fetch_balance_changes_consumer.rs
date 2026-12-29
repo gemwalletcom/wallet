@@ -27,7 +27,8 @@ impl MessageConsumer<ChainAddressPayload, usize> for FetchBalanceChangesConsumer
 
     async fn consume(&self, payload: ChainAddressPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let address = payload.value.address;
-        let changes = self.provider.get_balance_changes(payload.value.chain, address.clone()).await?;
+        let limit = self.config.get_usize(ConfigKey::BalanceChangesRequestLimit).await?;
+        let changes = self.provider.get_balance_changes(payload.value.chain, address.clone(), limit).await?;
         let batch_size = self.config.get_usize(ConfigKey::BalanceChangesBatchSize).await?;
         Ok(self.repository.set_balance_changes(address, changes, batch_size).await?)
     }

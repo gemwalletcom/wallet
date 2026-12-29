@@ -1,0 +1,50 @@
+{
+  "data": [
+    {
+      "block_timestamp": 1700000300000,
+      "data": {
+        "call_value": {
+          "_": 13000000
+        },
+        "note": "call",
+        "rejected": false
+      },
+      "from_address": "412523ae929fecd9d665f472f59b99a8ce6b179510",
+      "internal_tx_id": "internal-1",
+      "to_address": "4160e00625a95cbc180f290e2611c826f90eeba56f",
+      "tx_id": "transaction-4"
+    },
+    {
+      "block_timestamp": 1700000350000,
+      "data": {
+        "call_value": {
+          "_": 900000000
+        },
+        "note": "delegateResourceOfEnergy",
+        "rejected": false
+      },
+      "from_address": "412523ae929fecd9d665f472f59b99a8ce6b179510",
+      "internal_tx_id": "internal-2",
+      "to_address": "4160e00625a95cbc180f290e2611c826f90eeba56f",
+      "tx_id": "transaction-4"
+    },
+    {
+      "block_timestamp": 1700000200000,
+      "data": {
+        "call_value": {
+          "_": 40000000
+        },
+        "note": "call",
+        "rejected": true
+      },
+      "from_address": "412523ae929fecd9d665f472f59b99a8ce6b179510",
+      "internal_tx_id": "internal-3",
+      "to_address": "4160e00625a95cbc180f290e2611c826f90eeba56f",
+      "tx_id": "transaction-4"
+    }
+  ],
+  "success": true,
+  "meta": {
+    "page_size": 3
+  }
+}

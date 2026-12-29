@@ -125,7 +125,7 @@ pub trait ChainBalances: Send + Sync {
     async fn get_balance_assets(&self, _address: String) -> Result<Option<Vec<AssetBalance>>, Box<dyn Error + Send + Sync>> {
         Ok(None)
     }
-    async fn get_balance_changes(&self, _address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+    async fn get_balance_changes(&self, _address: String, _limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
         Err("Chain does not support balance changes".into())
     }
 }

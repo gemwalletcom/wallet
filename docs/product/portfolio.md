@@ -1,6 +1,6 @@
 # Portfolio
 
-What the wallet was worth over time and what it earned, from the balance it really held at each moment. It counts Bitcoin and the coins built like it (Litecoin, Dogecoin, Bitcoin Cash, Dash, Zcash), whose networks report every change of an address; other coins join once their full history can be read, in the order of [Balance history](../features/portfolio.md#balance-history).
+What the wallet was worth over time and what it earned, from the balance it really held at each moment. It counts Bitcoin and the coins built like it (Litecoin, Dogecoin, Bitcoin Cash, Dash, Zcash), and Tron with its tokens, whose networks report every change of an address; other coins join once their full history can be read, in the order of [Balance history](../features/portfolio.md#balance-history).
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,10 @@ The Perpetuals view of the Portfolio follows [Perpetuals](perpetuals.md), and bo
 | The picked coin leaves the wallet | the chart goes back to all coins | |
 | A coin has no price or no balance | Assets leaves it out | |
 | The balance of a coin is zero | its history is read again once an hour | money can come in and go out between two reads |
-| The network refuses the history of a very busy address | the coin has no past in the chart, only its balance now | |
+| An address is so busy that its full history cannot be read | the coin has no past in the chart, only its balance now | half a history would show a wrong balance |
+| The changes of a Tron coin do not add up to its balance | the coin keeps the past read before, or has none | a wrong past is worse than a missing one |
+| The user stakes or unstakes | only the network fee changes the value | staked coins are still the user's |
+| Staking earns rewards | they count at the latest point, and in the past from the moment they were claimed | the network records them only when they are claimed |
 
 ## Platform differences
 

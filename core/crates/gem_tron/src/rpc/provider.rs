@@ -3,7 +3,7 @@ use std::{error::Error, ops::Deref};
 use async_trait::async_trait;
 use chain_traits::{ChainAccount, ChainPerpetual, ChainProvider, ChainTraits, ChainTransactions, EmptyTransactionsProvider, TransactionFeeEstimates, TransactionsRequest, TransactionsResult};
 use gem_client::Client;
-use primitives::Chain;
+use primitives::{AssetBalanceChange, Chain};
 
 use super::TronClient;
 use crate::provider::preload_mapper::map_transaction_fee_estimates;
@@ -12,6 +12,7 @@ use crate::rpc::trongrid::model::TronGridAccount;
 #[async_trait]
 pub trait TronAccountProvider: Send + Sync {
     async fn get_accounts_by_address(&self, address: &str) -> Result<Vec<TronGridAccount>, Box<dyn Error + Send + Sync>>;
+    async fn get_balance_changes_by_address(&self, address: &str, limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>>;
 }
 
 struct EmptyTronAccountProvider;
@@ -19,6 +20,10 @@ struct EmptyTronAccountProvider;
 #[async_trait]
 impl TronAccountProvider for EmptyTronAccountProvider {
     async fn get_accounts_by_address(&self, _address: &str) -> Result<Vec<TronGridAccount>, Box<dyn Error + Send + Sync>> {
+        Ok(Vec::new())
+    }
+
+    async fn get_balance_changes_by_address(&self, _address: &str, _limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
         Ok(Vec::new())
     }
 }
@@ -44,6 +49,10 @@ impl<C: Client> TronProvider<C> {
 
     pub(crate) async fn get_indexer_accounts(&self, address: &str) -> Result<Vec<TronGridAccount>, Box<dyn Error + Send + Sync>> {
         self.account_provider.get_accounts_by_address(address).await
+    }
+
+    pub(crate) async fn get_indexer_balance_changes(&self, address: &str, limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        self.account_provider.get_balance_changes_by_address(address, limit).await
     }
 }
 

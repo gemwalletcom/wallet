@@ -139,6 +139,7 @@ pub enum ConfigKey {
     PriceUpdateBatchSize,
 
     BalanceChangesBatchSize,
+    BalanceChangesRequestLimit,
 
     AssetsSpamMarkers,
     AssetsFraudulentAssets,
@@ -372,6 +373,7 @@ impl ConfigKey {
             Self::PriceMissingPublishLimit => "1",
             Self::PriceUpdateBatchSize => "1000",
             Self::BalanceChangesBatchSize => "1000",
+            Self::BalanceChangesRequestLimit => "10000",
             Self::AssetsSpamMarkers => r#"["www.", "t.me/", "gg/"]"#,
             Self::AssetsFraudulentAssets => r#"[{"name":"Tether","symbols":["USDT"]},{"name":"Tether USD","symbols":["USDT","$USD₮"]},{"name":"USD Coin","symbols":["USDC"]}]"#,
             Self::AssetsFetchAddressMaxCount => "100",

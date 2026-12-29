@@ -282,7 +282,7 @@ impl TransactionContext {
     }
 }
 
-fn map_transaction_state(contract_ret: &str) -> TransactionState {
+pub(crate) fn map_transaction_state(contract_ret: &str) -> TransactionState {
     if contract_ret == "SUCCESS" { TransactionState::Confirmed } else { TransactionState::Failed }
 }
 

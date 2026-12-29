@@ -198,6 +198,13 @@ impl AssetBalanceChange {
             .map(|((asset_id, created_at), value)| Self { asset_id, value, created_at })
             .collect()
     }
+
+    pub fn totals(changes: &[Self]) -> HashMap<AssetId, BigInt> {
+        changes.iter().fold(HashMap::new(), |mut totals, change| {
+            *totals.entry(change.asset_id.clone()).or_default() += &change.value;
+            totals
+        })
+    }
 }
 
 #[cfg(test)]

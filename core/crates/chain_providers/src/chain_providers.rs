@@ -46,8 +46,8 @@ impl ChainProviders {
         self.get_provider(chain)?.get_balance_assets(address).await
     }
 
-    pub async fn get_balance_changes(&self, chain: Chain, address: String) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
-        self.get_provider(chain)?.get_balance_changes(address).await
+    pub async fn get_balance_changes(&self, chain: Chain, address: String, limit: usize) -> Result<Vec<AssetBalanceChange>, Box<dyn Error + Send + Sync>> {
+        self.get_provider(chain)?.get_balance_changes(address, limit).await
     }
 
     pub async fn get_balance_staking(&self, chain: Chain, address: String) -> Result<Option<AssetBalance>, Box<dyn Error + Send + Sync>> {

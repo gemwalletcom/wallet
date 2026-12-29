@@ -113,15 +113,12 @@ impl PortfolioClient {
     }
 }
 
-fn source_addresses(addresses: &[ChainAddress], source: BalanceHistorySource) -> Vec<ChainAddress> {
+pub(crate) fn source_addresses(addresses: &[ChainAddress], source: BalanceHistorySource) -> Vec<ChainAddress> {
     addresses.iter().filter(|address| address.chain.balance_history_source() == Some(source)).cloned().collect()
 }
 
 fn addresses_to_read(addresses: Vec<ChainAddress>, assets: &[PortfolioAsset], changes: &[AssetBalanceChange]) -> Vec<ChainAddress> {
-    let mut recorded = HashMap::<&AssetId, BigInt>::new();
-    for change in changes {
-        *recorded.entry(&change.asset_id).or_default() += &change.value;
-    }
+    let recorded = AssetBalanceChange::totals(changes);
     let chains = assets
         .iter()
         .filter(|asset| asset.value == BigUint::ZERO || recorded.get(&asset.asset_id) != Some(&asset.value.clone().into()))
