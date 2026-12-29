@@ -12,7 +12,7 @@ use crate::{
     models::{BlockTransaction, Instruction, TokenBalanceChange},
 };
 
-use super::{ParseContext, ParseContextExt, TransactionParser};
+use super::{ParseContext, ParseContextExt, TransactionParser, jupiter};
 
 const DEPOSIT_NATIVE_DISCRIMINATOR: [u8; 8] = decode_hex_literal("0d9e0ddf5fd51c06");
 const DEPOSIT_TOKEN_DISCRIMINATOR: [u8; 8] = decode_hex_literal("0b9c60da27a3b413");
@@ -98,18 +98,22 @@ fn decode_forward(context: &ParseContext<'_>, instruction: &Instruction) -> Opti
         return None;
     }
     let sender = context.transaction.instruction_signer(instruction, FORWARDER_SENDER_ACCOUNT_INDEX)?.clone();
-    let spent = spent_balance_change(context.transaction, &sender)?;
+    let (asset_id, value) = if context.transaction.meta.has_error() {
+        jupiter::requested_input(context)?
+    } else {
+        spent_balance_change(context.transaction, &sender)?
+    };
 
     Some(DecodedDeposit {
         sender,
         program_id: RELAY_FORWARDER_PROGRAM_ID,
-        asset_id: spent.asset_id,
-        value: spent.amount.magnitude().clone(),
+        asset_id,
+        value,
         data: format!("0x{}", hex::encode(&data)),
     })
 }
 
-fn spent_balance_change(transaction: &BlockTransaction, owner: &str) -> Option<TokenBalanceChange> {
+fn spent_balance_change(transaction: &BlockTransaction, owner: &str) -> Option<(AssetId, BigUint)> {
     let change = transaction.meta.get_token_balance_changes_by_owner(owner).into_iter().find(|change| change.amount.sign() == Sign::Minus).unwrap_or_else(|| {
         let native = transaction.get_balance_changes_by_owner(owner);
         TokenBalanceChange {
@@ -117,7 +121,7 @@ fn spent_balance_change(transaction: &BlockTransaction, owner: &str) -> Option<T
             ..native
         }
     });
-    (change.amount.sign() == Sign::Minus).then_some(change)
+    (change.amount.sign() == Sign::Minus).then(|| (change.asset_id, change.amount.into_parts().1))
 }
 
 #[cfg(test)]
@@ -191,5 +195,18 @@ mod tests {
     #[test]
     fn test_parse_native_deposit_from_unsigned_sender() {
         assert!(map_transaction(include_str!("../../../testdata/relay_deposit_native_unsigned_sender.json")).is_none());
+    }
+
+    #[test]
+    fn test_parse_reverted_forward_token() {
+        let transaction = parse_transaction(include_str!("../../../testdata/relay_forward_token_reverted.json"));
+
+        assert_eq!((transaction.transaction_type.clone(), transaction.state), (TransactionType::Swap, TransactionState::Reverted));
+        assert_eq!(
+            (transaction.asset_id.clone(), transaction.value.clone()),
+            (AssetId::from_token(Chain::Solana, "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g"), BigUint::from(107_800_000u64))
+        );
+        assert_eq!((transaction.from.as_str(), transaction.to.as_str()), ("B5vP2pmrwkMiBWFSDKR4FtKnEpXG6rDz85eyd4CBsLpT", RELAY_FORWARDER_PROGRAM_ID));
+        assert!(transaction.metadata.is_none());
     }
 }
