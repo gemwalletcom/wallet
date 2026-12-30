@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use nft::map_nft_data;
-use primitives::{Chain, ChainAddress, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, NFTData};
+use primitives::{Chain, ChainAddress, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, NFTData, ReportNft};
 use storage::{Database, DatabaseError, NftCollectionFilter, NftRepository, WalletsRepository};
 
 #[async_trait]
@@ -20,7 +20,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn add_collections(&self, collections: Vec<NFTCollection>) -> Result<usize, DatabaseError>;
     async fn add_assets(&self, assets: Vec<NFTAsset>) -> Result<usize, DatabaseError>;
     async fn set_asset_associations(&self, chain: Chain, address: String, asset_ids: Vec<NFTAssetId>) -> Result<(), DatabaseError>;
-    async fn add_report(&self, device_id: String, collection_id: String, asset_id: Option<String>, reason: Option<String>) -> Result<usize, DatabaseError>;
+    async fn add_report(&self, device_id: String, report: ReportNft) -> Result<usize, DatabaseError>;
 }
 
 pub(crate) struct PostgresRepository {
@@ -100,7 +100,7 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.set_nft_asset_associations(&address, vec![chain], asset_ids)).await
     }
 
-    async fn add_report(&self, device_id: String, collection_id: String, asset_id: Option<String>, reason: Option<String>) -> Result<usize, DatabaseError> {
-        self.database.run(move |client| client.add_nft_report(&device_id, &collection_id, asset_id, reason)).await
+    async fn add_report(&self, device_id: String, report: ReportNft) -> Result<usize, DatabaseError> {
+        self.database.run(move |client| client.add_nft_report(&device_id, report)).await
     }
 }

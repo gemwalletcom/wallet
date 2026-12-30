@@ -25,6 +25,7 @@ impl AssetsClient {
     }
 
     pub async fn get_assets(&self, asset_ids: Vec<AssetId>, rate: f64) -> Result<Vec<AssetBasic>, Box<dyn Error + Send + Sync>> {
+        self.config.check_limit(ConfigKey::AssetsRequestLimit, asset_ids.len()).await?;
         let max_age = self.config.get_duration(ConfigKey::PricePrimaryMaxAge).await?;
         let filters = vec![AssetFilter::Ids(asset_ids.iter().map(ToString::to_string).collect())];
         let assets = self.repository.get_assets_with_prices(filters, max_age).await?;

@@ -346,9 +346,9 @@ final class FiatSceneViewModelTests {
     }
 
     @Test(arguments: [
-        (AnyError("not stubbed") as any Error, String?.some("not stubbed")),
+        (AnyError("offline"), "offline"),
         (GemServiceError.Cancelled, nil),
-    ])
+    ] as [(any Error, String?)])
     func unfinishedFiatCheckoutReleasesLoadingAndExplainsOnlyFailures(error: any Error, message: String?) async {
         let service = GemFiatQuoteServiceMock()
         service.quoteUrlError = error

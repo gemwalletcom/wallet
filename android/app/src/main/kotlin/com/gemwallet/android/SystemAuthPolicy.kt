@@ -7,14 +7,12 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
-import com.gemwallet.android.application.PromptRequests
 import uniffi.gemstone.GemAuthPromptOutcome
 import uniffi.gemstone.GemErrorText
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 internal object SystemAuthPolicy {
-    val authRequestTimeout = PromptRequests.timeout
     val authRequestRestartDelay = 500.milliseconds
 
     val allowedAuthenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -69,6 +69,7 @@ mod tests {
     use std::collections::HashSet;
 
     use primitives::asset_score::AssetRank;
+    use primitives::testkit::signer_mock::TEST_EVM_RECIPIENT;
     use primitives::{AssetBasic, AssetId, Chain, ChainAddress, ScanProvider, ScanTransactionPayload, ScanVerdict, TransactionType};
 
     use super::*;
@@ -100,19 +101,19 @@ mod tests {
 
         assert_eq!(result.scan.is_malicious, Some(true));
         assert!(result.scan.is_scan_complete);
-        assert_eq!(result.scan.malicious_addresses, Some(vec![ChainAddress::new(Chain::SmartChain, "target".to_string())]));
+        assert_eq!(result.scan.malicious_addresses, Some(vec![ChainAddress::new(Chain::SmartChain, TEST_EVM_RECIPIENT.to_string())]));
         assert_eq!(result.source, ScanSource::Remote);
         assert_eq!(
             result.new_verdicts,
             vec![ScanVerdict {
                 scan_type: ScanType::Address,
                 chain: Some(Chain::SmartChain),
-                target: "target".to_string(),
+                target: TEST_EVM_RECIPIENT.to_string(),
                 provider: ScanProvider::HashDit,
                 reason: Some("phishing".to_string()),
             }]
         );
-        assert_eq!(result.detections[0].target, "target");
+        assert_eq!(result.detections[0].target, TEST_EVM_RECIPIENT);
         assert_eq!(result.detections[0].reason.as_deref(), Some("phishing"));
         assert!(!result.detections[0].is_cached);
     }
@@ -295,7 +296,7 @@ mod tests {
             ],
         );
 
-        assert_eq!(result.subject_target(ScanType::Address), "target");
+        assert_eq!(result.subject_target(ScanType::Address), TEST_EVM_RECIPIENT);
         assert_eq!(result.checks[0].error.as_deref(), Some("timeout"));
     }
 }

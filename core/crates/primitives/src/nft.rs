@@ -263,9 +263,9 @@ pub enum ReportReason {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportNft {
-    pub collection_id: String,
-    pub asset_id: Option<String>,
-    pub reason: Option<String>,
+    pub collection_id: NFTCollectionId,
+    pub asset_id: Option<NFTAssetId>,
+    pub reason: Option<ReportReason>,
 }
 
 #[cfg(test)]

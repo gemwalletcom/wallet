@@ -1,7 +1,7 @@
 use diesel::prelude::*;
 use std::collections::HashMap;
 
-use primitives::{AssetLink, Chain, DateTime, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId};
+use primitives::{AssetLink, Chain, DateTime, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, ReportNft};
 
 use crate::diff;
 use crate::models::{NewNftAssetAssociationRow, NewNftAssetRow, NewNftCollectionRow, NftAssetRow, NftCollectionRow, nft_link::NftLinkRow, nft_report::NewNftReportRow};
@@ -40,29 +40,29 @@ pub trait NftRepository {
     fn set_nft_asset(&mut self, collection_id: &NFTCollectionId, asset: NFTAsset) -> Result<(), DatabaseError>;
     fn set_nft_asset_associations(&mut self, address: &str, chains: Vec<Chain>, asset_ids: Vec<NFTAssetId>) -> Result<(), DatabaseError>;
     fn get_nft_assets_count_by_addresses(&mut self, addresses: Vec<String>, chains: Vec<Chain>) -> Result<i64, DatabaseError>;
-    fn add_nft_report(&mut self, device_id: &str, collection_id: &str, asset_id: Option<String>, reason: Option<String>) -> Result<usize, DatabaseError>;
+    fn add_nft_report(&mut self, device_id: &str, report: ReportNft) -> Result<usize, DatabaseError>;
 }
 
-fn nft_collection_pks(client: &mut DatabaseClient, identifiers: Vec<String>) -> Result<HashMap<String, i32>, diesel::result::Error> {
+fn nft_collection_row_ids(client: &mut DatabaseClient, identifiers: Vec<String>) -> Result<HashMap<String, i32>, diesel::result::Error> {
     use crate::schema::nft_collections::dsl::*;
     let rows: Vec<(NftCollectionIdRow, i32)> = nft_collections.filter(identifier.eq_any(identifiers)).select((identifier, id)).load(&mut client.connection)?;
-    Ok(rows.into_iter().map(|(value, pk)| (value.to_string(), pk)).collect())
+    Ok(rows.into_iter().map(|(value, row_id)| (value.to_string(), row_id)).collect())
 }
 
-fn nft_asset_pks(client: &mut DatabaseClient, identifiers: Vec<String>) -> Result<Vec<i32>, diesel::result::Error> {
+fn nft_asset_row_ids(client: &mut DatabaseClient, identifiers: Vec<String>) -> Result<Vec<i32>, diesel::result::Error> {
     use crate::schema::nft_assets::dsl::*;
     nft_assets.filter(identifier.eq_any(identifiers)).select(id).load(&mut client.connection)
 }
 
-fn wallet_address_id(client: &mut DatabaseClient, value: &str) -> Result<Option<i32>, diesel::result::Error> {
+fn wallet_address_row_id(client: &mut DatabaseClient, value: &str) -> Result<Option<i32>, diesel::result::Error> {
     use crate::schema::wallets_addresses::dsl::*;
     wallets_addresses.filter(address.eq(value)).select(id).first(&mut client.connection).optional()
 }
 
 fn collections_with_links(client: &mut DatabaseClient, rows: Vec<NftCollectionRow>) -> Result<Vec<NFTCollection>, diesel::result::Error> {
     use crate::schema::nft_collections_links::dsl::*;
-    let pks: Vec<i32> = rows.iter().map(|row| row.id).collect();
-    let links = nft_collections_links.filter(collection_id.eq_any(pks)).select(NftLinkRow::as_select()).load(&mut client.connection)?;
+    let row_ids: Vec<i32> = rows.iter().map(|row| row.id).collect();
+    let links = nft_collections_links.filter(collection_id.eq_any(row_ids)).select(NftLinkRow::as_select()).load(&mut client.connection)?;
     let links_by_collection = grouped(links.into_iter().map(|link| (link.collection_id, link.as_primitive())));
     Ok(rows
         .into_iter()
@@ -73,8 +73,8 @@ fn collections_with_links(client: &mut DatabaseClient, rows: Vec<NftCollectionRo
         .collect())
 }
 
-fn collection_link_rows(collection_pk: i32, links: Vec<AssetLink>) -> Vec<NftLinkRow> {
-    links.into_iter().filter(|link| !link.url.is_empty()).filter_map(|link| NftLinkRow::from_primitive(collection_pk, link)).collect()
+fn collection_link_rows(collection_row_id: i32, links: Vec<AssetLink>) -> Vec<NftLinkRow> {
+    links.into_iter().filter(|link| !link.url.is_empty()).filter_map(|link| NftLinkRow::from_primitive(collection_row_id, link)).collect()
 }
 
 fn add_nft_collections_links(client: &mut DatabaseClient, values: Vec<NftLinkRow>) -> Result<usize, diesel::result::Error> {
@@ -82,9 +82,10 @@ fn add_nft_collections_links(client: &mut DatabaseClient, values: Vec<NftLinkRow
     diesel::insert_into(nft_collections_links).values(values).on_conflict((collection_id, link_type)).do_nothing().execute(&mut client.connection)
 }
 
-fn nft_collection_pk(client: &mut DatabaseClient, value: &str) -> Result<i32, DatabaseError> {
+fn nft_collection_row_id(client: &mut DatabaseClient, value: &NFTCollectionId) -> Result<i32, DatabaseError> {
     use crate::schema::nft_collections::dsl::*;
-    nft_collections.filter(identifier.eq(value)).select(id).first(&mut client.connection).or_not_found_for::<NftCollectionRow>(value.to_string())
+    let value = value.to_string();
+    nft_collections.filter(identifier.eq(&value)).select(id).first(&mut client.connection).or_not_found_for::<NftCollectionRow>(value)
 }
 
 impl NftRepository for DatabaseClient {
@@ -127,14 +128,14 @@ impl NftRepository for DatabaseClient {
     }
 
     fn get_nft_asset_ids_for_address(&mut self, chain_value: Chain, address_value: &str) -> Result<Vec<NFTAssetId>, DatabaseError> {
-        use crate::schema::nft_assets::dsl::{chain, id as asset_pk, identifier, nft_assets};
+        use crate::schema::nft_assets::dsl::{chain, id as asset_row_id, identifier, nft_assets};
         use crate::schema::nft_assets_associations::dsl::{address_id, nft_asset_id, nft_assets_associations};
-        use crate::schema::wallets_addresses::dsl::{address, id as wallet_address_pk, wallets_addresses};
+        use crate::schema::wallets_addresses::dsl::{address, id as wallet_address_row_id, wallets_addresses};
         let rows: Vec<NftAssetIdRow> = nft_assets
             .filter(
-                asset_pk.eq_any(
+                asset_row_id.eq_any(
                     nft_assets_associations
-                        .inner_join(wallets_addresses.on(wallet_address_pk.eq(address_id)))
+                        .inner_join(wallets_addresses.on(wallet_address_row_id.eq(address_id)))
                         .filter(address.eq(address_value))
                         .select(nft_asset_id),
                 ),
@@ -150,10 +151,10 @@ impl NftRepository for DatabaseClient {
         let collections = in_key_order(collections, |collection| collection.id.to_string());
         let rows: Vec<NewNftCollectionRow> = collections.iter().cloned().map(NewNftCollectionRow::from_primitive).collect();
         let inserted = diesel::insert_into(nft_collections).values(rows).on_conflict_do_nothing().execute(&mut self.connection)?;
-        let pks = nft_collection_pks(self, collections.iter().map(|collection| collection.id.to_string()).collect())?;
+        let row_ids = nft_collection_row_ids(self, collections.iter().map(|collection| collection.id.to_string()).collect())?;
         let links: Vec<NftLinkRow> = collections
             .into_iter()
-            .filter_map(|collection| pks.get(&collection.id.to_string()).map(|&pk| collection_link_rows(pk, collection.links)))
+            .filter_map(|collection| row_ids.get(&collection.id.to_string()).map(|&row_id| collection_link_rows(row_id, collection.links)))
             .flatten()
             .collect();
         add_nft_collections_links(self, links)?;
@@ -165,25 +166,25 @@ impl NftRepository for DatabaseClient {
         use crate::schema::nft_collections_links::dsl::{collection_id, nft_collections_links};
         let links = collection.links.clone();
         let value = NewNftCollectionRow::from_primitive(collection);
-        let collection_pk = diesel::insert_into(nft_collections)
+        let collection_row_id = diesel::insert_into(nft_collections)
             .values(&value)
             .on_conflict(identifier)
             .do_update()
             .set(&value)
             .returning(id)
             .get_result(&mut self.connection)?;
-        diesel::delete(nft_collections_links.filter(collection_id.eq(collection_pk))).execute(&mut self.connection)?;
-        add_nft_collections_links(self, collection_link_rows(collection_pk, links))?;
+        diesel::delete(nft_collections_links.filter(collection_id.eq(collection_row_id))).execute(&mut self.connection)?;
+        add_nft_collections_links(self, collection_link_rows(collection_row_id, links))?;
         Ok(())
     }
 
     fn add_nft_assets(&mut self, assets: Vec<NFTAsset>) -> Result<usize, DatabaseError> {
         use crate::schema::nft_assets::dsl::*;
         let assets = in_key_order(assets, |asset| asset.id.to_string());
-        let collection_pks = nft_collection_pks(self, assets.iter().map(|asset| asset.collection_id.to_string()).collect())?;
+        let collection_row_ids = nft_collection_row_ids(self, assets.iter().map(|asset| asset.collection_id.to_string()).collect())?;
         let rows: Vec<NewNftAssetRow> = assets
             .into_iter()
-            .filter_map(|asset| collection_pks.get(&asset.collection_id.to_string()).map(|&pk| NewNftAssetRow::from_primitive(asset, pk)))
+            .filter_map(|asset| collection_row_ids.get(&asset.collection_id.to_string()).map(|&row_id| NewNftAssetRow::from_primitive(asset, row_id)))
             .collect();
         if rows.is_empty() {
             return Ok(0);
@@ -193,18 +194,18 @@ impl NftRepository for DatabaseClient {
 
     fn set_nft_asset(&mut self, collection_identifier: &NFTCollectionId, asset: NFTAsset) -> Result<(), DatabaseError> {
         use crate::schema::nft_assets::dsl::*;
-        let collection_pk = nft_collection_pk(self, &collection_identifier.to_string())?;
-        let value = NewNftAssetRow::from_primitive(asset, collection_pk);
+        let collection_row_id = nft_collection_row_id(self, collection_identifier)?;
+        let value = NewNftAssetRow::from_primitive(asset, collection_row_id);
         diesel::insert_into(nft_assets).values(&value).on_conflict(identifier).do_update().set(&value).execute(&mut self.connection)?;
         Ok(())
     }
 
     fn set_nft_asset_associations(&mut self, address: &str, chains: Vec<Chain>, asset_ids: Vec<NFTAssetId>) -> Result<(), DatabaseError> {
         use crate::schema::{nft_assets, nft_assets_associations as associations};
-        let Some(address_id) = wallet_address_id(self, address)? else {
+        let Some(address_id) = wallet_address_row_id(self, address)? else {
             return Ok(());
         };
-        let asset_ids = nft_asset_pks(self, asset_ids.iter().map(ToString::to_string).collect())?;
+        let asset_ids = nft_asset_row_ids(self, asset_ids.iter().map(ToString::to_string).collect())?;
         let existing = associations::table
             .inner_join(nft_assets::table)
             .filter(associations::address_id.eq(address_id))
@@ -224,32 +225,32 @@ impl NftRepository for DatabaseClient {
         Ok(())
     }
 
-    fn add_nft_report(&mut self, device_identifier: &str, collection_identifier: &str, asset_identifier: Option<String>, reason_value: Option<String>) -> Result<usize, DatabaseError> {
+    fn add_nft_report(&mut self, device_identifier: &str, report: ReportNft) -> Result<usize, DatabaseError> {
         use crate::schema::nft_reports::dsl::*;
         let device = device_row(self, device_identifier).or_not_found(device_identifier.to_string())?;
-        let collection_pk = nft_collection_pk(self, collection_identifier)?;
-        let asset_pk = nft_asset_pks(self, asset_identifier.into_iter().collect())?.into_iter().next();
+        let collection_row_id = nft_collection_row_id(self, &report.collection_id)?;
+        let asset_row_id = nft_asset_row_ids(self, report.asset_id.iter().map(ToString::to_string).collect())?.into_iter().next();
         let report = NewNftReportRow {
             device_id: device.id,
-            collection_id: collection_pk,
-            nft_asset_id: asset_pk,
-            reason: reason_value,
+            collection_id: collection_row_id,
+            nft_asset_id: asset_row_id,
+            reason: report.reason.map(|value| value.as_ref().to_string()),
         };
         Ok(diesel::insert_into(nft_reports).values(report).on_conflict_do_nothing().execute(&mut self.connection)?)
     }
 
     fn get_nft_assets_count_by_addresses(&mut self, addresses: Vec<String>, chains: Vec<Chain>) -> Result<i64, DatabaseError> {
-        use crate::schema::nft_assets::dsl::{chain as asset_chain, id as asset_pk, nft_assets};
+        use crate::schema::nft_assets::dsl::{chain as asset_chain, id as asset_row_id, nft_assets};
         use crate::schema::nft_assets_associations::dsl::*;
-        use crate::schema::wallets_addresses::dsl::{address as wallet_address, id as wallet_address_pk, wallets_addresses};
+        use crate::schema::wallets_addresses::dsl::{address as wallet_address, id as wallet_address_row_id, wallets_addresses};
 
         if addresses.is_empty() || chains.is_empty() {
             return Ok(0);
         }
 
         Ok(nft_assets_associations
-            .inner_join(nft_assets.on(asset_pk.eq(nft_asset_id)))
-            .inner_join(wallets_addresses.on(wallet_address_pk.eq(address_id)))
+            .inner_join(nft_assets.on(asset_row_id.eq(nft_asset_id)))
+            .inner_join(wallets_addresses.on(wallet_address_row_id.eq(address_id)))
             .filter(wallet_address.eq_any(addresses))
             .filter(asset_chain.eq_any(chains.into_iter().map(ChainRow::from).collect::<Vec<_>>()))
             .select(diesel::dsl::count(nft_asset_id).aggregate_distinct())
@@ -262,7 +263,7 @@ mod database_integration_tests {
     use std::collections::HashSet;
 
     use primitives::currency::Currency;
-    use primitives::{AssetLink, Chain, Device, FiatRate, FiatRateProvider, LinkType, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId};
+    use primitives::{AssetLink, Chain, Device, FiatRate, FiatRateProvider, LinkType, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, ReportNft};
 
     use crate::{ChainsRepository, Database, DatabaseError, DevicesRepository, FiatRepository, NewWallet, NftCollectionFilter, NftRepository, WalletsRepository};
 
@@ -314,9 +315,16 @@ mod database_integration_tests {
                 let assets = client.get_nft_assets(vec![asset("1").id.to_string()])?;
                 let owned_ids = client.get_nft_asset_ids_for_address(Chain::Ethereum, OWNER)?;
                 let count = client.get_nft_assets_count_by_addresses(vec![OWNER.to_string()], vec![Chain::Ethereum])?;
-                let reports = [asset("1").id.to_string(), "unknown".to_string()]
+                let reports = [asset("1").id, asset("unknown").id]
                     .into_iter()
-                    .map(|asset_id| client.add_nft_report("nft-test-device", &collection().id.to_string(), Some(asset_id), None))
+                    .map(|asset_id| {
+                        let report = ReportNft {
+                            collection_id: collection().id,
+                            asset_id: Some(asset_id),
+                            reason: None,
+                        };
+                        client.add_nft_report("nft-test-device", report)
+                    })
                     .collect::<Result<Vec<_>, _>>()?;
                 client.set_nft_asset_associations(OWNER, vec![Chain::Ethereum], vec![asset("2").id, asset("3").id])?;
                 assert_eq!(client.get_nft_asset_ids_for_address(Chain::Ethereum, OWNER)?.into_iter().collect::<HashSet<_>>(), HashSet::from([asset("2").id, asset("3").id]));

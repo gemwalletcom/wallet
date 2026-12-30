@@ -4555,6 +4555,7 @@ dependencies = [
  "aws-lc-rs",
  "blockscout",
  "chain_primitives",
+ "gem_address",
  "gem_client",
  "gem_reqwest",
  "gem_tracing",

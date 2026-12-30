@@ -10,7 +10,7 @@ use swapper::{Options, QuoteRequest, SwapQuotes, SwapResultRequest, SwapperQuote
 
 use crate::auth::api_client::ChainRead;
 use crate::error::ApiError;
-use crate::request::{AddressParam, AssetIdParam, ChainQuery, Path, Query, SwapProviderParam};
+use crate::request::{AddressParam, AssetIdParam, ChainQuery, Path, Query, SwapProviderParam, TransactionHashParam};
 use crate::response::ApiResponse;
 
 #[derive(Deserialize)]
@@ -24,18 +24,18 @@ pub struct QuoteQuery {
 
 pub async fn get_swap_result(
     _permission: ChainRead,
-    Path((provider, hash)): Path<(SwapProviderParam, String)>,
+    Path((provider, hash)): Path<(SwapProviderParam, TransactionHashParam)>,
     Query(query): Query<ChainQuery>,
     State(swapper): State<Arc<GemSwapper>>,
     State(transactions): State<Arc<TransactionsClient>>,
 ) -> Result<ApiResponse<SwapResult>, ApiError> {
     let chain = query.chain.0;
     let request = transactions
-        .get_transactions_by_hash(&hash)
+        .get_transactions_by_hash(&hash.0)
         .await?
         .iter()
         .find(|transaction| transaction.id.chain == chain)
-        .map_or_else(|| SwapResultRequest::new(chain, &hash), SwapResultRequest::from);
+        .map_or_else(|| SwapResultRequest::new(chain, &hash.0), SwapResultRequest::from);
     Ok(swapper.get_swap_result(provider.0, &request).await?.into())
 }
 

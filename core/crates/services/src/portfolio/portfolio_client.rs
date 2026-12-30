@@ -7,7 +7,7 @@ use cacher::{CacherClient, ThrottledTask};
 use config_keys::ConfigKey;
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetBalanceChange, AssetId, BalanceHistorySource, ChainAddress, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
+use primitives::{AssetBalanceChange, AssetId, BalanceHistorySource, ChainAddress, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator};
 use streamer::StreamProducerQueue;
 
 use super::repository::{PortfolioPrice, Repository};
@@ -91,9 +91,7 @@ impl PortfolioClient {
     }
 
     async fn get_portfolio(&self, assets: Vec<PortfolioAsset>, changes: Vec<AssetBalanceChange>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
-        if assets.len() > self.config.get_usize(ConfigKey::PricePortfolioAssetsLimit).await? {
-            return Err(RequestError::LimitReached.into());
-        }
+        self.config.check_limit(ConfigKey::PricePortfolioAssetsLimit, assets.len()).await?;
         let primary_price_max_age = self.config.get_duration(ConfigKey::PricePrimaryMaxAge).await?;
         let asset_ids = assets.iter().map(|asset| asset.asset_id.clone()).collect();
         let prices = self.repository.get_portfolio_prices(asset_ids, period, primary_price_max_age).await?;

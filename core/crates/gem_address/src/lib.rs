@@ -52,6 +52,15 @@ mod tests {
     }
 
     #[test]
+    fn test_crafted_text_is_invalid_on_every_chain() {
+        for chain in Chain::iter() {
+            for address in ["", "..", "../admin", "a/b", "a?b=c", "a%2Fb", "a\0b", "a\r\nb"] {
+                assert!(!validate_address(address, chain), "{chain} {address:?}");
+            }
+        }
+    }
+
+    #[test]
     fn test_is_derived_address() {
         let short_aptos = "0x638761ddc13e58b60aaa6f817fca9984b795f238fa46778e03af6859d72bc3d";
 

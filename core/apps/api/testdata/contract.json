@@ -1103,7 +1103,7 @@
     "content_type": "application/json",
     "body": {
       "error": {
-        "message": "Invalid asset_id: bad"
+        "message": "Invalid JSON"
       }
     }
   },

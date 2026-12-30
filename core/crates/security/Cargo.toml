@@ -14,6 +14,7 @@ gem_reqwest = { path = "../gem_reqwest" }
 jupiter = { path = "../jupiter" }
 gem_tracing = { path = "../gem_tracing" }
 chain_primitives = { path = "../chain_primitives" }
+gem_address = { path = "../gem_address" }
 settings = { path = "../settings" }
 url = { workspace = true }
 strum = { workspace = true }

@@ -21,6 +21,7 @@ pub(crate) struct MemoryPricesRepository {
     provider_reads: Mutex<usize>,
     price_infos: Vec<AssetPriceInfo>,
     chart_prices: HashMap<String, f64>,
+    asset_ids: Vec<AssetId>,
 }
 
 impl MemoryPricesRepository {
@@ -42,6 +43,10 @@ impl MemoryPricesRepository {
 
     pub(crate) fn with_chart_prices(self, chart_prices: HashMap<String, f64>) -> Self {
         Self { chart_prices, ..self }
+    }
+
+    pub(crate) fn with_asset_ids(self, asset_ids: Vec<AssetId>) -> Self {
+        Self { asset_ids, ..self }
     }
 
     pub(crate) fn stored_prices(&self) -> Vec<Vec<PriceData>> {
@@ -102,7 +107,7 @@ impl Repository for MemoryPricesRepository {
     }
 
     async fn get_asset_ids(&self, _filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError> {
-        Ok(vec![])
+        Ok(self.asset_ids.clone())
     }
 
     async fn get_tag_asset_ids(&self, tags: Vec<String>) -> Result<Vec<Vec<AssetId>>, DatabaseError> {

@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use chain_primitives::checksum_address;
 use config_keys::ConfigKey;
+use gem_address::parse_address;
 use gem_tracing::error_with_fields;
 use primitives::{AddressDetails, AddressDetailsBalances, AddressType, Asset, ChainAddress, ScanAddress, ScanType, ScanVerdict, VerificationStatus};
 
@@ -35,7 +36,7 @@ impl AddressDetailsClient {
     }
 
     async fn get_balances(&self, details: &AddressDetails) -> Option<AddressDetailsBalances> {
-        let request = ChainAddress::new(details.chain, details.address.clone());
+        let request = ChainAddress::new(details.chain, parse_address(&details.address, details.chain)?);
         match futures::try_join!(self.chain.get_balances_coin(request.clone()), self.chain.get_balances_staking(request)) {
             Ok((coin, staking)) => Some(AddressDetailsBalances { coin, staking }),
             Err(error) => {

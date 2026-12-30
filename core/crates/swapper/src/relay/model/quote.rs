@@ -9,7 +9,7 @@ const STEP_DEPOSIT: &str = "deposit";
 const STEP_APPROVE: &str = "approve";
 const STEP_TRANSACTION: &str = "transaction";
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelayQuoteRequest {
     pub user: String,
@@ -20,19 +20,20 @@ pub struct RelayQuoteRequest {
     pub amount: String,
     pub recipient: String,
     pub trade_type: String,
+    #[serde(default)]
     pub include_compute_unit_limit: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slippage_tolerance: Option<String>,
     pub refund_to: String,
     pub referrer: String,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub app_fees: Vec<RelayAppFee>,
     pub max_route_length: u32,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub use_deposit_address: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RelayAppFee {
     pub recipient: String,
     pub fee: String,
@@ -268,7 +269,40 @@ impl ProviderErrorResponse for RelayErrorResponse {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn test_quote_request_json() {
+        let first_release = json!({
+            "user": "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7",
+            "originChainId": 8453,
+            "destinationChainId": 42161,
+            "originCurrency": "0x0000000000000000000000000000000000000000",
+            "destinationCurrency": "0x0000000000000000000000000000000000000000",
+            "amount": "1000000000000000",
+            "recipient": "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7",
+            "tradeType": "EXACT_INPUT",
+            "refundTo": "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7",
+            "referrer": "gemwallet",
+            "appFees": [{ "recipient": "0x0D9DAB1A248f63B0a48965bA8435e4de7497a3dC", "fee": "50" }],
+            "maxRouteLength": 6
+        });
+        let mut latest = first_release.clone();
+        latest["includeComputeUnitLimit"] = json!(true);
+        latest["slippageTolerance"] = json!("100");
+        latest["useDepositAddress"] = json!(true);
+        let mut unknown_field = latest.clone();
+        unknown_field["unknownField"] = json!(true);
+        let mut first_release_result = first_release.clone();
+        first_release_result["includeComputeUnitLimit"] = json!(false);
+
+        for (body, expected) in [(first_release, first_release_result), (unknown_field, latest)] {
+            let request: RelayQuoteRequest = serde_json::from_value(body).unwrap();
+            assert_eq!(serde_json::to_value(request).unwrap(), expected);
+        }
+    }
 
     #[test]
     fn test_quote_response_skips_approval_step() {

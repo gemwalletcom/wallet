@@ -7,15 +7,15 @@ use services::rewards::{RewardsClient, RewardsRedemptionClient};
 
 use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet, PublicWallet, WalletSigned};
 use crate::error::ApiError;
-use crate::request::{ClientIp, Path, UserAgent};
+use crate::request::{ClientIp, Path, RedemptionCodeParam, UserAgent};
 use crate::response::ApiResponse;
 
 pub async fn get_rewards(device: AuthenticatedDevice, PublicWallet(wallet): PublicWallet, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<Rewards>, ApiError> {
     Ok(client.get_rewards_by_wallet_id(&device.record, wallet.id, device.record.device.locale.as_ref()).await?.into())
 }
 
-pub async fn get_redemption_option(_device: AuthenticatedDevice, Path(code): Path<String>, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<RewardRedemptionOption>, ApiError> {
-    Ok(client.get_rewards_redemption_option(&code).await?.into())
+pub async fn get_redemption_option(_device: AuthenticatedDevice, Path(code): Path<RedemptionCodeParam>, State(client): State<Arc<RewardsClient>>) -> Result<ApiResponse<RewardRedemptionOption>, ApiError> {
+    Ok(client.get_rewards_redemption_option(&code.0).await?.into())
 }
 
 pub async fn create_referral(device: AuthenticatedDevice, ClientIp(ip): ClientIp, State(client): State<Arc<RewardsClient>>, request: WalletSigned<ReferralCode>) -> Result<ApiResponse<Rewards>, ApiError> {

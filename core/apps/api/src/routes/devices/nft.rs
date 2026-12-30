@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use primitives::nft::NFTAssetData;
-use primitives::{AssetId, NFTData, ReportNft};
+use primitives::{NFTData, ReportNft};
 use services::indexer::IndexerClient;
 use services::nft::NFTClient;
 
@@ -24,11 +24,5 @@ pub async fn refresh_nft_asset(_device: AuthenticatedDeviceWallet, Path(asset_id
 }
 
 pub async fn report_nft(device: AuthenticatedDevice, State(client): State<Arc<NFTClient>>, request: DeviceJson<ReportNft>) -> Result<ApiResponse<bool>, ApiError> {
-    let request = request.into_inner();
-    let asset_id = request
-        .asset_id
-        .as_deref()
-        .map(|asset_id| AssetId::new(asset_id).ok_or_else(|| ApiError::bad_request(format!("Invalid asset_id: {asset_id}"))))
-        .transpose()?;
-    Ok(client.report_nft(&device.record.device.id, request.collection_id.clone(), asset_id, request.reason.clone()).await?.into())
+    Ok(client.report_nft(&device.record.device.id, request.into_inner()).await?.into())
 }

@@ -2,6 +2,7 @@ use std::error::Error;
 
 use cacher::CacherClient;
 use primitives::SwapProvider;
+use swapper::near_intents::QuoteRequest;
 
 use super::proxy_client::SwapProxyClient;
 
@@ -16,7 +17,7 @@ impl NearIntentsProxyClient {
         }
     }
 
-    pub async fn quote(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.post("/v0/quote", &body).await?)
+    pub async fn quote(&self, request: &QuoteRequest) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post("/v0/quote", request).await?)
     }
 }

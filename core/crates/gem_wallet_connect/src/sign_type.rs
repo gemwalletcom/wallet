@@ -23,7 +23,7 @@ impl SignMessage {
     pub fn content(&self) -> Result<Vec<u8>, EncodingError> {
         match self.sign_type {
             SignDigestType::Base58 => decode_base58(&self.data),
-            _ => Ok(self.data.clone()),
+            SignDigestType::Eip191 | SignDigestType::Eip712 | SignDigestType::SuiPersonal | SignDigestType::Siwe | SignDigestType::TonPersonal | SignDigestType::TronPersonal => Ok(self.data.clone()),
         }
     }
 }

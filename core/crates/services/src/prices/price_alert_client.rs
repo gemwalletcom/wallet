@@ -3,23 +3,27 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
+use config_keys::ConfigKey;
 use gem_tracing::info_with_fields;
 use localizer::LanguageLocalizer;
 use number_formatter::NumberFormatter;
 use prices::{PriceAlertNotification, PriceAlertRules};
-use primitives::{AssetId, Chain, DateTime, PriceAlert, PriceAlertNotificationType, PriceAlertType, PriceAlerts};
+use primitives::{AssetId, Chain, DateTime, PriceAlert, PriceAlertNotificationType, PriceAlertType, PriceAlerts, RequestError};
 use push_notification::{GorushNotification, PushNotification};
+use storage::AssetFilter;
 
 use super::repository::Repository;
+use crate::ConfigCacher;
 
 #[derive(Clone)]
 pub struct PriceAlertClient {
     repository: Arc<dyn Repository>,
+    config: Arc<ConfigCacher>,
 }
 
 impl PriceAlertClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>) -> Self {
-        Self { repository }
+    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>) -> Self {
+        Self { repository, config }
     }
 
     pub async fn get_price_alerts(&self, device_id: &str, asset_id: Option<&AssetId>) -> Result<PriceAlerts, Box<dyn Error + Send + Sync>> {
@@ -27,6 +31,12 @@ impl PriceAlertClient {
     }
 
     pub async fn add_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        self.config.check_limit(ConfigKey::PriceAlertsRequestLimit, price_alerts.len()).await?;
+        let asset_ids = price_alerts.iter().map(|alert| alert.asset_id.to_string()).collect();
+        let existing: HashSet<AssetId> = self.repository.get_asset_ids(vec![AssetFilter::Ids(asset_ids)]).await?.into_iter().collect();
+        if !price_alerts.iter().all(|alert| existing.contains(&alert.asset_id)) {
+            return Err(RequestError::Invalid.into());
+        }
         let added = self.repository.add_price_alerts(device_id.to_string(), price_alerts.clone()).await?;
         for alert in &price_alerts {
             let alert_type = alert.notification_type();
@@ -43,6 +53,7 @@ impl PriceAlertClient {
     }
 
     pub async fn delete_price_alerts(&self, device_id: &str, price_alerts: PriceAlerts) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        self.config.check_limit(ConfigKey::PriceAlertsRequestLimit, price_alerts.len()).await?;
         let ids = price_alerts.iter().map(PriceAlert::id).collect::<HashSet<_>>().into_iter().collect();
         Ok(self.repository.delete_price_alerts(device_id.to_string(), ids).await?)
     }
@@ -106,5 +117,23 @@ impl PriceAlertClient {
         }
 
         results
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::{MemoryConfigRepository, MemoryPricesRepository};
+
+    #[tokio::test]
+    async fn test_add_price_alerts_refuses_unknown_asset() {
+        let repository = MemoryPricesRepository::default().with_asset_ids(vec![AssetId::from_chain(Chain::Bitcoin)]);
+        let client = PriceAlertClient::new(Arc::new(repository), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new()))));
+        let bitcoin = PriceAlert::mock(Chain::Bitcoin, Some(1.0));
+        let unknown = PriceAlert::mock(Chain::Ethereum, Some(1.0));
+
+        assert_eq!(client.add_price_alerts("device", vec![bitcoin.clone(), PriceAlert::mock(Chain::Bitcoin, Some(2.0))]).await.unwrap(), 2);
+        let error = client.add_price_alerts("device", vec![bitcoin, unknown]).await.unwrap_err();
+        assert_eq!(error.downcast_ref::<RequestError>(), Some(&RequestError::Invalid));
     }
 }
