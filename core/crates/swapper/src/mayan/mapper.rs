@@ -1,9 +1,9 @@
 use num_bigint::BigUint;
 use number_formatter::BigNumberFormatter;
 use primitives::{
-    Asset, AssetId, TransactionAssetValue, TransactionSwapMetadata,
+    Asset, AssetId, Chain, TransactionAssetValue, TransactionSwapMetadata,
     known_assets::{HYPERCORE_PERPETUAL_USDC, HYPERCORE_SPOT_USDC},
-    swap::{EVM_REFERRAL_ADDRESS, HUNDRED_PERCENT_IN_BPS, SOLANA_REFERRAL_ADDRESS, SUI_REFERRAL_ADDRESS},
+    swap::{EVM_REFERRAL_ADDRESS, HUNDRED_PERCENT_IN_BPS, SOLANA_REFERRAL_ADDRESS, SUI_REFERRAL_ADDRESS, SwapStatus},
 };
 
 use crate::{SwapResult, SwapperProvider, fees::bps_of};
@@ -17,10 +17,13 @@ use super::{
 };
 
 pub fn map_swap_result(result: &MayanTransactionResult, output_decimals: Option<u32>) -> SwapResult {
+    let metadata = result.swap_metadata(output_decimals);
+    let pays_on_hypercore = metadata.as_ref().is_some_and(|metadata| metadata.to.asset_id.chain == Chain::HyperCore);
     SwapResult {
-        metadata: result.swap_metadata(output_decimals),
+        metadata,
         ..SwapResult::from(result.client_status.swap_status())
     }
+    .with_payout(result.fulfill_tx_hash.clone().filter(|_| !pays_on_hypercore))
 }
 
 impl MayanTransactionResult {
@@ -37,7 +40,21 @@ impl MayanTransactionResult {
         let to_value = amount_value(to_amount, to_amount64, asset_decimals(&to_asset)).or_else(|| amount_value(to_amount, None, output_decimals))?;
 
         let referral_fee = self.referral_fee(&from_asset, &from_value, &to_asset, &to_value);
-        Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Mayan).with_referral_fee(referral_fee))
+        Some(
+            TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Mayan)
+                .with_referral_fee(referral_fee)
+                .with_refund(self.refund()),
+        )
+    }
+
+    fn refund(&self) -> Option<TransactionAssetValue> {
+        if self.client_status.swap_status() != SwapStatus::Refunded {
+            return None;
+        }
+        let chain = self.refund_chain.as_deref()?.parse::<u16>().ok().and_then(wormhole_chain::chain_from_id)?;
+        let asset_id = asset_id_for_token(chain, self.refund_token_address.as_deref()?)?;
+        let value = decimal_value(self.refund_amount.as_deref()?, asset_decimals(&asset_id)?)?;
+        Some(TransactionAssetValue { asset_id, value })
     }
 
     fn referral_fee(&self, from_asset: &AssetId, from_value: &BigUint, to_asset: &AssetId, to_value: &BigUint) -> Option<TransactionAssetValue> {
@@ -82,9 +99,8 @@ fn decimal_value(amount: &str, decimals: u32) -> Option<BigUint> {
 mod tests {
     use super::*;
     use primitives::{
-        AssetId, Chain,
+        AssetId, TransactionId,
         asset_constants::{ARBITRUM_USDT_ASSET_ID, BASE_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, HYPERCORE_SPOT_USDC_ASSET_ID, POLYGON_USDT_ASSET_ID},
-        swap::SwapStatus,
     };
 
     fn result(json: &str) -> MayanTransactionResult {
@@ -168,13 +184,22 @@ mod tests {
             ),
         ] {
             let referral_fee = referral_fee.map(|(asset_id, value)| TransactionAssetValue { asset_id, value: value.parse().unwrap() });
-            assert_eq!(
-                map_swap_result(&result(json), None),
-                SwapResult {
-                    metadata: Some(TransactionSwapMetadata::new(from_asset, from_value.parse().unwrap(), to_asset, to_value.parse().unwrap(), SwapperProvider::Mayan).with_referral_fee(referral_fee)),
-                    ..SwapResult::from(SwapStatus::Completed)
-                }
-            );
+            let metadata = TransactionSwapMetadata::new(from_asset, from_value.parse().unwrap(), to_asset, to_value.parse().unwrap(), SwapperProvider::Mayan).with_referral_fee(referral_fee);
+            let result = map_swap_result(&result(json), None);
+            assert_eq!((result.status, result.metadata), (SwapStatus::Completed, Some(metadata)));
+        }
+    }
+
+    #[test]
+    fn test_map_swap_result_payout() {
+        for (json, payout) in [
+            (include_str!("test/pol_to_bnb_swift.json"), Some((Chain::SmartChain, "0x51df554e8abf0d366dbb321fd9834dcd723cc21aa2d701a656d66342b80969fc"))),
+            (include_str!("test/eth_to_sui_swift.json"), Some((Chain::Sui, "GLs1TUZ6jQdWBBDHVBYFumaBMf6kVNcb2NxQnapXqJUL"))),
+            (include_str!("test/hype_to_hypercore_usdc_mono_chain.json"), None),
+            (include_str!("test/base_usdc_to_grass_swift.json"), None),
+            (include_str!("test/swift_refunded.json"), None),
+        ] {
+            assert_eq!(map_swap_result(&result(json), None).payout_transaction_id, payout.map(|(chain, hash)| TransactionId::new(chain, hash.to_string())));
         }
     }
 
@@ -230,6 +255,7 @@ mod tests {
             (Chain::Solana.as_asset_id(), BigUint::from(501_325_950u64)),
             "a refund keeps the asset it was meant to reach"
         );
+        assert_eq!(metadata.refund, Some(TransactionAssetValue::new(Chain::Ethereum.as_asset_id(), BigUint::from(3_342_230_000_000_000u64))));
 
         let invalid = MayanTransactionResult {
             from_amount: None,

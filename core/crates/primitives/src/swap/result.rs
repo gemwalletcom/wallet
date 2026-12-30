@@ -37,6 +37,12 @@ impl SwapResult {
         Self::from(SwapStatus::AwaitingDeposit)
     }
 
+    pub fn with_payout(self, hash: Option<String>) -> Self {
+        let destination = self.metadata.as_ref().filter(|_| self.status == SwapStatus::Completed).map(|metadata| metadata.to.asset_id.chain);
+        let payout_transaction_id = destination.zip(hash.filter(|hash| !hash.is_empty())).map(|(chain, hash)| TransactionId::new(chain, hash));
+        Self { payout_transaction_id, ..self }
+    }
+
     pub fn merged_metadata(self, state: TransactionState, stored: Option<TransactionSwapMetadata>) -> Option<TransactionSwapMetadata> {
         let stored_referral_fee = stored.as_ref().and_then(|metadata| metadata.referral_fee.clone());
         let refund = self.metadata.as_ref().and_then(|metadata| metadata.refund.clone());
@@ -139,6 +145,26 @@ mod tests {
         );
 
         assert_eq!(merged(TransactionState::Refunded, None), Some(pair), "a result without a pair keeps the stored one");
+    }
+
+    #[test]
+    fn test_with_payout() {
+        let destination = TransactionSwapMetadata::mock().to.asset_id.chain;
+        let payout = |status: SwapStatus, hash: Option<&str>| {
+            SwapResult {
+                metadata: Some(TransactionSwapMetadata::mock()),
+                ..SwapResult::from(status)
+            }
+            .with_payout(hash.map(str::to_string))
+            .payout_transaction_id
+        };
+
+        assert_eq!(payout(SwapStatus::Completed, Some("hash")), Some(TransactionId::new(destination, "hash".to_string())));
+        assert_eq!(payout(SwapStatus::Completed, Some("")), None);
+        assert_eq!(payout(SwapStatus::Completed, None), None);
+        for status in [SwapStatus::AwaitingDeposit, SwapStatus::Pending, SwapStatus::Failed, SwapStatus::Refunded] {
+            assert_eq!(payout(status, Some("hash")), None, "only a completed swap has paid the user");
+        }
     }
 
     #[test]

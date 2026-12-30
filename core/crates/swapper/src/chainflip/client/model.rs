@@ -3,15 +3,14 @@ use serde_serializers::deserialize_biguint_from_str;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use num_traits::ToPrimitive;
 use primitives::swap::SwapStatus;
-use primitives::{Asset, AssetId, Chain, TransactionAssetValue, TransactionSwapMetadata, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
+use primitives::{Asset, AssetId, Chain, DateTime, TransactionAssetValue, TransactionSwapMetadata, known_assets::*, swap::CHAINFLIP_REFERRAL_ADDRESS};
 use serde::{Deserialize, Serialize};
 
 use crate::chainflip::{
     broker::ChainflipAsset,
     chain::ChainflipChain,
-    swap_status::{Failure, FillOrKillParams, RefundEgress, map_failure_reason, map_swap_status},
+    swap_status::{Failure, FillOrKillParams, RefundEgress, map_failure_reason, map_swap_status, remaining_seconds},
 };
 use crate::{SwapResult, SwapperChainAsset, SwapperError, SwapperProvider};
 
@@ -76,29 +75,23 @@ impl SwapTxResponse {
         )
     }
 
-    fn eta_in_seconds(&self) -> Option<u32> {
+    fn eta_in_seconds(&self, now: DateTime) -> Option<u32> {
         let durations = self.estimated_durations_seconds.as_ref()?;
         let durations = [durations.deposit, durations.swap, durations.egress];
-        let remaining = match self.state.as_str() {
-            "WAITING" | "RECEIVING" => &durations[..],
-            "SWAPPING" => &durations[1..],
-            "SENDING" | "SENT" => &durations[2..],
+        let (stages, started_at) = match self.state.as_str() {
+            "WAITING" | "RECEIVING" => (&durations[..], None),
+            "SWAPPING" => (&durations[1..], self.deposit.as_ref().and_then(|deposit| deposit.witnessed_at)),
+            "SENDING" | "SENT" => (&durations[2..], self.swap_egress.as_ref().and_then(|egress| egress.scheduled_at)),
             _ => return None,
         };
-
-        remaining
-            .iter()
-            .copied()
-            .try_fold(0.0, |total, duration| {
-                let duration = duration?;
-                if !duration.is_finite() || duration < 0.0 {
-                    return None;
-                }
-                Some(total + duration)
-            })?
-            .ceil()
-            .to_u32()
-            .filter(|seconds| *seconds > 0)
+        let estimated = stages.iter().copied().try_fold(0.0, |total, duration| {
+            let duration = duration?;
+            if !duration.is_finite() || duration < 0.0 {
+                return None;
+            }
+            Some(total + duration)
+        })?;
+        remaining_seconds(estimated, started_at, now)
     }
 }
 
@@ -133,6 +126,7 @@ struct EstimatedDurations {
 pub struct SwapDeposit {
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     pub amount: BigUint,
+    witnessed_at: Option<u64>,
     failure: Option<Failure>,
 }
 
@@ -141,6 +135,8 @@ pub struct SwapDeposit {
 struct SwapEgress {
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     amount: BigUint,
+    scheduled_at: Option<u64>,
+    tx_ref: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -213,15 +209,17 @@ pub fn map_swap_result(response: &SwapTxResponse) -> SwapResult {
     let status = response.swap_status();
     SwapResult {
         metadata: response.swap_metadata(&status),
-        eta_in_seconds: response.eta_in_seconds(),
+        eta_in_seconds: response.eta_in_seconds(DateTime::now()),
         reason: map_failure_reason(response.refund(), response.deposit_failure()),
         ..SwapResult::from(status)
     }
+    .with_payout(response.swap_egress.as_ref().and_then(|egress| egress.tx_ref.clone()))
 }
 
 #[cfg(test)]
 pub mod test {
     use super::*;
+    use primitives::TransactionId;
     use primitives::swap::SwapFailureReason;
 
     fn swap_response(json: &str) -> SwapTxResponse {
@@ -258,8 +256,13 @@ pub mod test {
             (include_str!("./test/swap_sol_to_btc_broker_fee.json"), sol_to_btc_with_fee),
             (include_str!("./test/swap_flip_to_usdc_partly_refunded.json"), partly_refunded),
         ] {
-            assert_eq!(map_swap_result(&swap_response(json)), swap_result(SwapStatus::Completed, metadata));
+            let result = map_swap_result(&swap_response(json));
+            assert_eq!((result.status, result.metadata), (SwapStatus::Completed, Some(metadata)));
         }
+        assert_eq!(
+            map_swap_result(&swap_response(include_str!("./test/swap_sol_to_btc_broker_fee.json"))).payout_transaction_id,
+            Some(TransactionId::new(Chain::Bitcoin, "b2077deb17d5ca25ec98eac26cf4002977f29404ccc9214a41e6822497ea4c14".to_string()))
+        );
     }
 
     #[test]
@@ -306,6 +309,24 @@ pub mod test {
     }
 
     #[test]
+    fn test_eta_counts_down_once() {
+        let now = DateTime::now();
+        let since = |seconds: u64| Some(u64::try_from(now.timestamp_millis()).unwrap() - seconds * 1000);
+        let mut swapping = swap_response(include_str!("./test/swap_usdc_to_btc_swapping_eta.json"));
+        let mut sending = swap_response(include_str!("./test/swap_usdc_to_btc_pending.json"));
+
+        for (elapsed, swapping_eta, sending_eta) in [(0, Some(114), Some(102)), (30, Some(84), Some(72)), (102, Some(12), None), (3600, None, None)] {
+            swapping.deposit.as_mut().unwrap().witnessed_at = since(elapsed);
+            sending.swap_egress = Some(SwapEgress {
+                amount: BigUint::from(1u8),
+                scheduled_at: since(elapsed),
+                tx_ref: None,
+            });
+            assert_eq!((swapping.eta_in_seconds(now), sending.eta_in_seconds(now)), (swapping_eta, sending_eta), "{elapsed} seconds into the stage");
+        }
+    }
+
+    #[test]
     fn test_eta_duration_validation() {
         let mut fractional = swap_response(include_str!("./test/swap_usdc_to_btc_receiving_eta.json"));
         fractional.estimated_durations_seconds = Some(EstimatedDurations {
@@ -313,12 +334,12 @@ pub mod test {
             swap: Some(0.4),
             egress: Some(0.4),
         });
-        assert_eq!(fractional.eta_in_seconds(), Some(2));
+        assert_eq!(fractional.eta_in_seconds(DateTime::now()), Some(2));
 
         for invalid in [-1.0, f64::NAN, f64::INFINITY, u32::MAX as f64 + 1.0] {
             let mut response = swap_response(include_str!("./test/swap_usdc_to_btc_receiving_eta.json"));
             response.estimated_durations_seconds.as_mut().unwrap().deposit = Some(invalid);
-            assert_eq!(response.eta_in_seconds(), None);
+            assert_eq!(response.eta_in_seconds(DateTime::now()), None);
         }
 
         let mut zero = swap_response(include_str!("./test/swap_usdc_to_btc_receiving_eta.json"));
@@ -327,24 +348,24 @@ pub mod test {
             swap: Some(0.0),
             egress: Some(0.0),
         });
-        assert_eq!(zero.eta_in_seconds(), None);
+        assert_eq!(zero.eta_in_seconds(DateTime::now()), None);
 
         let mut terminal = swap_response(include_str!("./test/swap_usdc_to_btc_pending.json"));
         terminal.state = "COMPLETED".to_string();
-        assert_eq!(terminal.eta_in_seconds(), None);
+        assert_eq!(terminal.eta_in_seconds(DateTime::now()), None);
 
         let mut overflow = swap_response(include_str!("./test/swap_usdc_to_btc_receiving_eta.json"));
         let durations = overflow.estimated_durations_seconds.as_mut().unwrap();
         durations.deposit = Some(u32::MAX as f64);
         durations.swap = Some(1.0);
         durations.egress = Some(1.0);
-        assert_eq!(overflow.eta_in_seconds(), None);
+        assert_eq!(overflow.eta_in_seconds(DateTime::now()), None);
 
         let mut missing = swap_response(include_str!("./test/swap_usdc_to_btc_receiving_eta.json"));
         missing.estimated_durations_seconds.as_mut().unwrap().deposit = None;
-        assert_eq!(missing.eta_in_seconds(), None);
+        assert_eq!(missing.eta_in_seconds(DateTime::now()), None);
         missing.estimated_durations_seconds = None;
-        assert_eq!(missing.eta_in_seconds(), None);
+        assert_eq!(missing.eta_in_seconds(DateTime::now()), None);
     }
 
     #[test]

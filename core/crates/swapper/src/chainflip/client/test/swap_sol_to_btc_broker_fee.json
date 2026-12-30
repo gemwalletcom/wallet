@@ -66,6 +66,8 @@
     }
   },
   "swapEgress": {
-    "amount": "17057"
+    "amount": "17057",
+    "scheduledAt": 1772283630000,
+    "txRef": "b2077deb17d5ca25ec98eac26cf4002977f29404ccc9214a41e6822497ea4c14"
   }
 }

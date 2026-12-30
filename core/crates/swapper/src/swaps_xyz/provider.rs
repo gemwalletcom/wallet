@@ -203,6 +203,7 @@ where
         let Some(response) = response else {
             return Ok(SwapResult::awaiting_deposit());
         };
+        let payout_hash = response.dst_tx.as_ref().and_then(|transaction| transaction.tx_hash.clone());
         let metadata = response.action_response.zip(response.dst_tx.and_then(|transaction| transaction.payment_token)).and_then(|(status, amount_out)| {
             let referral_fee = status.application_fee.filter(|_| response.org.as_ref().and_then(|org| org.app_id.as_deref()) == Some(APP_ID)).and_then(|fee| {
                 Some(TransactionAssetValue {
@@ -224,7 +225,8 @@ where
         Ok(SwapResult {
             metadata,
             ..SwapResult::from(Self::map_status(&response.status))
-        })
+        }
+        .with_payout(payout_hash))
     }
 }
 
@@ -232,6 +234,7 @@ where
 mod tests {
     use super::*;
     use gem_client::{ClientError, testkit::MockClient};
+    use primitives::TransactionId;
 
     #[test]
     fn test_build_action_request_includes_referral_fee() {
@@ -396,6 +399,7 @@ mod tests {
         let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Ton, "8f7f20d5f727af5c6f632d94ff676c70049a4b5aeaf0be974f8b742b6670b371")).await.unwrap();
         assert_eq!(result.status, SwapStatus::Completed);
         assert_eq!(result.metadata.unwrap().to.value, BigUint::from(885_912_855_u64));
+        assert_eq!(result.payout_transaction_id, Some(TransactionId::new(Chain::Algorand, "AE5XSKYJZJU4N3F3RDZBSLSCJWIM6QSCTSN4LN5CC5EIBIKGMCJQ".to_string())));
     }
 
     #[tokio::test]

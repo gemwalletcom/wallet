@@ -1,12 +1,11 @@
 use num_bigint::BigUint;
-use num_traits::ToPrimitive;
 use primitives::swap::{CHAINFLIP_REFERRAL_ADDRESS, SwapStatus};
-use primitives::{TransactionAssetValue, TransactionSwapMetadata};
+use primitives::{DateTime, TransactionAssetValue, TransactionSwapMetadata};
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_biguint_from_str;
 
 use super::AssetsResponse;
-use crate::chainflip::swap_status::{Failure, FillOrKillParams, RefundEgress, map_failure_reason, map_swap_status};
+use crate::chainflip::swap_status::{Failure, FillOrKillParams, RefundEgress, map_failure_reason, map_swap_status, remaining_seconds};
 use crate::{SwapResult, SwapperProvider};
 
 const BROKER_FEE_TYPE: &str = "broker";
@@ -33,7 +32,7 @@ pub struct BrokerSwapStatus {
     #[serde(default)]
     fees: Vec<BrokerSwapFee>,
     deposit: Option<BrokerDeposit>,
-    swap_egress: Option<BrokerAmount>,
+    swap_egress: Option<BrokerSwapEgress>,
     refund_egress: Option<BrokerRefundEgress>,
     fill_or_kill_params: Option<FillOrKillParams>,
 }
@@ -68,14 +67,16 @@ struct BrokerSwapFee {
 struct BrokerDeposit {
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     amount_native: BigUint,
+    witnessed_at: Option<u64>,
     failure: Option<Failure>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct BrokerAmount {
+struct BrokerSwapEgress {
     #[serde(deserialize_with = "deserialize_biguint_from_str")]
     amount_native: BigUint,
+    transaction_reference: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -134,14 +135,16 @@ impl BrokerSwapStatus {
         let reported = SwapResult { metadata, ..SwapResult::from(status) };
         match reported.status {
             SwapStatus::AwaitingDeposit | SwapStatus::Pending => SwapResult {
-                eta_in_seconds: self.estimated_duration_seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0).and_then(|seconds| seconds.ceil().to_u32()),
+                eta_in_seconds: self
+                    .estimated_duration_seconds
+                    .and_then(|seconds| remaining_seconds(seconds, self.deposit.as_ref().and_then(|deposit| deposit.witnessed_at), DateTime::now())),
                 ..reported
             },
             SwapStatus::Failed | SwapStatus::Refunded => SwapResult {
                 reason: map_failure_reason(self.refund(), self.deposit_failure()),
                 ..reported
             },
-            SwapStatus::Completed => reported,
+            SwapStatus::Completed => reported.with_payout(self.swap_egress.as_ref().and_then(|egress| egress.transaction_reference.clone())),
         }
     }
 }
@@ -150,7 +153,7 @@ impl BrokerSwapStatus {
 mod tests {
     use super::*;
     use primitives::swap::SwapFailureReason;
-    use primitives::{Chain, known_assets::ETHEREUM_USDC};
+    use primitives::{Chain, TransactionId, known_assets::ETHEREUM_USDC};
 
     fn status(json: &str) -> BrokerSwapStatus {
         serde_json::from_str::<BrokerStatusResponse>(json).unwrap().status
@@ -171,6 +174,17 @@ mod tests {
     }
 
     #[test]
+    fn test_swap_result_payout() {
+        let completed = status(
+            r#"{"id":1,"status":{"state":"completed","sourceAsset":"sol.sol","destinationAsset":"btc.btc","deposit":{"amountNative":"150000000"},"swapEgress":{"amountNative":"17057","transactionReference":"b2077deb17d5ca25ec98eac26cf4002977f29404ccc9214a41e6822497ea4c14"}}}"#,
+        );
+        assert_eq!(
+            completed.swap_result(&AssetsResponse::mock()).payout_transaction_id,
+            Some(TransactionId::new(Chain::Bitcoin, "b2077deb17d5ca25ec98eac26cf4002977f29404ccc9214a41e6822497ea4c14".to_string()))
+        );
+    }
+
+    #[test]
     fn test_swap_result_without_metadata() {
         let pending = status(r#"{"id":1,"status":{"state":"receiving","sourceAsset":"dot.hub","destinationAsset":"eth.eth","estimatedDurationSeconds":102.26}}"#);
         assert_eq!(
@@ -180,6 +194,9 @@ mod tests {
                 ..SwapResult::from(SwapStatus::Pending)
             }
         );
+
+        let late = status(r#"{"id":1,"status":{"state":"sending","sourceAsset":"dot.hub","destinationAsset":"eth.eth","deposit":{"amountNative":"1","witnessedAt":1772283618000},"estimatedDurationSeconds":102.26}}"#);
+        assert_eq!(late.swap_result(&AssetsResponse::mock()), SwapResult::pending(), "a late payout has no known time left");
 
         let rejected = status(include_str!("./test/status_dot_to_eth_rejected_refunded.json"));
         assert_eq!(
@@ -207,7 +224,10 @@ mod tests {
         );
 
         let partial = BrokerSwapStatus {
-            swap_egress: Some(BrokerAmount { amount_native: 1000u64.into() }),
+            swap_egress: Some(BrokerSwapEgress {
+                amount_native: 1000u64.into(),
+                transaction_reference: None,
+            }),
             ..refunded
         };
         assert_eq!(

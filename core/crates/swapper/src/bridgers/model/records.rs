@@ -37,6 +37,7 @@ pub struct RecordsData {
 #[serde(rename_all = "camelCase")]
 pub struct Record {
     pub hash: String,
+    pub to_hash: Option<String>,
     pub status: RecordStatus,
     pub from_chain: String,
     pub to_chain: String,
@@ -124,6 +125,7 @@ mod tests {
         let bsc_to_ton = &records[1];
 
         assert_eq!(stable_to_bsc.hash, "0x72caf7f1d64a2270fbb608a3226bf3a7f68e5952e213d691253f3c90ef6086b5");
+        assert_eq!(stable_to_bsc.to_hash.as_deref(), Some("0x393d85d11a2da035606855783b8fec247ffd72ad13545b09702c7c573dc24092"));
         assert_eq!(stable_to_bsc.status, RecordStatus::ReceiveComplete);
         assert_eq!(
             stable_to_bsc.swap_metadata(),

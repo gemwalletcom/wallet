@@ -399,6 +399,7 @@ mod swap_integration_tests {
         assert!(data.to.starts_with("bc1q"));
         let result = relay.get_swap_result(&SwapResultRequest::new(Chain::Bitcoin, "86170d400c895f6c05c9f7a2685728965ed58b886208cde3ed526ae08d96635b")).await?;
         assert_eq!(result.status, SwapStatus::Completed);
+        assert_eq!(result.payout_transaction_id.unwrap().hash, "0x141b3b267ac7633541128eb1ed98bfa78b48f210b69480107c2be97fae8a6131");
         assert_eq!(result.metadata.unwrap().from.asset_id, AssetId::from_chain(Chain::Bitcoin));
         Ok(())
     }

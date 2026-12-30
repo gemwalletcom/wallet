@@ -154,7 +154,8 @@ impl Swapper for Bridgers {
             metadata: record.and_then(Record::swap_metadata),
             reason: record.and_then(Record::failure_reason),
             ..SwapResult::from(record.map_or(SwapStatus::AwaitingDeposit, |record| record.status.swap_status()))
-        })
+        }
+        .with_payout(record.and_then(|record| record.to_hash.clone())))
     }
 
     async fn get_vault_addresses(&self) -> Result<VaultAddresses, SwapperError> {
@@ -213,7 +214,7 @@ mod swap_integration_tests {
     use super::*;
     use crate::bridgers::testkit::{TEST_EVM_WALLET, TEST_XRP_WALLET, mock_arc_to_bsc_usdt_request, mock_base_usdc_to_ton_usdt_request, mock_ton_to_bsc_usdt_request, mock_ton_usdt_to_bsc_usdt_request, mock_xrp_to_bsc_usdt_request};
     use gem_reqwest::NativeProvider;
-    use primitives::{Chain, TransactionAssetValue, TransactionSwapMetadata, asset_constants::TON_USDT_ASSET_ID};
+    use primitives::{Chain, TransactionAssetValue, TransactionId, TransactionSwapMetadata, asset_constants::TON_USDT_ASSET_ID};
 
     #[tokio::test]
     async fn test_bridgers_quote_and_quote_data() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -260,6 +261,7 @@ mod swap_integration_tests {
                         value: BigUint::from(75_000_000_000_000_000u64),
                     }))
                 ),
+                payout_transaction_id: Some(TransactionId::new(Chain::SmartChain, "0x393d85d11a2da035606855783b8fec247ffd72ad13545b09702c7c573dc24092".to_string())),
                 ..SwapResult::from(SwapStatus::Completed)
             }
         );

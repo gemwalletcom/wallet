@@ -681,6 +681,7 @@ mod swap_integration_tests {
         let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Ethereum, hash)).await?;
 
         assert_eq!(result.status, SwapStatus::Completed);
+        assert_eq!(result.payout_transaction_id.unwrap().hash, "0xe6d6160fc4318fa6200492d8dc170e7729aa6473fecd19cf83b980f441d554e5");
         let metadata = result.metadata.unwrap();
         assert_eq!(metadata.from.asset_id, POLYGON_USDT_ASSET_ID.clone());
         assert_eq!(metadata.from.value, BigUint::from(35243141u64));

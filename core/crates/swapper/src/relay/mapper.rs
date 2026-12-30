@@ -152,6 +152,7 @@ pub fn map_swap_result(request: &RelayRequest) -> SwapResult {
         reason: request.data.as_ref().and_then(|data| data.refund_fail_reason.as_deref().or(data.fail_reason.as_deref())).map(map_failure_reason),
         ..SwapResult::from(status)
     }
+    .with_payout(request.data.as_ref().and_then(|data| data.out_txs.last()?.tx_hash.clone()))
 }
 
 #[cfg(test)]
@@ -159,7 +160,7 @@ mod tests {
     use super::*;
     use crate::relay::model::{RelayQuoteResponse, RelayRequest, RelayRequestsResponse, RelayStatus, Step};
     use primitives::{
-        AssetId, Chain,
+        AssetId, Chain, TransactionId,
         asset_constants::{BASE_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID},
         chain_evm::EVMChain,
     };
@@ -314,6 +315,15 @@ mod tests {
         assert_eq!(map_evm_quote_data(&quote_response, None).unwrap_err(), SwapperError::InvalidRoute);
         let tron_quote: RelayQuoteResponse = serde_json::from_str(include_str!("testdata/quote_tron_to_base_usdc.json")).unwrap();
         assert_eq!(map_ton_quote_data(&tron_quote).unwrap_err(), SwapperError::InvalidRoute);
+    }
+
+    #[test]
+    fn test_map_swap_result_payout() {
+        let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_ton_to_robinhood.json")).unwrap();
+        assert_eq!(
+            map_swap_result(&response.requests[0]).payout_transaction_id,
+            Some(TransactionId::new(Chain::Robinhood, "0x490cbdc324b63c851d1036106ce70c8e26c7c51e9c8ebb1faa4764188fab07ad".to_string()))
+        );
     }
 
     #[test]

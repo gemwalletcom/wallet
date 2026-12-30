@@ -1,6 +1,7 @@
 use num_bigint::BigUint;
+use num_traits::ToPrimitive;
 use primitives::{
-    Asset, AssetId, TransactionAssetValue,
+    Asset, AssetId, DateTime, TransactionAssetValue,
     swap::{SwapFailureReason, SwapStatus},
 };
 use serde::{Deserialize, Serialize};
@@ -62,6 +63,11 @@ impl Failure {
 struct FailureReason {
     #[serde(alias = "code")]
     name: String,
+}
+
+pub(super) fn remaining_seconds(estimated: f64, started_at: Option<u64>, now: DateTime) -> Option<u32> {
+    let elapsed = started_at.map_or(0, |started_at| now.timestamp_millis().saturating_sub_unsigned(started_at).max(0)).to_f64()? / 1000.0;
+    Some(estimated - elapsed).filter(|remaining| remaining.is_finite() && *remaining > 0.0)?.ceil().to_u32()
 }
 
 pub(super) fn map_swap_status(state: &str, has_swap_egress: bool, refund: Option<&RefundEgress>, deposit_failure: Option<&Failure>) -> SwapStatus {

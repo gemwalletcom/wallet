@@ -1234,6 +1234,7 @@ mod swap_integration_tests {
 
         println!("Chainflip swap result: {:?}", result);
         assert_eq!(result.status, SwapStatus::Completed);
+        assert_eq!(result.payout_transaction_id.unwrap().hash, "0xc142acf0170a2efc7756d9c7c2d27474527ffc4fed6b6c535ca407ffed559dc1");
 
         Ok(())
     }

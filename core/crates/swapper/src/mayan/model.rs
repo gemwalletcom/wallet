@@ -459,6 +459,7 @@ fn get_min_amount(message: &str) -> Option<String> {
 #[serde(rename_all = "camelCase")]
 pub struct MayanTransactionResult {
     pub source_tx_hash: Option<String>,
+    pub fulfill_tx_hash: Option<String>,
     pub from_token_address: String,
     pub to_token_address: String,
     pub from_token_chain: String,
@@ -468,6 +469,9 @@ pub struct MayanTransactionResult {
     pub to_amount: Option<String>,
     pub to_amount64: Option<String>,
     pub min_amount_out: Option<String>,
+    pub refund_amount: Option<String>,
+    pub refund_chain: Option<String>,
+    pub refund_token_address: Option<String>,
     pub client_status: MayanClientStatus,
     pub service: Option<String>,
     pub referrer_address: Option<String>,

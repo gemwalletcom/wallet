@@ -150,6 +150,7 @@ where
             reason: transaction.refund_reason.as_deref().map(Self::map_failure_reason),
             ..SwapResult::from(status)
         }
+        .with_payout(transaction.destination_chain_tx_hashes.last().cloned())
     }
 
     fn build_swap_metadata(transaction: &SwapTransaction, status: &SwapStatus) -> Option<TransactionSwapMetadata> {
@@ -340,7 +341,7 @@ mod tests {
     };
     use gem_client::{ClientError, testkit::MockClient};
     use primitives::{
-        AssetId, Chain,
+        AssetId, Chain, TransactionId,
         asset_constants::{BASE_USDC_ASSET_ID, ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDT_ASSET_ID, POLYGON_USDC_ASSET_ID, SMARTCHAIN_USDC_ASSET_ID, TON_USDT_ASSET_ID, TRON_USDT_ASSET_ID},
     };
 
@@ -456,6 +457,7 @@ mod tests {
                     BigUint::from(399605209991817u64),
                     SwapperProvider::NearIntents
                 )),
+                payout_transaction_id: Some(TransactionId::new(Chain::SmartChain, "0x99e026548446c0442d866b0507590b59e02b1c4bf82f90c10301c9864f206041".to_string())),
                 ..SwapResult::from(SwapStatus::Completed)
             }
         );
@@ -619,7 +621,7 @@ mod swap_integration_tests {
     use crate::{QuoteDataInput, SwapperQuoteAsset, models::Options};
     use gem_reqwest::NativeProvider;
     use primitives::{
-        AssetId, Chain,
+        AssetId, Chain, TransactionId,
         asset_constants::{ARBITRUM_USDC_ASSET_ID, BASE_USDC_ASSET_ID, NEAR_USDT_ASSET_ID},
     };
     use std::sync::Arc;
@@ -775,6 +777,7 @@ mod swap_integration_tests {
                     BigUint::from(15_522_052_189_488_992_033u128),
                     SwapperProvider::NearIntents,
                 )),
+                payout_transaction_id: Some(TransactionId::new(Chain::Ethereum, "0x7d296d014169bb7882e126c0746decff34ed89bffecb90215e3cf67fd150064c".to_string())),
                 ..SwapResult::from(SwapStatus::Completed)
             }
         );

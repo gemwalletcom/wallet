@@ -135,6 +135,7 @@ pub struct StatusOrganization {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusTransaction {
+    pub tx_hash: Option<String>,
     pub payment_token: Option<TokenAmount>,
 }
 

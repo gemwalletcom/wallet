@@ -24,6 +24,7 @@
     }
   },
   "dstTx": {
+    "txHash": "AE5XSKYJZJU4N3F3RDZBSLSCJWIM6QSCTSN4LN5CC5EIBIKGMCJQ",
     "paymentToken": {
       "amount": "885912855",
       "chainId": 999000419,
