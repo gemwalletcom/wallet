@@ -2,7 +2,6 @@ pub mod address_formatter;
 pub mod alien;
 pub mod api;
 pub mod application;
-pub mod auth;
 pub mod config;
 pub mod constants;
 pub mod day_section;

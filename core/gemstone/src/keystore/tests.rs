@@ -1,12 +1,11 @@
 use gem_encoding::{decode_base58, encode_base58};
 use primitives::hex;
 use primitives::testkit::temp_dir::TempDir;
-use primitives::{Chain, WalletType};
+use primitives::{AuthMessage, Chain, WalletType};
 use zeroize::Zeroizing;
 
 use super::testkit::mock_phrase_words;
 use super::*;
-use crate::auth::sign_auth_message_hash;
 use crate::message::sign_type::SignMessage;
 use crate::message::signer::MessageSigner;
 use crate::services::wallet::rules::account;
@@ -81,10 +80,13 @@ fn test_gem_keystore_sign_auth_matches_raw_key() {
     let account = account(stored.accounts[0].clone());
     let raw_key = keystore.private_key(stored.keystore_id.clone(), &account, b"password".to_vec()).unwrap();
 
-    // Auth signing through the keystore must match signing the hash with the exported raw key.
-    let hash = [7u8; 32];
-    let expected = sign_auth_message_hash(hash, Zeroizing::new(raw_key)).unwrap();
-    let actual = keystore.sign_auth(stored.keystore_id, &account, hash, b"password".to_vec()).unwrap();
+    let message = AuthMessage {
+        chain: account.chain,
+        address: account.address.clone(),
+        auth_nonce: "nonce".to_string(),
+    };
+    let expected = gem_auth::sign_auth_message(&message, &raw_key).unwrap();
+    let actual = keystore.sign_auth(stored.keystore_id, &account, &message, b"password".to_vec()).unwrap();
     assert_eq!(actual, expected);
 }
 

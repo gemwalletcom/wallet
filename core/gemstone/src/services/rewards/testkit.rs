@@ -8,7 +8,6 @@ use crate::services::asset_discovery::testkit::DiscoveryTestkit;
 use crate::services::auth::GemAuthService;
 use crate::services::balance::testkit::MemoryBalanceStore;
 use crate::services::config::GemConfigService;
-use crate::services::device::GemDeviceKeyService;
 use crate::services::wallet::testkit::{PHRASE, WalletTestkit};
 use crate::services::wallet_session::GemWalletSessionService;
 use crate::testkit::TestAlienProvider;
@@ -37,7 +36,7 @@ impl RewardsTestkit {
         let wallet = wallets.import("Rewards", PHRASE).await;
         let discovery = DiscoveryTestkit::with_provider(provider.clone(), wallet.clone());
         let api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
-        let auth = Arc::new(GemAuthService::new(api.clone(), wallets.keystore.clone(), wallets.passwords.clone(), Arc::new(GemDeviceKeyService::mock())));
+        let auth = Arc::new(GemAuthService::mock(api.clone(), &wallets));
         let session = Arc::new(GemWalletSessionService::mock(wallets.wallets.clone(), None));
         let service = GemRewardsService::new(api, auth, discovery.balance.clone(), session, Arc::new(GemConfigService::mock(provider.clone())));
         Self {

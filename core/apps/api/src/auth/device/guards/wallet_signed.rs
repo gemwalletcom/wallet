@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::extract::{FromRef, FromRequestParts};
 use gem_auth::verify_auth_signature;
 use http::request::Parts;
-use primitives::{AuthMessage, AuthenticatedRequest};
+use primitives::{AuthMessage, AuthenticatedRequest, ChainType};
 use serde::de::DeserializeOwned;
 use services::auth::AuthClient;
 
@@ -37,9 +37,9 @@ where
         let auth_message = AuthMessage {
             chain: body.auth.chain,
             address: body.auth.address.clone(),
-            auth_nonce,
+            auth_nonce: auth_nonce.nonce,
         };
-        if !verify_auth_signature(&auth_message, &body.auth.signature) {
+        if auth_message.chain.chain_type() != ChainType::Ethereum || !verify_auth_signature(&auth_message, &body.auth.signature) {
             return Err(ApiError::unauthorized("Invalid signature"));
         }
         Ok(Self { address: body.auth.address, data: body.data })

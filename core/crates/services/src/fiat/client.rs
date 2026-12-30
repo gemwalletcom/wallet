@@ -12,7 +12,7 @@ use fiat::{FiatDeviceContext, FiatProvider, FiatWebhookRequest, IpAddressProvide
 use futures::future::join_all;
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::{
-    Asset, AssetId, Chain, DeviceLocale, FiatAsset, FiatAssetSymbol, FiatAssets, FiatQuote, FiatQuoteError as ProviderQuoteError, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatQuotes, FiatTransaction, FiatTransactionData, FiatWebhook,
+    Asset, AssetId, AuthMessage, Chain, DeviceLocale, FiatAsset, FiatAssetSymbol, FiatAssets, FiatQuote, FiatQuoteError as ProviderQuoteError, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatQuoteUrlRequest, FiatQuotes, FiatTransaction, FiatTransactionData, FiatWebhook,
     RequestError,
 };
 use storage::{DatabaseError, WalletAddress};
@@ -23,6 +23,7 @@ use super::repository::{QuoteContext, Repository};
 use crate::ConfigCacher;
 use crate::app::client_country;
 use crate::assets::AssetCatalogClient;
+use crate::auth::verify_wallet_signature;
 
 pub struct FiatClient {
     repository: Arc<dyn Repository>,
@@ -148,13 +149,20 @@ impl FiatClient {
     }
 
     pub async fn get_quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: DeviceLocale) -> Result<FiatQuoteUrl, FiatServiceError> {
-        context.validate_wallet()?;
-        self.consume_limits(context, RateLimitKey::FiatQuoteUrlRequestPerDeviceLimit, RateLimitKey::FiatQuoteUrlRequestPerIpLimit).await?;
-        let cached_quote = self.cached_quote(context, quote_id).await?;
-        if let Some(url) = cached_quote.url.clone() {
-            return Ok(url);
-        }
-        self.create_quote_url(quote_id, context, locale, cached_quote).await
+        let (quote, wallet_address) = self.quote_with_address(quote_id, context).await?;
+        self.quote_url(quote_id, context, locale, quote, wallet_address).await
+    }
+
+    pub async fn get_signed_quote_url(&self, request: &FiatQuoteUrlRequest, context: &FiatDeviceContext, locale: DeviceLocale) -> Result<FiatQuoteUrl, FiatServiceError> {
+        let (quote, wallet_address) = self.quote_with_address(&request.quote_id, context).await?;
+        let message = AuthMessage {
+            chain: quote.quote.asset.chain(),
+            address: wallet_address.address.clone(),
+            auth_nonce: request.quote_id.clone(),
+        };
+        verify_wallet_signature(&message, request.signature.as_deref())
+            .inspect_err(|_| info_with_fields!("fiat quote url refused", provider = quote.quote.provider.id.as_ref(), chain = message.chain.as_ref(), quote_id = request.quote_id.as_str()))?;
+        self.quote_url(&request.quote_id, context, locale, quote, wallet_address).await
     }
 
     fn provider(&self, provider_name: &str) -> Result<&(dyn FiatProvider + Send + Sync), FiatServiceError> {
@@ -231,10 +239,20 @@ impl FiatClient {
         Ok((quotes, errors))
     }
 
-    async fn create_quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: DeviceLocale, cached_quote: CachedFiatQuote) -> Result<FiatQuoteUrl, FiatServiceError> {
-        let CachedFiatQuote { quote, asset_symbol, country_code, .. } = cached_quote;
+    async fn quote_with_address(&self, quote_id: &str, context: &FiatDeviceContext) -> Result<(CachedFiatQuote, WalletAddress), FiatServiceError> {
+        context.validate_wallet()?;
+        self.consume_limits(context, RateLimitKey::FiatQuoteUrlRequestPerDeviceLimit, RateLimitKey::FiatQuoteUrlRequestPerIpLimit).await?;
+        let quote = self.quote(context, quote_id).await?;
+        let wallet_address = self.subscription_address(context, quote.quote.asset.chain()).await?;
+        Ok((quote, wallet_address))
+    }
+
+    async fn quote_url(&self, quote_id: &str, context: &FiatDeviceContext, locale: DeviceLocale, quote: CachedFiatQuote, wallet_address: WalletAddress) -> Result<FiatQuoteUrl, FiatServiceError> {
+        if let Some(url) = quote.url {
+            return Ok(url);
+        }
+        let CachedFiatQuote { quote, asset_symbol, country_code, .. } = quote;
         let provider = self.provider(quote.provider.id.as_ref())?;
-        let wallet_address = self.subscription_address(context, quote.asset.chain()).await?;
         let country_code = match country_code {
             Some(country_code) => country_code,
             None => self.country(&context.ip_address, context.country.as_deref()).await?,
@@ -261,8 +279,10 @@ impl FiatClient {
         })?;
         let pending_transaction = FiatTransaction::new_pending(&data, url.provider_transaction_id.clone());
         self.repository.add_fiat_transaction(pending_transaction, context.device_id, context.wallet_id, wallet_address.id).await?;
-        let cached_quote = self.cached_quote(context, quote_id).await?;
-        let quote = CachedFiatQuote { url: Some(url.clone()), ..cached_quote };
+        let quote = CachedFiatQuote {
+            url: Some(url.clone()),
+            ..self.quote(context, quote_id).await?
+        };
         self.quote_cacher.set_quotes(context.device_id, context.wallet_id, &[(quote_id.to_string(), quote)]).await?;
         info_with_fields!("fiat quote url created", provider = data.quote.provider.id.as_ref(), quote_id = quote_id);
 
@@ -272,10 +292,10 @@ impl FiatClient {
     async fn add_quotes(&self, context: &FiatDeviceContext, quotes: Vec<CachedFiatQuote>) -> Result<Vec<FiatQuote>, FiatServiceError> {
         let scoped_quotes: Vec<_> = quotes.into_iter().map(|quote| (gem_uuid::v4(), quote)).collect();
         self.quote_cacher.set_quotes(context.device_id, context.wallet_id, &scoped_quotes).await?;
-        Ok(scoped_quotes.into_iter().map(|(quote_id, cached_quote)| FiatQuote { id: quote_id, ..cached_quote.quote }).collect())
+        Ok(scoped_quotes.into_iter().map(|(quote_id, quote)| FiatQuote { id: quote_id, ..quote.quote }).collect())
     }
 
-    async fn cached_quote(&self, context: &FiatDeviceContext, quote_id: &str) -> Result<CachedFiatQuote, FiatServiceError> {
+    async fn quote(&self, context: &FiatDeviceContext, quote_id: &str) -> Result<CachedFiatQuote, FiatServiceError> {
         match self.quote_cacher.quote(context.device_id, context.wallet_id, quote_id).await? {
             Some(quote) => Ok(quote),
             None => Err(RequestError::Forbidden.into()),

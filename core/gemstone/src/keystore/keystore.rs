@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gem_derivation::{derive_account_from_private_key, derive_account_from_private_key_value, derive_accounts_from_mnemonic, derive_private_key_from_mnemonic, derive_wallet_id_from_account, import_account_from_private_key};
 use gem_keystore::{FileKeystore, Keystore, KeystoreError, KeystoreId, SecretKind};
-use primitives::{Account, Chain, SignerInput, WalletId, WalletType};
+use primitives::{Account, AuthMessage, Chain, SignerInput, WalletId, WalletType};
 use signer::encode_private_key;
 use zeroize::Zeroizing;
 
@@ -148,8 +148,8 @@ impl GemKeystore {
     pub fn sign(&self, keystore_id: String, account: &Account, input: SignerInput, password: Vec<u8>) -> Result<Vec<GemSignedTransaction>, GemstoneError> {
         ChainTransactionSigner::new(account.chain).sign_input(input, self.signing_key(&keystore_id, account, password)?)
     }
-    pub fn sign_auth(&self, keystore_id: String, account: &Account, hash: [u8; 32], password: Vec<u8>) -> Result<String, GemstoneError> {
-        crate::auth::sign_auth_message_hash(hash, self.signing_key(&keystore_id, account, password)?)
+    pub fn sign_auth(&self, keystore_id: String, account: &Account, message: &AuthMessage, password: Vec<u8>) -> Result<String, GemstoneError> {
+        Ok(gem_auth::sign_auth_message(message, &self.signing_key(&keystore_id, account, password)?)?)
     }
 }
 

@@ -129,13 +129,34 @@ The server pings every 30 seconds and closes a connection that leaves two pings 
 
 ## Wallet authentication
 
-Endpoints that act for a wallet (rewards and referrals, for example) also need proof of wallet ownership: the client fetches a nonce from `GET /v1/devices/auth/nonce` (`{"nonce", "timestamp"}`), signs the `AuthMessage` `{"chain", "address", "authNonce": {"nonce", "timestamp"}}` serialized as JSON with the wallet key (Keccak256 then ECDSA on Ethereum, hex with `0x`), and sends it in the body beside the payload:
+Endpoints that act for a wallet also need proof that the user controls its address. The wallet key signs `Gem Wallet authentication: ` followed by the `AuthMessage` `{"chain", "address", "authNonce"}` serialized as JSON, so anyone shown the text sees whom it is for. The server rebuilds the message and checks the signature against the address. The nonce is always a random value the server made for this device, so a signature works for one thing only and expires with it:
+
+| Endpoint | Nonce | Lives for |
+|---|---|---|
+| Referrals and redemptions | `nonce` from `GET /v1/devices/auth/nonce`, usable once | `5 minutes` |
+| `POST /v1/devices/fiat/quotes/url` | the quote's own id, so the signature approves that quote | as long as the quote |
+
+| Chain type | Signature |
+|---|---|
+| Ethereum, HyperCore | EIP-191 personal sign, accepted only in its low-S form |
+| Solana | Ed25519 over the message, as `signMessage` does; the address is the public key |
+| Every other | none yet: the app sends none, and [`verify_wallet_signature`](../core/crates/services/src/auth/signature.rs) lets the request through |
+
+Every signature is hex with `0x`. Referrals and redemptions send it beside the payload, and accept Ethereum addresses only:
 
 ```json
 {
   "auth": { "deviceId": "…", "chain": "ethereum", "address": "0x…", "nonce": "…", "signature": "0x…" },
-  "data": { "code": "myusername" }
+  "data": { }
 }
 ```
 
-The request is still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request. The wallet signature is accepted only in its low-S form, so one nonce has exactly one valid signature encoding. Backend side: [wallet signature verification](../core/crates/gem_auth/src/signature.rs), [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).
+The fiat URL already has the address, because the server takes it from the wallet's subscriptions and never from the request:
+
+```json
+{ "quoteId": "…", "signature": "0x…" }
+```
+
+Both requests are still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request.
+
+A chain type gets its signature in one place, [`signature.rs`](../core/crates/gem_auth/src/signature.rs), which signs on the device and verifies on the server. The app and the server read the same list, so before a chain type is added, the server has to keep letting through released app versions that cannot sign it. App side: [`GemAuthService`](../core/gemstone/src/services/auth/mod.rs). Backend side: [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).

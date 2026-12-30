@@ -51,5 +51,4 @@ gem_auth = { path = "../../crates/gem_auth" }
 tokio = { workspace = true, features = ["test-util"] }
 rewards = { path = "../../crates/rewards" }
 reqwest = { workspace = true }
-signer = { path = "../../crates/signer" }
 gem_crypto = { path = "../../crates/gem_crypto", features = ["random"] }

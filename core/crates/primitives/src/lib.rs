@@ -88,7 +88,7 @@ pub mod contract_constants;
 pub mod fiat_assets;
 pub mod fiat_quote;
 pub mod known_assets;
-pub use self::fiat_quote::{FiatAssetSymbol, FiatQuote, FiatQuoteError, FiatQuoteResponse, FiatQuoteUrl, FiatQuoteUrlData, FiatQuotes};
+pub use self::fiat_quote::{FiatAssetSymbol, FiatQuote, FiatQuoteError, FiatQuoteResponse, FiatQuoteUrl, FiatQuoteUrlData, FiatQuoteUrlRequest, FiatQuotes};
 pub mod fiat_transaction;
 pub use self::fiat_assets::FiatAsset;
 pub use self::fiat_assets::FiatAssets;
