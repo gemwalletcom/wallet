@@ -3,7 +3,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use cacher::RateLimitCacher;
-use config_keys::RateLimitKey;
+use config_keys::{ConfigKey, RateLimitKey};
 use primitives::{DateTime, Device, Platform, RequestError, SupportContact, SupportMessage, SupportMessageInput};
 use storage::DeviceRecord;
 
@@ -37,6 +37,9 @@ impl SupportApiClient {
     }
 
     pub async fn send_message(&self, device: &DeviceRecord, input: SupportMessageInput) -> Result<SupportMessage, Box<dyn Error + Send + Sync>> {
+        if input.content.chars().count() > self.config.get_usize(ConfigKey::SupportMessageMaxCharacters).await? {
+            return Err(RequestError::Invalid.into());
+        }
         self.consume_message_limit(device).await?;
         let chatwoot = self.chatwoot(device.device.platform);
         self.with_session(device, |session| async move { chatwoot.send_message(&session, input.content).await }).await
@@ -121,6 +124,10 @@ mod tests {
         let limit = config.get_rate_limit(RateLimitKey::SupportMessagePerDeviceLimit).await.unwrap().get(RateLimitWindow::Minute);
         let device = DeviceRecord::mock();
         let limited = |error: Box<dyn Error + Send + Sync>| matches!(error.downcast_ref::<RequestError>(), Some(RequestError::LimitReached));
+
+        let too_long = "ш".repeat(config.get_usize(ConfigKey::SupportMessageMaxCharacters).await.unwrap() + 1);
+        let refused = client.send_message(&device, SupportMessageInput { content: too_long }).await.unwrap_err();
+        assert!(matches!(refused.downcast_ref::<RequestError>(), Some(RequestError::Invalid)));
 
         for _ in 0..limit {
             assert!(!limited(client.send_message(&device, SupportMessageInput::mock()).await.unwrap_err()));
