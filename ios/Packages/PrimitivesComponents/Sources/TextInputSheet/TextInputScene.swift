@@ -9,6 +9,7 @@ public struct TextInputScene<ViewModel: TextInputViewModelProtocol>: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var model: ViewModel
+    @State private var isPresentingAlertMessage: AlertMessage?
     @FocusState private var isFocused: Bool
 
     private let onComplete: () -> Void
@@ -45,23 +46,7 @@ public struct TextInputScene<ViewModel: TextInputViewModelProtocol>: View {
             .onAppear {
                 isFocused = true
             }
-            .alert(
-                Localized.Errors.errorOccurred,
-                isPresented: Binding(
-                    get: { model.errorMessage != nil },
-                    set: {
-                        if !$0 {
-                            model.errorMessage = nil
-                        }
-                    },
-                ),
-            ) {
-                Button(Localized.Common.done, role: .cancel) {}
-            } message: {
-                if let error = model.errorMessage {
-                    Text(error)
-                }
-            }
+            .alertSheet($isPresentingAlertMessage)
         }
     }
 }
@@ -72,11 +57,12 @@ extension TextInputScene {
     private func onSubmit() {
         guard !model.isLoading, !model.isActionDisabled else { return }
         Task {
-            model.errorMessage = nil
-            await model.action()
-            if model.errorMessage == nil {
+            do {
+                try await model.action()
                 onComplete()
                 dismiss()
+            } catch {
+                isPresentingAlertMessage = AlertMessage(title: Localized.Errors.errorOccurred, error: error)
             }
         }
     }

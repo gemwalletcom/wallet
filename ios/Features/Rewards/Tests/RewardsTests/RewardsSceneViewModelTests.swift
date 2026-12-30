@@ -121,7 +121,7 @@ struct RewardsSceneViewModelTests {
         service.rewardsResult = .success(.mock(code: nil, usedReferralCode: "friend", status: .pending, verifyAfter: .distantFuture))
         let sheet = try #require(model.redeemCodeViewModel(code: "friend"))
 
-        await sheet.action()
+        try await sheet.action()
 
         #expect(model.pendingReferral?.code == "friend")
         #expect(service.rewardsCalls.count == 1, "the sheet's answer is the new state, no reload")
@@ -136,7 +136,7 @@ struct RewardsSceneViewModelTests {
         let sheet = try #require(model.createCodeViewModel)
         sheet.text = "nickname"
 
-        await sheet.action()
+        try await sheet.action()
 
         #expect(service.createdReferrals == ["nickname"])
         #expect(service.usedReferralCodes.isEmpty)
@@ -192,6 +192,39 @@ struct RewardsSceneViewModelTests {
         await model.redeem(redemptionId: "option-7")
 
         #expect(model.isPresentingAlert?.message == "out of stock")
+        #expect(model.toastMessage == nil)
+    }
+
+    @Test
+    func aCancelledPromptShowsNoError() async {
+        let service = GemRewardsServiceMock()
+        service.rewardsResult = .success(.mock(code: nil, usedReferralCode: "pending", status: .pending, verifyAfter: .distantPast))
+        service.useReferralCodeError = GemServiceError.Cancelled
+        service.redeemError = GemServiceError.Cancelled
+        let model = RewardsSceneViewModel.mock(service: service, wallets: [first, second])
+        await model.refresh()
+
+        await model.activatePendingReferral()
+        await model.redeem(redemptionId: "option-7")
+
+        #expect(service.usedReferralCodes.map(\.code) == ["pending"])
+        #expect(service.redeemedIds == ["option-7"])
+        #expect(model.isPresentingAlert == nil)
+        #expect(model.toastMessage == nil)
+    }
+
+    @Test
+    func aCancelledPromptKeepsTheSheetOpenWithItsCode() async throws {
+        let service = GemRewardsServiceMock()
+        service.useReferralCodeError = GemServiceError.Cancelled
+        let model = RewardsSceneViewModel.mock(service: service, wallets: [first, second])
+        await model.refresh()
+        let sheet = try #require(model.redeemCodeViewModel(code: "friend"))
+
+        await #expect(throws: GemServiceError.Cancelled) { try await sheet.action() }
+
+        #expect(sheet.text == "friend")
+        #expect(!sheet.isLoading)
         #expect(model.toastMessage == nil)
     }
 
