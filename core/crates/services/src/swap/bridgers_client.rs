@@ -2,6 +2,7 @@ use std::error::Error;
 
 use cacher::CacherClient;
 use primitives::SwapProvider;
+use swapper::bridgers::SwapRequest;
 
 use super::proxy_client::SwapProxyClient;
 
@@ -16,7 +17,7 @@ impl BridgersProxyClient {
         }
     }
 
-    pub async fn swap(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.post("/api/sswap/swap", &body).await?)
+    pub async fn swap(&self, request: &SwapRequest) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post("/api/sswap/swap", request).await?)
     }
 }

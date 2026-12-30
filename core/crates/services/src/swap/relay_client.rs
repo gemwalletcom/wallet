@@ -2,6 +2,7 @@ use std::error::Error;
 
 use cacher::CacherClient;
 use primitives::SwapProvider;
+use swapper::relay::RelayQuoteRequest;
 
 use super::proxy_client::SwapProxyClient;
 
@@ -16,11 +17,11 @@ impl RelayProxyClient {
         }
     }
 
-    pub async fn quote_v2(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.post("/quote/v2", &body).await?)
+    pub async fn quote_v2(&self, request: &RelayQuoteRequest) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post("/quote/v2", request).await?)
     }
 
-    pub async fn quote_v3(&self, body: serde_json::Value) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
-        Ok(self.client.post("/quote/v3", &body).await?)
+    pub async fn quote_v3(&self, request: &RelayQuoteRequest) -> Result<gem_client::Response, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post("/quote/v3", request).await?)
     }
 }

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::QuoteRequest;
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SwapRequest {
     #[serde(flatten)]
@@ -114,7 +114,33 @@ pub struct XrpTransaction {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
+    use super::SwapRequest;
     use crate::bridgers::DepositResponse;
+
+    #[test]
+    fn test_swap_request_json() {
+        let body = json!({
+            "sourceFlag": "gemwallet",
+            "fromTokenAddress": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "toTokenAddress": "0x55d398326f99059fF775485246999027B3197955",
+            "fromTokenAmount": "10000000000000000",
+            "fromTokenChain": "BASE",
+            "toTokenChain": "BSC",
+            "fromAddress": "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7",
+            "toAddress": "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7",
+            "amountOutMin": "990000000000000000",
+            "slippage": "0.01"
+        });
+        let mut unknown_field = body.clone();
+        unknown_field["unknownField"] = json!(true);
+
+        for request in [body.clone(), unknown_field] {
+            let request: SwapRequest = serde_json::from_value(request).unwrap();
+            assert_eq!(serde_json::to_value(request).unwrap(), body);
+        }
+    }
 
     #[test]
     fn test_deposit_id() {

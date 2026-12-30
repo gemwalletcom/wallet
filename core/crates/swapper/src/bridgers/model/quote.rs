@@ -8,7 +8,7 @@ use crate::{
     fees::DEFAULT_REFERRER,
 };
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuoteRequest {
     pub source_flag: String,

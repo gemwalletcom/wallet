@@ -6,7 +6,7 @@ mod model;
 mod provider;
 mod target;
 
-pub use model::{QuoteResponse, QuoteResponseError};
+pub use model::{QuoteRequest, QuoteResponse, QuoteResponseError};
 pub use provider::{NearIntents, TREASURY_ADDRESSES};
 
 #[cfg(test)]
@@ -15,4 +15,4 @@ mod testkit;
 pub(crate) use assets::{get_asset_id_from_near_asset, get_near_asset_id, supported_assets};
 pub(crate) use client::{NearIntentsClient, NearIntentsExplorer};
 pub(crate) use config::{auto_quote_time_chains, deposit_memo_chains};
-pub(crate) use model::{AppFee, DepositMode, DepositResponse, QuoteRequest, SwapType};
+pub(crate) use model::{AppFee, DepositMode, DepositResponse, SwapType};

@@ -223,7 +223,38 @@ impl From<StatusResponse> for SwapTransaction {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn test_quote_request_json() {
+        let body = json!({
+            "originAsset": "nep141:eth.omft.near",
+            "destinationAsset": "nep141:sol.omft.near",
+            "amount": "1000000000000000",
+            "referral": "gemwallet",
+            "recipient": "7g2rVN8fAAQdPh1mkajpvELqYa3gWvFXJsBLnKfEQfqy",
+            "swapType": "FLEX_INPUT",
+            "slippageTolerance": 100,
+            "appFees": [{ "recipient": "gemwallet.near", "fee": 100 }],
+            "depositType": "ORIGIN_CHAIN",
+            "refundTo": "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7",
+            "refundType": "ORIGIN_CHAIN",
+            "recipientType": "DESTINATION_CHAIN",
+            "deadline": "2026-12-30T00:00:00Z",
+            "quoteWaitingTimeMs": null,
+            "dry": true,
+            "depositMode": "SIMPLE"
+        });
+        let mut unknown_field = body.clone();
+        unknown_field["unknownField"] = json!(true);
+
+        for request in [body.clone(), unknown_field] {
+            let request: QuoteRequest = serde_json::from_value(request).unwrap();
+            assert_eq!(serde_json::to_value(request).unwrap(), body);
+        }
+    }
 
     #[test]
     fn test_deposit_id() {
