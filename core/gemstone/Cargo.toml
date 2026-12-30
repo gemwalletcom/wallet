@@ -39,6 +39,7 @@ gem_tempo = { path = "../crates/gem_tempo", features = ["rpc", "signer"] }
 simulation = { path = "../crates/simulation" }
 gem_sui = { path = "../crates/gem_sui", features = ["rpc", "signer"] }
 gem_aptos = { path = "../crates/gem_aptos", features = ["rpc"] }
+gem_address = { path = "../crates/gem_address" }
 gem_api = { path = "../crates/gem_api" }
 gem_auth = { path = "../crates/gem_auth" }
 gem_hash = { path = "../crates/gem_hash" }

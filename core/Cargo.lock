@@ -1904,6 +1904,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "gem_address"
+version = "2.114.117"
+dependencies = [
+ "chain_primitives",
+ "gem_algorand",
+ "gem_aptos",
+ "gem_bitcoin",
+ "gem_cardano",
+ "gem_cosmos",
+ "gem_derivation",
+ "gem_evm",
+ "gem_near",
+ "gem_polkadot",
+ "gem_solana",
+ "gem_stellar",
+ "gem_sui",
+ "gem_ton",
+ "gem_tron",
+ "gem_xrp",
+ "primitives",
+ "strum",
+]
+
+[[package]]
 name = "gem_algorand"
 version = "2.114.117"
 dependencies = [
@@ -2637,6 +2661,7 @@ dependencies = [
  "chain_traits",
  "everstake",
  "futures",
+ "gem_address",
  "gem_algorand",
  "gem_api",
  "gem_aptos",
@@ -4678,6 +4703,7 @@ dependencies = [
  "defi",
  "fiat",
  "futures",
+ "gem_address",
  "gem_client",
  "gem_crypto",
  "gem_evm",

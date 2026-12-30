@@ -2,7 +2,6 @@ use primitives::name::{NameRecord, is_name};
 use primitives::{AddressFormatStyle, Asset, Chain, ChainAsset, ContactData, WalletAddressItem, WalletType};
 
 use super::model::{GemRecipientError, GemRecipientErrorDisplay, GemRecipientNext, GemRecipientRow, GemRecipientScan, GemRecipientType, GemRecipientValidation};
-use crate::address::parse_address;
 use crate::address_formatter::format_address;
 use crate::models::custom_types::GemBigInt;
 use crate::models::list::{GemGroup, GemListItem, GemListSectionTitle};
@@ -10,6 +9,7 @@ use crate::payment::{GemPaymentRecipient, GemPaymentStep};
 use crate::services::name::GemNameRecordState;
 use crate::services::transfer::{GemRecipient, GemTransferData};
 use crate::services::wallet::rules::sorted_by_wallet_order;
+use gem_address::parse_address;
 use primitives::TransactionInputType;
 
 pub fn validation(chain: Chain, input: &str, state: &GemNameRecordState) -> GemRecipientValidation {

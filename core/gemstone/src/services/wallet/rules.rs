@@ -19,9 +19,9 @@ use crate::services::onboarding::{GemSecurityReminderItem, GemSecurityReminderKi
 const SECRET_PHRASE_COLUMNS: usize = 2;
 const PRIVATE_KEY_ACCOUNT_ADDRESS_STYLE: AddressFormatStyle = AddressFormatStyle::Short;
 const EVM_NETWORKS_NAME: &str = "EVM";
-use crate::address::parse_address;
 use crate::keystore::GemKeystoreAccount;
 use crate::signer::decode_private_key;
+use gem_address::parse_address;
 
 impl GemWalletImportType {
     pub fn validated(self) -> Result<Self, GemWalletImportError> {

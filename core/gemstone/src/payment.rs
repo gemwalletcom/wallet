@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use crate::GemstoneError;
-use crate::address::{parse_address, validate_address};
 use crate::alien::{AlienProvider, AlienProviderWrapper};
 use crate::config::chain::is_memo_supported;
 use crate::config::wallet_connect::get_wallet_connect_config;
@@ -10,6 +9,7 @@ use crate::services::balance::GemBalanceService;
 use crate::services::error::{GemServiceError, required_account};
 use crate::services::transfer::model::{GemRecipient, GemTransferData};
 use crate::services::transfer::rules::TransferInput;
+use gem_address::{parse_address, validate_address};
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
 pub use payment::{PaymentError, PaymentVerificationOutcome};

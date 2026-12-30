@@ -16,6 +16,7 @@ config_keys = { path = "../config_keys" }
 defi = { path = "../defi" }
 fiat = { path = "../fiat" }
 futures = { workspace = true }
+gem_address = { path = "../gem_address" }
 gem_client = { path = "../gem_client" }
 gem_reqwest = { path = "../gem_reqwest" }
 gem_evm = { path = "../gem_evm", features = ["rpc"] }
