@@ -1,12 +1,16 @@
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::fmt::{self, Debug};
+use std::sync::{Arc, Mutex};
 
 use super::{AlienError, Target};
 use gem_jsonrpc::RpcResponse;
 use gem_jsonrpc::alien::RpcProvider;
 use gem_jsonrpc::rpc::RpcProvider as GenericRpcProvider;
 use primitives::Chain;
+use serde_json::{Value, json};
+
+pub type Posts = Arc<Mutex<Vec<usize>>>;
 
 pub struct MockFn(pub Box<dyn Fn(Target) -> String + Send + Sync>);
 
@@ -54,4 +58,19 @@ impl RpcProvider for ProviderMock {
     fn get_endpoint(&self, _chain: Chain) -> Result<String, AlienError> {
         Ok(String::from("http://localhost:8080"))
     }
+}
+
+pub fn mock_batch_provider(respond: impl Fn(&Value) -> Value + Send + Sync + 'static) -> (ProviderMock, Posts) {
+    let posts = Posts::default();
+    let recorded = posts.clone();
+    let provider = ProviderMock {
+        response: MockFn(Box::new(move |target| {
+            let body = serde_json::from_slice::<Value>(&target.body.unwrap_or_default()).unwrap();
+            let requests = body.as_array().cloned().unwrap_or_else(|| vec![body.clone()]);
+            recorded.lock().unwrap().push(requests.len());
+            let responses = requests.iter().map(&respond).collect::<Vec<_>>();
+            if body.is_array() { json!(responses) } else { responses[0].clone() }.to_string()
+        })),
+    };
+    (provider, posts)
 }

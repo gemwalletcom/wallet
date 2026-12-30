@@ -353,11 +353,11 @@ mod tests {
     use super::*;
     use crate::{Permit2ApprovalData, SwapperProvider};
     use crate::{
-        alien::mock::ProviderMock,
+        alien::mock::{Posts, ProviderMock},
         testkit::mock_quote,
         uniswap::{
             self,
-            testkit::{Posts, mock_reserves_result, mock_taxed_token_provider},
+            testkit::{mock_reserves_result, mock_taxed_token_provider},
         },
     };
     use alloy_primitives::{Bytes, hex::encode as hex_encode};

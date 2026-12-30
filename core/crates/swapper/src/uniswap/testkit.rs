@@ -3,16 +3,13 @@ use alloy_sol_types::SolCall;
 use gem_evm::uniswap::contracts::{v2::IUniswapV2Pair, v3::IUniswapV3Factory};
 use primitives::hex::encode_with_0x;
 
-use serde_json::{Value, json};
-use std::sync::{Arc, Mutex};
+use serde_json::json;
 
 use super::routed_asset::{Funding, RoutedAsset};
 use crate::{
-    alien::mock::{MockFn, ProviderMock},
+    alien::mock::{Posts, ProviderMock, mock_batch_provider},
     eth_address,
 };
-
-pub type Posts = Arc<Mutex<Vec<usize>>>;
 
 impl RoutedAsset {
     pub fn mock(address: Address, funding: Funding, scale: u64) -> Self {
@@ -38,21 +35,6 @@ pub fn mock_reserves_result(reserve0: u128, reserve1: u128) -> String {
         reserve1: U112::from(reserve1),
         blockTimestampLast: 0,
     }))
-}
-
-pub fn mock_batch_provider(respond: impl Fn(&Value) -> Value + Send + Sync + 'static) -> (ProviderMock, Posts) {
-    let posts = Posts::default();
-    let recorded = posts.clone();
-    let provider = ProviderMock {
-        response: MockFn(Box::new(move |target| {
-            let body = serde_json::from_slice::<Value>(&target.body.unwrap_or_default()).unwrap();
-            let requests = body.as_array().cloned().unwrap_or_else(|| vec![body.clone()]);
-            recorded.lock().unwrap().push(requests.len());
-            let responses = requests.iter().map(&respond).collect::<Vec<_>>();
-            if body.is_array() { json!(responses) } else { responses[0].clone() }.to_string()
-        })),
-    };
-    (provider, posts)
 }
 
 pub fn mock_taxed_token_provider(taxed: Address, respond: impl Fn(&str, &str) -> Option<String> + Send + Sync + 'static) -> (ProviderMock, Posts) {

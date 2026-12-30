@@ -118,12 +118,9 @@ mod tests {
     use super::*;
     use crate::{
         Options, SwapperProvider,
+        alien::mock::{Posts, mock_batch_provider},
         testkit::mock_quote,
-        uniswap::{
-            routed_asset::Protocol,
-            swap_route::RouteData,
-            testkit::{Posts, mock_batch_provider},
-        },
+        uniswap::{routed_asset::Protocol, swap_route::RouteData},
     };
     use gem_evm::uniswap::{FeeTier, path::TokenPair};
     use gem_jsonrpc::alien::create_client;

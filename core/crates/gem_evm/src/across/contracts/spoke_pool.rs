@@ -49,6 +49,18 @@ sol! {
             bytes message
         );
 
+        event ExecutedRelayerRefundRoot(
+            uint256 amountToReturn,
+            uint256 indexed chainId,
+            uint256[] refundAmounts,
+            uint32 indexed rootBundleId,
+            uint32 indexed leafId,
+            address l2TokenAddress,
+            address[] refundAddresses,
+            bool deferredRefunds,
+            address caller
+        );
+
         function fillStatuses(bytes32 relayHash) external view returns (uint8);
 
         function depositV3(

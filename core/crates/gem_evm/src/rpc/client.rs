@@ -5,10 +5,11 @@ use gem_jsonrpc::client::JsonRpcClient;
 use gem_jsonrpc::types::JsonRpcError;
 
 use serde_json::json;
+use std::ops::RangeInclusive;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use super::model::{Block, BlockHeader, TraceCallResult, Transaction, TransactionReceipt};
+use super::model::{Block, BlockHeader, Log, TraceCallResult, Transaction, TransactionReceipt};
 use crate::jsonrpc::{BlockParameter, EthereumRpc, TransactionObject};
 use crate::models::fee::EthereumFeeHistory;
 #[cfg(feature = "rpc")]
@@ -18,8 +19,11 @@ use crate::multicall3::{
     deployment_by_chain,
 };
 #[cfg(feature = "rpc")]
-use alloy_sol_types::SolCall;
+use alloy_sol_types::{SolCall, SolEvent};
 use primitives::{Chain, EVMChain};
+
+const LOGS_REQUEST_BLOCKS: u64 = 1_000;
+const LOGS_REQUEST_LIMIT: u64 = 20;
 
 pub const FUNCTION_ERC20_NAME: &str = "0x06fdde03";
 pub const FUNCTION_ERC20_SYMBOL: &str = "0x95d89b41";
@@ -171,6 +175,23 @@ impl<C: Client + Clone> EthereumClient<C> {
     #[cfg(feature = "rpc")]
     pub async fn call_contract<T: SolCall>(&self, target: Address, sol_call: T) -> Result<T::Return, Box<dyn std::error::Error + Sync + Send>> {
         Ok(T::abi_decode_returns(&self.eth_call(&target.to_string(), &sol_call.abi_encode()).await?)?)
+    }
+
+    #[cfg(feature = "rpc")]
+    pub async fn get_events<E: SolEvent>(&self, contract: &str, blocks: RangeInclusive<u64>) -> Result<Vec<E>, JsonRpcError> {
+        let (first, last) = blocks.into_inner();
+        let request_blocks = (last.saturating_sub(first) + 1).div_ceil(LOGS_REQUEST_LIMIT).max(LOGS_REQUEST_BLOCKS);
+        let requests: Vec<EthereumRpc> = (first..=last)
+            .step_by(request_blocks as usize)
+            .map(|from_block| EthereumRpc::GetLogs {
+                address: contract.to_string(),
+                topic: E::SIGNATURE_HASH.to_string(),
+                from_block,
+                to_block: last.min(from_block + request_blocks - 1),
+            })
+            .collect();
+        let logs = self.client.requests::<Vec<Log>, _>(requests).await?.take_all()?;
+        Ok(logs.iter().flatten().filter_map(Log::decode_event).collect())
     }
 
     #[cfg(feature = "rpc")]

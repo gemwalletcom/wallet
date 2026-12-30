@@ -41,6 +41,14 @@ impl AcrossAsset {
             EvmNativeCurrency::None => None,
         }
     }
+
+    pub fn refund_asset(asset_id: &AssetId) -> Option<AssetId> {
+        let asset = Self::from_asset(asset_id)?;
+        Some(match asset.funding {
+            Funding::Value => asset.asset_id,
+            Funding::Token => asset_id.clone(),
+        })
+    }
 }
 
 #[cfg(test)]

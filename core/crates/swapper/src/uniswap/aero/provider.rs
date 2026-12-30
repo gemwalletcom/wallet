@@ -185,10 +185,10 @@ impl Swapper for Aero {
 mod tests {
     use super::*;
     use crate::{
-        alien::mock::ProviderMock,
+        alien::mock::{ProviderMock, mock_batch_provider},
         fees::subtract_bps,
         testkit::mock_quote,
-        uniswap::{quote_result::QuoteResult, testkit::mock_batch_provider},
+        uniswap::quote_result::QuoteResult,
     };
     use alloy_primitives::Bytes;
     use alloy_sol_types::SolValue;

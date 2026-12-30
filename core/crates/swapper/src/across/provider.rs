@@ -580,6 +580,7 @@ mod tests {
             let (message, to_value) = Across::message_and_to_value(&output_amount, &output, &output_token, &user_address, to_asset.chain).unwrap();
             let deposit = Deposit {
                 destination_chain_id: u64::from(chain_id(to_asset.chain)),
+                quote_timestamp: TEST_FILL_DEADLINE - DEFAULT_FILL_TIMEOUT,
                 relay_data: RelayData {
                     depositor: user_address.into_word(),
                     recipient: user_address.into_word(),

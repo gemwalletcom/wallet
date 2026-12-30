@@ -199,11 +199,12 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | An XRP Ledger DEX swap of 100% of XRP | `0.25 XRP` stays back | a new trust line holds `0.2 XRP` of reserve |
 | The ledger accepts the Batch but its swap failed | the swap shows Failed, and only the network fee is spent | the ledger reports the Batch as successful either way |
 | A Stellar or XRP Ledger DEX swap in History | one Swap with Gem's fee, not separate payments | |
-| An Across bridge | what arrives is the amount less the LP, relayer capital and relayer gas fees, all in the token bridged; a deposit no relayer fills is refunded after `2 hours` | |
+| An Across bridge | what arrives is the amount less the LP, relayer capital and relayer gas fees, all in the token bridged | |
 | A cross-chain swap the provider has not finished | it stays in progress for up to `7 days`, checked less often the longer it waits, from every minute up to every `30 minutes`; only then does it show Failed | provider halts, bridge delays and refunds can take days, and a swap shown as Failed while it is still running invites a second one |
 | THORChain halts or resumes a network | it can show up to `15 minutes` late | |
 | A THORChain swap is in progress | its time left adds the confirmations still to come, the swap, the payout delay and the payout itself | THORChain holds a large payout for a while before it sends it |
 | THORChain has not sent a payout on time | the swap stays in progress and shows no time left | THORChain can hold payouts for hours while it halts a network, and a time that starts over again and again is a promise nobody can keep |
+| No relayer fills an Across deposit within `2 hours` | it stays in progress until Across pays it back on the network it came from, usually `40` to `90 minutes` later, then shows Refunded; a deposit of ETH comes back as WETH. From Monad and Tron, whose nodes cannot be searched for the payment, it shows Refunded at `2 hours` | Refunded tells the user the funds are back in the wallet |
 | THORChain refunds a swap | it stays in progress, its time left counting to the refund, and shows Refunded only once THORChain has sent the funds back | Refunded tells the user the funds are back in the wallet |
 | Chainflip has not finished a swap on time | the swap stays in progress and shows no time left once the time it gave for the stage has passed | the same reason as a late THORChain payout |
 | Chainflip rejects a deposit | it stays in progress until the refund is confirmed on its network, then shows Refunded; it shows Failed when the refund itself fails | Chainflip calls the swap failed at once, up to an hour before it sends the funds back |

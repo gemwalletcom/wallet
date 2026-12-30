@@ -5,7 +5,7 @@ use alloy_sol_types::SolEvent;
 
 use super::asset::AcrossAsset;
 use super::contracts::{
-    V3SpokePoolInterface::{FundsDeposited, V3FundsDeposited, depositV3Call},
+    V3SpokePoolInterface::{ExecutedRelayerRefundRoot, FundsDeposited, V3FundsDeposited, depositV3Call},
     multicall_handler,
 };
 use crate::{
@@ -61,6 +61,7 @@ impl RelayData {
 
 pub struct Deposit {
     pub destination_chain_id: u64,
+    pub quote_timestamp: u32,
     pub relay_data: RelayData,
 }
 
@@ -75,9 +76,21 @@ impl Deposit {
         Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapProvider::Across).with_referral_fee(referral_fee))
     }
 
+    pub fn is_repaid_by(&self, refund: &ExecutedRelayerRefundRoot) -> bool {
+        let relay_data = &self.relay_data;
+        !refund.deferredRefunds
+            && refund.l2TokenAddress.into_word() == relay_data.input_token
+            && refund
+                .refundAddresses
+                .iter()
+                .zip(&refund.refundAmounts)
+                .any(|(address, amount)| address.into_word() == relay_data.depositor && *amount >= relay_data.input_amount)
+    }
+
     fn from_v3(event: V3FundsDeposited, origin_chain_id: u64) -> Self {
         Self {
             destination_chain_id: event.destinationChainId.saturating_to::<u64>(),
+            quote_timestamp: event.quoteTimestamp,
             relay_data: RelayData {
                 depositor: event.depositor.into_word(),
                 recipient: event.recipient.into_word(),
@@ -98,6 +111,7 @@ impl Deposit {
     fn from_universal(event: FundsDeposited, origin_chain_id: u64) -> Self {
         Self {
             destination_chain_id: event.destinationChainId.saturating_to::<u64>(),
+            quote_timestamp: event.quoteTimestamp,
             relay_data: RelayData {
                 depositor: event.depositor,
                 recipient: event.recipient,
@@ -118,6 +132,7 @@ impl Deposit {
     fn from_deposit_v3_call(call: depositV3Call, origin_chain_id: u64) -> Self {
         Self {
             destination_chain_id: call.destinationChainId.saturating_to::<u64>(),
+            quote_timestamp: call.quoteTimestamp,
             relay_data: RelayData {
                 depositor: call.depositor.into_word(),
                 recipient: call.recipient.into_word(),

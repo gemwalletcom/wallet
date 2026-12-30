@@ -8,6 +8,7 @@ pub const ETH_GET_BALANCE: &str = "eth_getBalance";
 pub const ETH_GET_BLOCK_BY_NUMBER: &str = "eth_getBlockByNumber";
 pub const ETH_GET_BLOCK_RECEIPTS: &str = "eth_getBlockReceipts";
 pub const ETH_GET_CODE: &str = "eth_getCode";
+pub const ETH_GET_LOGS: &str = "eth_getLogs";
 pub const ETH_GET_TRANSACTION_BY_HASH: &str = "eth_getTransactionByHash";
 pub const ETH_GET_TRANSACTION_COUNT: &str = "eth_getTransactionCount";
 pub const ETH_GET_TRANSACTION_RECEIPT: &str = "eth_getTransactionReceipt";

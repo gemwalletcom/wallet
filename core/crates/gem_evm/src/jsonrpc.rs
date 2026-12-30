@@ -108,6 +108,12 @@ pub enum EthereumRpc {
         address: String,
         block: BlockParameter,
     },
+    GetLogs {
+        address: String,
+        topic: String,
+        from_block: u64,
+        to_block: u64,
+    },
     GetTransactionByHash {
         hash: String,
     },
@@ -149,6 +155,7 @@ impl ToJsonRpcRequest for EthereumRpc {
             Self::GetBlockByNumber { .. } => method::ETH_GET_BLOCK_BY_NUMBER,
             Self::GetBlockReceipts { .. } => method::ETH_GET_BLOCK_RECEIPTS,
             Self::GetCode { .. } => method::ETH_GET_CODE,
+            Self::GetLogs { .. } => method::ETH_GET_LOGS,
             Self::GetTransactionByHash { .. } => method::ETH_GET_TRANSACTION_BY_HASH,
             Self::GetTransactionCount { .. } => method::ETH_GET_TRANSACTION_COUNT,
             Self::GetTransactionReceipt { .. } => method::ETH_GET_TRANSACTION_RECEIPT,
@@ -171,6 +178,12 @@ impl ToJsonRpcRequest for EthereumRpc {
             }
             Self::GetBlockByNumber { block, include_transactions } => json!([block.to_string(), include_transactions]),
             Self::GetBlockReceipts { block } => json!([block.to_string()]),
+            Self::GetLogs { address, topic, from_block, to_block } => json!([{
+                "address": address,
+                "topics": [topic],
+                "fromBlock": BlockParameter::Number(*from_block).to_string(),
+                "toBlock": BlockParameter::Number(*to_block).to_string(),
+            }]),
             Self::GetTransactionByHash { hash } | Self::GetTransactionReceipt { hash } | Self::SendRawTransaction { data: hash } => json!([hash]),
             Self::TraceCall { transaction, block } => json!([transaction, ["trace", "stateDiff"], block.to_string()]),
         }
@@ -254,6 +267,20 @@ mod tests {
             },
             method::ETH_FEE_HISTORY,
             json!(["0xa", "latest", [25, 75]]),
+        );
+    }
+
+    #[test]
+    fn builds_logs_request() {
+        assert_request(
+            EthereumRpc::GetLogs {
+                address: "0x1234".into(),
+                topic: "0xabcd".into(),
+                from_block: 26,
+                to_block: 1026,
+            },
+            method::ETH_GET_LOGS,
+            json!([{"address": "0x1234", "topics": ["0xabcd"], "fromBlock": "0x1a", "toBlock": "0x402"}]),
         );
     }
 
