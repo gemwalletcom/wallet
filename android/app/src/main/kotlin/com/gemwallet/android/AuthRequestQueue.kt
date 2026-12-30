@@ -1,10 +1,11 @@
 package com.gemwallet.android
 
+import com.gemwallet.android.application.PromptRequests
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal class AuthRequestQueue(private val timeout: Duration = SystemAuthPolicy.authRequestTimeout, private val timeSource: TimeSource = TimeSource.Monotonic) {
+internal class AuthRequestQueue(private val timeout: Duration = PromptRequests.timeout, private val timeSource: TimeSource = TimeSource.Monotonic) {
     private var nextId = 0L
     private var active: PendingAuthRequest? = null
     private var activeExpiresAt: TimeMark? = null
