@@ -10,3 +10,12 @@ Apply these production rules together with [Security](../../skills/security.md).
 - **No `.unwrap()` or `.expect()` in production code.** Propagate with `?` and a typed error; convert options with `.ok_or(Error::MissingKey("key"))?`. `.unwrap()` is fine in tests (see [Tests](tests.md)).
 - **No fallback that hides a failure.** `unwrap_or(0)`, `unwrap_or_default()`, or an empty collection on fallible or external data masks the bug at its source; return the `Result`.
 - **No error variant for a state that cannot occur.** When an earlier layer already established the invariant, a conversion that cannot fail takes the default (`BigInt::to_u64().unwrap_or_default()` on a fee this crate's own preload produced) instead of an invented `ok_or_else(|| Error::invalid_input(...))`. Reserve `Result` for conditions a caller can actually hit: user input, network data, insufficient balance.
+
+## Request Input
+
+Every API endpoint treats its input as hostile and lets through only what a real app sends. Check what released apps send before refusing a value.
+
+- **Path and query values are typed params** from [`params.rs`](../apps/api/src/request/params.rs). Every ID param shares one rule, `identifier`, that allows only the characters real IDs use and no `..`, so a crafted ID never reaches a query or a URL.
+- **JSON body fields are typed too.** One with a fixed set of values or a known format is an enum or an ID type, not `String`.
+- **A list has a maximum**: a `ConfigKey` checked with `ConfigCacher::check_limit`. Removing a device's own subscriptions has none, because a refusal would block that phone.
+- **An address that is saved, or sent to a node or provider, passes `gem_address` first.** A lookup in our own tables accepts any ID, because validators and contracts are not wallet addresses.

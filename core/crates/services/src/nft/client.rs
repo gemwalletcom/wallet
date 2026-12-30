@@ -7,7 +7,7 @@ use config_keys::ConfigKey;
 use gem_tracing::warn_with_fields;
 use nft::NFTProviderClient;
 use primitives::nft::NFTAssetData;
-use primitives::{AssetId, Chain, ChainAddress, ImageFormatter, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, NFTData};
+use primitives::{Chain, ChainAddress, ImageFormatter, NFTAsset, NFTAssetId, NFTCollection, NFTCollectionId, NFTData, ReportNft};
 
 use super::repository::Repository;
 use crate::ConfigCacher;
@@ -169,8 +169,8 @@ impl NFTClient {
         Ok(count)
     }
 
-    pub async fn report_nft(&self, device_id: &str, collection_id: String, asset_id: Option<AssetId>, reason: Option<String>) -> Result<bool, Box<dyn Error + Send + Sync>> {
-        self.repository.add_report(device_id.to_string(), collection_id, asset_id.map(|id| id.to_string()), reason).await?;
+    pub async fn report_nft(&self, device_id: &str, report: ReportNft) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        self.repository.add_report(device_id.to_string(), report).await?;
         Ok(true)
     }
 }

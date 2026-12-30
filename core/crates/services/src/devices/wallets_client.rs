@@ -3,7 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use config_keys::ConfigKey;
-use gem_address::{is_derived_address, parse_address};
+use gem_address::{is_derived_address, parse_address, validate_address};
 use primitives::{AddressChains, Chain, RequestError, WalletId, WalletSource, WalletSubscription, WalletSubscriptionChains, WalletType};
 use storage::WalletRecord;
 use streamer::{ChainAddressPayload, StreamProducerQueue};
@@ -78,9 +78,7 @@ impl WalletsClient {
             return Ok(0);
         }
         let count: usize = wallet_subscriptions.iter().map(|x| x.chain_addresses().len()).sum();
-        if count > self.config.get_usize(ConfigKey::DeviceSubscriptionsLimit).await? {
-            return Err(RequestError::LimitReached.into());
-        }
+        self.config.check_limit(ConfigKey::DeviceSubscriptionsLimit, count).await?;
         let wallet_subscriptions = valid_subscriptions(wallet_subscriptions)?;
 
         let payload: Vec<ChainAddressPayload> = wallet_subscriptions
@@ -118,11 +116,23 @@ fn wallet_subscription(wallet_id: WalletId, source: WalletSource, addresses: BTr
 
 fn valid_subscriptions(wallet_subscriptions: Vec<WalletSubscription>) -> Result<Vec<WalletSubscription>, RequestError> {
     let (view, derived): (Vec<_>, Vec<_>) = wallet_subscriptions.into_iter().partition(|x| x.wallet_id.wallet_type() == WalletType::View);
-    if !derived.iter().flat_map(WalletSubscription::chain_addresses).all(|x| is_derived_address(&x.address, x.chain)) {
+    if !derived.iter().all(is_derived_wallet) {
         return Err(RequestError::Invalid);
     }
-    let view = view.into_iter().map(view_subscription).filter(|x| !x.subscriptions.is_empty());
+    let view = view
+        .into_iter()
+        .filter(|x| validate_address(x.wallet_id.address(), address_chain(&x.wallet_id)))
+        .map(view_subscription)
+        .filter(|x| !x.subscriptions.is_empty());
     Ok(derived.into_iter().chain(view).collect())
+}
+
+fn is_derived_wallet(wallet: &WalletSubscription) -> bool {
+    is_derived_address(wallet.wallet_id.address(), address_chain(&wallet.wallet_id)) && wallet.chain_addresses().iter().all(|x| is_derived_address(&x.address, x.chain))
+}
+
+fn address_chain(wallet_id: &WalletId) -> Chain {
+    wallet_id.chain().unwrap_or(Chain::Ethereum)
 }
 
 fn view_subscription(wallet: WalletSubscription) -> WalletSubscription {
@@ -149,11 +159,22 @@ mod tests {
 
     #[test]
     fn test_valid_subscriptions() {
-        let phrase = |chains| WalletSubscription::mock("wallet", vec![AddressChains::new(TEST_EVM_RECIPIENT.to_string(), chains)]);
-        let wallet = phrase(vec![Chain::Ethereum, Chain::SmartChain]);
+        let phrase = |wallet_id, chains| WalletSubscription::mock(wallet_id, vec![AddressChains::new(TEST_EVM_RECIPIENT.to_string(), chains)]);
+        let wallet = phrase(TEST_EVM_RECIPIENT, vec![Chain::Ethereum, Chain::SmartChain]);
+        let single = WalletSubscription {
+            wallet_id: WalletId::Single(Chain::BitcoinCash, "bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a".to_string()),
+            ..WalletSubscription::mock("", vec![AddressChains::new("qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a".to_string(), vec![Chain::BitcoinCash])])
+        };
+        let junk_view = WalletSubscription {
+            wallet_id: WalletId::View(Chain::Ethereum, "junk".to_string()),
+            ..view(Chain::Ethereum, TEST_EVM_RECIPIENT)
+        };
 
-        assert_eq!(valid_subscriptions(vec![view(Chain::Sui, TEST_EVM_RECIPIENT), wallet.clone()]), Ok(vec![wallet]));
-        assert_eq!(valid_subscriptions(vec![phrase(vec![Chain::Ethereum, Chain::Solana])]), Err(RequestError::Invalid));
+        assert_eq!(valid_subscriptions(vec![view(Chain::Sui, TEST_EVM_RECIPIENT), junk_view, wallet.clone(), single.clone()]), Ok(vec![wallet, single]));
+        assert_eq!(valid_subscriptions(vec![phrase(TEST_EVM_RECIPIENT, vec![Chain::Ethereum, Chain::Solana])]), Err(RequestError::Invalid));
+        for wallet_id in ["test001", &TEST_EVM_RECIPIENT.to_lowercase()] {
+            assert_eq!(valid_subscriptions(vec![phrase(wallet_id, vec![Chain::Ethereum])]), Err(RequestError::Invalid), "{wallet_id}");
+        }
     }
 
     #[test]

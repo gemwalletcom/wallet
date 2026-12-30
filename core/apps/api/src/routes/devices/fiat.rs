@@ -8,7 +8,7 @@ use services::fiat::FiatClient;
 
 use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet, DeviceJson};
 use crate::error::{ApiError, fiat_error};
-use crate::request::{AssetIdParam, ClientCountry, ClientIp, CurrencyParam, FiatProviderIdParam, FiatQuoteTypeParam, Path, Query, lenient};
+use crate::request::{AssetIdParam, ClientCountry, ClientIp, CurrencyParam, FiatProviderIdParam, FiatQuoteIdParam, FiatQuoteTypeParam, Path, Query, lenient};
 use crate::response::ApiResponse;
 
 #[derive(Deserialize)]
@@ -52,14 +52,14 @@ pub async fn get_fiat_quotes(
 
 pub async fn get_fiat_quote_url(
     device: AuthenticatedDeviceWallet,
-    Path(quote_id): Path<String>,
+    Path(quote_id): Path<FiatQuoteIdParam>,
     ClientIp(ip): ClientIp,
     ClientCountry(country): ClientCountry,
     State(client): State<Arc<FiatClient>>,
 ) -> Result<ApiResponse<FiatQuoteUrl>, ApiError> {
     let locale = device.record.device.locale;
     let context = fiat::FiatDeviceContext::new(device.record.id, device.wallet_id, device.wallet_type, ip.to_string(), country);
-    let url = client.get_quote_url(&quote_id, &context, locale).await.map_err(|error| fiat_error(error, locale.as_ref()))?;
+    let url = client.get_quote_url(&quote_id.0, &context, locale).await.map_err(|error| fiat_error(error, locale.as_ref()))?;
     Ok(url.into())
 }
 

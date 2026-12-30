@@ -3,12 +3,10 @@ use std::str::FromStr;
 
 pub(crate) use primitives::MAX_QUERY_LIMIT;
 use primitives::currency::Currency;
-use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId};
+use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId, WalletId};
 use serde::de::{self, Deserialize, Deserializer};
 
-const MAX_ADDRESS_LENGTH: usize = 256;
-const MAX_ASSET_ID_LENGTH: usize = 256;
-const MAX_NFT_ID_LENGTH: usize = 256;
+const MAX_IDENTIFIER_LENGTH: usize = 256;
 const MAX_SEARCH_QUERY_LENGTH: usize = 128;
 
 macro_rules! string_param {
@@ -47,17 +45,24 @@ pub fn timestamp<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Da
     Ok(lenient(deserializer)?.map(DateTime::from_timestamp))
 }
 
-fn bounded(value: &str, max: usize) -> Option<&str> {
-    (!value.is_empty() && value.len() <= max).then_some(value)
+fn identifier(value: &str) -> Option<&str> {
+    let has_id_characters = value.chars().all(|char| char.is_ascii_alphanumeric() || "_-:.+/=".contains(char));
+    (has_id_characters && !value.contains("..") && (1..=MAX_IDENTIFIER_LENGTH).contains(&value.len())).then_some(value)
 }
 
 string_param!(ChainParam, Chain, "chain", |value| Chain::from_str(value).ok());
-string_param!(TransactionIdParam, TransactionId, "transaction id", |value| TransactionId::from_str(value).ok());
+string_param!(TransactionIdParam, TransactionId, "transaction id", |value| identifier(value).and_then(|value| value.parse().ok()));
+string_param!(TransactionHashParam, String, "transaction hash", |value| identifier(value).map(str::to_string));
+string_param!(TokenIdParam, String, "token id", |value| identifier(value).map(str::to_string));
+string_param!(DeviceIdParam, String, "device id", |value| identifier(value).map(str::to_string));
+string_param!(WalletIdParam, WalletId, "wallet id", |value| identifier(value).and_then(WalletId::from_id));
 string_param!(FiatQuoteTypeParam, FiatQuoteType, "quote type", |value| FiatQuoteType::from_str(value).ok());
-string_param!(AddressParam, String, "address", |value| bounded(value, MAX_ADDRESS_LENGTH).map(str::to_string));
-string_param!(NftCollectionIdParam, NFTCollectionId, "collection id", |value| bounded(value, MAX_NFT_ID_LENGTH).and_then(|value| value.parse().ok()));
-string_param!(NftAssetIdParam, NFTAssetId, "nft asset id", |value| bounded(value, MAX_NFT_ID_LENGTH).and_then(|value| value.parse().ok()));
-string_param!(AssetIdParam, AssetId, "asset_id", |value| bounded(value, MAX_ASSET_ID_LENGTH).and_then(AssetId::new));
+string_param!(AddressParam, String, "address", |value| identifier(value).map(str::to_string));
+string_param!(NftCollectionIdParam, NFTCollectionId, "collection id", |value| identifier(value).and_then(|value| value.parse().ok()));
+string_param!(NftAssetIdParam, NFTAssetId, "nft asset id", |value| identifier(value).and_then(|value| value.parse().ok()));
+string_param!(AssetIdParam, AssetId, "asset_id", |value| identifier(value).and_then(AssetId::new));
+string_param!(FiatQuoteIdParam, String, "quote id", |value| identifier(value).map(str::to_string));
+string_param!(RedemptionCodeParam, String, "redemption code", |value| identifier(value).map(str::to_string));
 string_param!(ChartPeriodParam, ChartPeriod, "period", |value| ChartPeriod::from_str(value).ok());
 string_param!(SwapProviderParam, SwapProvider, "provider", |value| SwapProvider::from_str(value).ok());
 string_param!(FiatProviderIdParam, FiatProviderName, "provider", |value| FiatProviderName::from_str(value).ok());
@@ -123,6 +128,29 @@ mod tests {
         assert!(parse("currency=BAD").is_err());
         assert!(parse("limit=invalid").is_err());
         assert!("a".repeat(129).parse::<SearchQueryParam>().is_err());
-        assert!("".parse::<AddressParam>().is_err());
+    }
+
+    #[test]
+    fn test_identifier() {
+        assert_eq!("a".repeat(MAX_IDENTIFIER_LENGTH).parse::<AddressParam>().unwrap().0.len(), MAX_IDENTIFIER_LENGTH);
+        assert!("a".repeat(MAX_IDENTIFIER_LENGTH + 1).parse::<AddressParam>().is_err());
+        for address in ["", "../admin", "x?a=b", "a\0b", "a\r\nb", "a b", "' OR 1=1", "0x\u{0430}"] {
+            assert!(address.parse::<AddressParam>().is_err(), "{address:?}");
+        }
+    }
+
+    #[test]
+    fn test_identifier_params_accept_real_ids() {
+        for address in ["bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a", "usdt.tether-token.near", "EQC3dNlesgVD8YbAazcauIrXBPfiVhMMr5YYk2in0Mtsz0Bz", "1"] {
+            assert_eq!(address.parse::<AddressParam>().unwrap().0, address);
+        }
+        for asset_id in ["cosmos_ibc/0471F1C4E7AFD3F07702BEF6DC365268D64570F7C1FDC98EA6098DD6DE59817B", "sui_0x2::sui::SUI", "stellar_USDC-GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"] {
+            assert_eq!(asset_id.parse::<AssetIdParam>().unwrap().0.to_string(), asset_id);
+        }
+        for asset_id in ["ethereum_0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D::1", "ton_EQC3dNlesgVD8YbAazcauIrXBPfiVhMMr5YYk2in0Mtsz0Bz::EQAqmedq_nTBz7rX6TvASY_kwXxbKexQap_qnsfS4E-qF0dI"] {
+            assert_eq!(asset_id.parse::<NftAssetIdParam>().unwrap().0.to_string(), asset_id);
+        }
+        let transaction_id = "ton_16xgXii8JWX9ujoXY9dmMKOkFry3xvAiY4t9pvx3bRE=";
+        assert_eq!(transaction_id.parse::<TransactionIdParam>().unwrap().0.to_string(), transaction_id);
     }
 }

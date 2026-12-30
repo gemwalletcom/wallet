@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 
 use chain_primitives::checksum_address;
+use gem_address::parse_address;
 use primitives::asset_score::AssetRank;
-use primitives::{ChainAddress, ScanProvider, ScanTransactionPayload, ScanType, TransactionType};
+use primitives::{ChainAddress, ScanAddressTarget, ScanProvider, ScanTransactionPayload, ScanType, TransactionType};
 
 use super::model::{ScanDetection, ScanFinding, ScanPlan, ScanTargets, TransactionScanInput};
 use super::subject::{ScanSubject, scan_subjects};
@@ -78,15 +79,11 @@ fn cached_detections(input: &TransactionScanInput, subjects: &[ScanSubject], is_
 }
 
 fn provider_targets(payload: &ScanTransactionPayload, subjects: &[ScanSubject]) -> Option<ScanTargets> {
-    let subject = |scan_type: ScanType| subjects.iter().find(|subject| subject.scan_type == scan_type);
-    let address = subject(ScanType::Address).map(|subject| AddressTarget {
-        chain: payload.target.asset_id.chain,
-        address: subject.target.clone(),
-    });
+    let address = address_target(&payload.target);
     let poisoning = match payload.transaction_type {
-        TransactionType::Transfer | TransactionType::TransferNFT => address.clone().map(|target| AddressPoisoningTarget {
+        TransactionType::Transfer | TransactionType::TransferNFT => address.clone().zip(address_target(&payload.origin)).map(|(target, origin)| AddressPoisoningTarget {
             target,
-            user_address: payload.origin.address.clone(),
+            user_address: origin.address,
         }),
         TransactionType::StakeDelegate
         | TransactionType::StakeUndelegate
@@ -105,8 +102,13 @@ fn provider_targets(payload: &ScanTransactionPayload, subjects: &[ScanSubject]) 
         | TransactionType::EarnDeposit
         | TransactionType::EarnWithdraw => None,
     };
-    let website = payload.website.clone().filter(|_| subject(ScanType::Website).is_some()).map(|website| WebsiteTarget { website });
+    let website = payload.website.clone().filter(|_| subjects.iter().any(|subject| subject.scan_type == ScanType::Website)).map(|website| WebsiteTarget { website });
     Some(ScanTargets { address, poisoning, website })
+}
+
+fn address_target(target: &ScanAddressTarget) -> Option<AddressTarget> {
+    let chain = target.asset_id.chain;
+    parse_address(&target.address, chain).map(|address| AddressTarget { chain, address })
 }
 
 #[cfg(test)]
@@ -114,7 +116,7 @@ mod tests {
     use std::collections::HashSet;
 
     use primitives::asset_score::AssetRank;
-    use primitives::testkit::signer_mock::TEST_EVM_RECIPIENT;
+    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_EVM_SENDER};
     use primitives::{AssetBasic, AssetId, Chain, ScanAddress, ScanTransactionPayload, ScanVerdict};
 
     use super::*;
@@ -170,7 +172,7 @@ mod tests {
     #[test]
     fn test_plan_verified_target_ignores_cached_safe_address() {
         let mut input = TransactionScanInput::mock(payload(TransactionType::SmartContractCall, Some("https://example.com")));
-        input.addresses = vec![verified("target")];
+        input.addresses = vec![verified(TEST_EVM_RECIPIENT)];
         input.safe = HashSet::from([ScanType::Address]);
 
         assert!(plan_all(&input).safe.is_empty());
@@ -181,7 +183,7 @@ mod tests {
         let plan = plan_all(&TransactionScanInput::mock(payload(TransactionType::Transfer, Some("https://example.com"))));
         let address = AddressTarget {
             chain: Chain::SmartChain,
-            address: "target".to_string(),
+            address: TEST_EVM_RECIPIENT.to_string(),
         };
 
         assert_eq!(
@@ -190,7 +192,7 @@ mod tests {
                 address: Some(address.clone()),
                 poisoning: Some(AddressPoisoningTarget {
                     target: address,
-                    user_address: "origin".to_string(),
+                    user_address: TEST_EVM_SENDER.to_string(),
                 }),
                 website: Some(WebsiteTarget { website: "https://example.com".to_string() }),
             })
@@ -237,6 +239,22 @@ mod tests {
     }
 
     #[test]
+    fn test_plan_sends_only_valid_addresses_to_providers() {
+        let mut target = payload(TransactionType::Transfer, None);
+        target.target.address = "../../admin?a=b".to_string();
+        let mut origin = payload(TransactionType::Transfer, None);
+        origin.origin.address = "../../admin?a=b".to_string();
+
+        let plan = plan_all(&TransactionScanInput::mock(target));
+        assert_eq!(plan.subjects[0].target, "../../admin?a=b");
+        assert_eq!(plan.targets, Some(ScanTargets { address: None, poisoning: None, website: None }));
+
+        let targets = plan_all(&TransactionScanInput::mock(origin)).targets.unwrap();
+        assert!(targets.address.is_some());
+        assert_eq!(targets.poisoning, None);
+    }
+
+    #[test]
     fn test_plan_skips_invalid_website() {
         let targets = plan_all(&TransactionScanInput::mock(payload(TransactionType::SmartContractCall, Some("invalid website")))).targets.unwrap();
 
@@ -254,7 +272,7 @@ mod tests {
     #[test]
     fn test_plan_verified_target_without_website_is_resolved() {
         let mut input = TransactionScanInput::mock(payload(TransactionType::Transfer, None));
-        input.addresses = vec![verified("target")];
+        input.addresses = vec![verified(TEST_EVM_RECIPIENT)];
 
         assert_eq!(plan_all(&input).targets, None);
     }
@@ -262,7 +280,7 @@ mod tests {
     #[test]
     fn test_plan_verified_target_still_scans_website() {
         let mut input = TransactionScanInput::mock(payload(TransactionType::SmartContractCall, Some("https://bnbdaily.finance/")));
-        input.addresses = vec![verified("target")];
+        input.addresses = vec![verified(TEST_EVM_RECIPIENT)];
 
         let targets = plan_all(&input).targets.unwrap();
 
@@ -287,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_plan_flagged_address_is_resolved() {
-        let mut flagged = verified("target");
+        let mut flagged = verified(TEST_EVM_RECIPIENT);
         flagged.is_malicious = Some(true);
         let mut input = TransactionScanInput::mock(payload(TransactionType::Transfer, None));
         input.addresses = vec![flagged];
@@ -302,7 +320,7 @@ mod tests {
     #[test]
     fn test_plan_enforced_verdict_is_resolved() {
         let mut input = TransactionScanInput::mock(payload(TransactionType::Transfer, None));
-        input.verdicts = vec![verdict(ScanType::Address, Some(Chain::SmartChain), "target")];
+        input.verdicts = vec![verdict(ScanType::Address, Some(Chain::SmartChain), TEST_EVM_RECIPIENT)];
 
         let plan = plan_all(&input);
 
@@ -315,7 +333,7 @@ mod tests {
     #[test]
     fn test_plan_ignores_verdict_for_other_chain() {
         let mut input = TransactionScanInput::mock(payload(TransactionType::Transfer, None));
-        input.verdicts = vec![verdict(ScanType::Address, Some(Chain::Ethereum), "target")];
+        input.verdicts = vec![verdict(ScanType::Address, Some(Chain::Ethereum), TEST_EVM_RECIPIENT)];
 
         let plan = plan_all(&input);
 
@@ -358,7 +376,7 @@ mod tests {
         let mut input = TransactionScanInput::mock(ScanTransactionPayload::mock_with_assets(token.clone(), token.clone()));
         input.addresses = vec![ScanAddress {
             is_malicious: Some(true),
-            ..verified("target")
+            ..verified(TEST_EVM_RECIPIENT)
         }];
         input.assets = vec![spam_asset(token)];
         let enabled_providers = ScanProvider::all().into_iter().filter(|provider| *provider != ScanProvider::Internal).collect();
@@ -372,7 +390,7 @@ mod tests {
     #[test]
     fn test_plan_disabled_provider_ignores_cached_verdict() {
         let mut input = TransactionScanInput::mock(payload(TransactionType::Transfer, None));
-        input.verdicts = vec![verdict(ScanType::Address, Some(Chain::SmartChain), "target")];
+        input.verdicts = vec![verdict(ScanType::Address, Some(Chain::SmartChain), TEST_EVM_RECIPIENT)];
         let enabled_providers = ScanProvider::all().into_iter().filter(|provider| *provider != ScanProvider::HashDit).collect();
 
         let plan = plan_transaction_scan(&input, &enabled_providers);

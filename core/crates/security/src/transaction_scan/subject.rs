@@ -78,6 +78,7 @@ pub fn token_asset_ids(payload: &ScanTransactionPayload) -> Vec<AssetId> {
 #[cfg(test)]
 mod tests {
     use primitives::TransactionType;
+    use primitives::testkit::signer_mock::TEST_EVM_RECIPIENT;
 
     use super::*;
 
@@ -109,7 +110,7 @@ mod tests {
         let subjects = scan_subjects(&payload(Some("https://example.com/path")));
 
         assert_eq!(subjects.iter().map(|subject| subject.scan_type).collect::<Vec<_>>(), vec![ScanType::Address, ScanType::AddressPoisoning, ScanType::Website]);
-        assert_eq!(subjects[0].cache_key(), "smartchain:target");
+        assert_eq!(subjects[0].cache_key(), format!("smartchain:{TEST_EVM_RECIPIENT}"));
         assert_eq!(subjects[2].cache_key(), "example.com");
         assert_eq!(subjects[2].finding, ScanFinding::Website("https://example.com/path".to_string()));
     }

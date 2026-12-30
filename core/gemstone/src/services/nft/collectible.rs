@@ -47,9 +47,9 @@ impl GemCollectibleService {
     pub async fn report(&self, asset_id: NFTAssetId, reason: ReportReason) -> Result<(), GemServiceError> {
         self.nfts
             .report(ReportNft {
-                collection_id: asset_id.get_collection_id().to_string(),
-                asset_id: Some(asset_id.to_string()),
-                reason: Some(reason.as_ref().to_string()),
+                collection_id: asset_id.get_collection_id(),
+                asset_id: Some(asset_id),
+                reason: Some(reason),
             })
             .await
     }
