@@ -8,6 +8,7 @@ import struct Gemstone.FiatQuote
 import struct Gemstone.GemFiatQuoteRequest
 import enum Gemstone.GemInfoTopic
 import struct Gemstone.GemProviderRow
+import enum Gemstone.GemServiceError
 import GemstonePrimitives
 import GemstonePrimitivesTestKit
 import GemstoneServicesTestKit
@@ -344,9 +345,13 @@ final class FiatSceneViewModelTests {
         #expect(model.isPresentingInfoSheet?.description == InfoSheetModel(sheet: topic.infoSheet).description)
     }
 
-    @Test
-    func failedFiatCheckoutShowsErrorAndReleasesLoading() async {
+    @Test(arguments: [
+        (AnyError("not stubbed") as any Error, String?.some("not stubbed")),
+        (GemServiceError.Cancelled, nil),
+    ])
+    func unfinishedFiatCheckoutReleasesLoadingAndExplainsOnlyFailures(error: any Error, message: String?) async {
         let service = GemFiatQuoteServiceMock()
+        service.quoteUrlError = error
         let model = FiatSceneViewModel.mock(service: service, amount: 100)
         model.session = model.session.onQuoteResults(results: .mock(
             request: .mock(quoteType: .buy, amount: 100),
@@ -356,7 +361,7 @@ final class FiatSceneViewModelTests {
         await model.onSelectContinue()
 
         #expect(service.quoteUrlRequests.count == 1)
-        #expect(model.isPresentingInfoSheet?.description == "not stubbed")
+        #expect(model.isPresentingInfoSheet?.description == message)
         #expect(model.isUrlLoading == false)
     }
 }

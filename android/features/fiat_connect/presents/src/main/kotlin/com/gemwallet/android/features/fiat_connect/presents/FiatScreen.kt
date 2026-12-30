@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gemwallet.android.ext.errorText
+import com.gemwallet.android.ext.onVisibleFailure
 import com.gemwallet.android.features.fiat_connect.viewmodels.FiatViewModel
 import com.gemwallet.android.model.text
 import com.gemwallet.android.ui.ObserveStartedState
@@ -99,7 +100,7 @@ fun FiatScreen(cancelAction: CancelAction, onFiatTransactions: () -> Unit, viewM
 
             FiatAction.Continue -> scope.launch {
                 viewModel.continueToProvider { uriHandler.openUri(it) }
-                    .onFailure { snackbar.showSnackbar(it.errorText().text(context), R.drawable.ic_error) }
+                    .onVisibleFailure { snackbar.showSnackbar(it.errorText().text(context), R.drawable.ic_error) }
             }
 
             FiatAction.OpenTransactions -> onFiatTransactions()

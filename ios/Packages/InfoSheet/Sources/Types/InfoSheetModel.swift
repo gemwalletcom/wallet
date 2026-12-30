@@ -5,6 +5,7 @@ import struct Gemstone.GemConfirmErrorInfo
 import enum Gemstone.GemInfoAction
 import struct Gemstone.GemInfoSheet
 import enum Gemstone.GemInfoTopic
+import GemstonePrimitives
 import Localization
 import PrimitivesComponents
 import SwiftUI
@@ -57,7 +58,8 @@ public struct InfoSheetModel: Identifiable, Sendable {
 }
 
 public extension InfoSheetModel {
-    init(error: any Error) {
+    init?(error: any Error) {
+        guard !error.isCancelled else { return nil }
         self.init(title: Localized.Errors.errorOccurred, description: error.localizedDescription)
     }
 

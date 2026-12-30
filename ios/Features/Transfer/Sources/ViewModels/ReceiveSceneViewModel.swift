@@ -159,7 +159,6 @@ public final class ReceiveSceneViewModel: Sendable {
             assetState = service.assetState(asset: asset.toGem())
             address = account.address
         } catch {
-            guard !error.isCancelled else { return }
             isPresentingAlertMessage = AlertMessage(error: error)
         }
     }

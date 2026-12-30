@@ -2,7 +2,7 @@ use gem_client::{ClientError, build_path_with_query};
 use gem_jsonrpc::HttpMethod;
 use primitives::rewards::RedemptionRequest;
 use primitives::{
-    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportContact, SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
+    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrlRequest, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportContact, SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
 };
 use serde::Serialize;
 
@@ -104,7 +104,7 @@ pub enum GemDeviceApiTarget {
     },
     GetFiatQuoteUrl {
         wallet_id: String,
-        quote_id: String,
+        request: FiatQuoteUrlRequest,
     },
     GetFiatTransactions {
         wallet_id: String,
@@ -142,7 +142,6 @@ impl GemDeviceApiTarget {
             | Self::GetRewards { .. }
             | Self::GetNotifications { .. }
             | Self::GetFiatQuotes { .. }
-            | Self::GetFiatQuoteUrl { .. }
             | Self::GetFiatTransactions { .. }
             | Self::GetNameRecord { .. }
             | Self::GetAddressDetails(_) => HttpMethod::Get,
@@ -160,6 +159,7 @@ impl GemDeviceApiTarget {
             | Self::UseReferralCode { .. }
             | Self::RedeemRewards { .. }
             | Self::MarkNotificationsRead { .. }
+            | Self::GetFiatQuoteUrl { .. }
             | Self::GetAddressNames(_)
             | Self::GetPortfolio { .. } => HttpMethod::Post,
         }
@@ -201,7 +201,7 @@ impl GemDeviceApiTarget {
             Self::GetNotifications { from_timestamp } => format!("/v1/devices/notifications?from_timestamp={from_timestamp}"),
             Self::MarkNotificationsRead { .. } => "/v1/devices/notifications/read".to_string(),
             Self::GetFiatQuotes { quote_type, asset_id, amount, currency, .. } => format!("/v1/devices/fiat/quotes/{}/{asset_id}?amount={amount}&currency={currency}", quote_type.as_ref()),
-            Self::GetFiatQuoteUrl { quote_id, .. } => format!("/v1/devices/fiat/quotes/{quote_id}/url"),
+            Self::GetFiatQuoteUrl { .. } => "/v1/devices/fiat/quotes/url".to_string(),
             Self::GetFiatTransactions { .. } => "/v1/devices/fiat/transactions".to_string(),
             Self::GetNameRecord { name, chain } => format!("/v1/devices/names/{name}?chain={chain}"),
             Self::GetAddressNames(_) => "/v1/devices/address-names".to_string(),
@@ -247,6 +247,7 @@ impl GemDeviceApiTarget {
             })),
             Self::CreateReferral { request, .. } | Self::UseReferralCode { request, .. } => json(request),
             Self::RedeemRewards { request, .. } => json(request),
+            Self::GetFiatQuoteUrl { request, .. } => json(request),
             Self::GetAddressNames(requests) => json(requests),
             Self::GetPortfolio { request, .. } => json(request),
             _ => Ok(None),

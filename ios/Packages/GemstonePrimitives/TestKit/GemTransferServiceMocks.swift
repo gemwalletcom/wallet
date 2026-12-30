@@ -33,6 +33,7 @@ public final class GemAmountServiceMock: GemAmountServiceProtocol, @unchecked Se
 public final class GemFiatQuoteServiceMock: GemFiatQuoteServiceProtocol, @unchecked Sendable {
     public var unavailableTopicValue: GemInfoTopic?
     public var refreshTransactionsState: GemLoadState = .data
+    public var quoteUrlError: any Error = AnyError("not stubbed")
     public private(set) var quoteUrlRequests: [String] = []
 
     private let quotes: [Gemstone.FiatQuote]
@@ -71,7 +72,7 @@ public final class GemFiatQuoteServiceMock: GemFiatQuoteServiceProtocol, @unchec
 
     public func quoteUrl(assetId _: Gemstone.AssetId, quoteId: String) async throws -> Gemstone.FiatQuoteUrl {
         quoteUrlRequests.append(quoteId)
-        throw AnyError("not stubbed")
+        throw quoteUrlError
     }
 }
 

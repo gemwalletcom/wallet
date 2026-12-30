@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use primitives::{Asset, AssetBasic, AssetProperties, AssetScore, FiatQuote, FiatQuoteType, FiatTransactionData, Wallet, WalletId};
+use primitives::{Asset, AssetBasic, AssetProperties, AssetScore, FiatQuote, FiatQuoteType, FiatTransactionData, WalletId};
 
 use super::{GemFiatQuoteRequest, GemFiatQuoteService, GemFiatQuotesResult, GemFiatService, GemFiatSession, GemFiatStore};
 use crate::api::{GemApiClient, GemDeviceApiClient};
@@ -9,6 +9,7 @@ use crate::gateway::GemGateway;
 use crate::services::amount::model::GemNumberFormat;
 use crate::services::assets::GemAssetsService;
 use crate::services::assets::testkit::MemoryAssetStore;
+use crate::services::auth::GemAuthService;
 use crate::services::balance::GemBalanceService;
 use crate::services::balance::testkit::MemoryBalanceStore;
 use crate::services::config::GemConfigService;
@@ -19,7 +20,7 @@ use crate::services::price::{GemPriceService, testkit::MemoryPriceStore};
 use crate::services::stream::testkit::SubscriptionTestkit;
 use crate::services::transfer::GemRecentActivityService;
 use crate::services::transfer::testkit::MemoryRecentActivityStore;
-use crate::services::wallet::testkit::MemoryWalletStore;
+use crate::services::wallet::testkit::{PHRASE, WalletTestkit};
 use crate::services::wallet_session::GemWalletSessionService;
 use crate::testkit::{EmptyPreferences, TestAlienProvider};
 
@@ -59,16 +60,19 @@ pub struct FiatQuoteTestkit {
     pub service: GemFiatQuoteService,
     pub balances: Arc<MemoryBalanceStore>,
     pub recents: Arc<MemoryRecentActivityStore>,
+    pub wallets: WalletTestkit,
 }
 
 impl FiatQuoteTestkit {
-    pub fn new(asset: &Asset) -> Self {
-        let wallet = Wallet::mock();
+    pub async fn new(asset: &Asset) -> Self {
+        let wallets = WalletTestkit::new();
+        let wallet = wallets.import("Fiat", PHRASE).await;
         let preferences_store = Arc::new(MemoryPreferencesStore::default());
         let preferences = Arc::new(GemPreferencesService::new(preferences_store.clone()));
-        let wallets = Arc::new(MemoryWalletStore::with_wallets(vec![wallet.clone()]));
-        let session = Arc::new(GemWalletSessionService::mock(wallets, Some(wallet.id)));
+        let session = Arc::new(GemWalletSessionService::mock(wallets.wallets.clone(), Some(wallet.id)));
         let provider = Arc::new(TestAlienProvider::with_json(200, r#"{"redirectUrl":"https://provider.example/checkout"}"#));
+        let api = Arc::new(GemDeviceApiClient::mock(provider.clone()));
+        let auth = Arc::new(GemAuthService::mock(api.clone(), &wallets));
         let asset_store = Arc::new(MemoryAssetStore {
             assets: Mutex::new(vec![AssetBasic::new(asset.clone(), AssetProperties::default(asset.id.clone()), AssetScore::default())]),
             ..Default::default()
@@ -84,11 +88,12 @@ impl FiatQuoteTestkit {
         let balances = Arc::new(MemoryBalanceStore::default());
         let recents = Arc::new(MemoryRecentActivityStore::default());
         let balance = Arc::new(GemBalanceService::new(gateway, balances.clone(), assets.clone(), session.clone(), Arc::new(SubscriptionTestkit::new(&[], &[]).service)));
-        let fiat = Arc::new(GemFiatService::new(Arc::new(GemDeviceApiClient::mock(provider.clone())), assets, Arc::new(MemoryFiatStore::default())));
+        let fiat = Arc::new(GemFiatService::new(api, assets, Arc::new(MemoryFiatStore::default())));
         Self {
-            service: GemFiatQuoteService::new(fiat, balance, session.clone(), Arc::new(GemRecentActivityService::new(recents.clone(), session)), Arc::new(GemConfigService::mock(provider))),
+            service: GemFiatQuoteService::new(fiat, balance, session.clone(), Arc::new(GemRecentActivityService::new(recents.clone(), session)), Arc::new(GemConfigService::mock(provider)), auth),
             balances,
             recents,
+            wallets,
         }
     }
 }

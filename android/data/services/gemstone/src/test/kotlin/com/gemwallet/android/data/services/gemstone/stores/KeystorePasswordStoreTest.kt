@@ -1,17 +1,24 @@
 package com.gemwallet.android.data.services.gemstone.stores
 
+import android.security.keystore.UserNotAuthenticatedException
 import com.gemwallet.android.application.PasswordNotFoundException
 import com.gemwallet.android.application.PasswordStore
+import com.gemwallet.android.application.security.PasswordAuthRequests
 import com.gemwallet.android.application.security.cases.SecurityPreferences
 import com.gemwallet.android.testkit.PasswordStoreMock
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import uniffi.gemstone.GemKeystoreAuthentication
+import uniffi.gemstone.GemKeystorePassword
+import uniffi.gemstone.GemServiceException
 
 private const val LEGACY_WALLET_ID = "multicoin_legacy"
 private const val FIRST_NEW_WALLET_ID = "multicoin_new_1"
@@ -52,6 +59,26 @@ class KeystorePasswordStoreTest {
         assertThrows(PasswordNotFoundException::class.java) {
             GemstoneKeystorePassword(PasswordStoreMock(), deviceAuthentication()).getPassword(false)
         }
+    }
+
+    @Test
+    fun aRefusedReadAsksTheOwnerOnceAndReadsAgain() {
+        val password = mockk<GemKeystorePassword> { every { getPassword(false) } throws UserNotAuthenticatedException() andThen APP_PASSWORD }
+        val authRequests = mockk<PasswordAuthRequests> { coEvery { request() } returns true }
+        val prompting = PromptingKeystorePassword(password, authRequests)
+
+        assertEquals(APP_PASSWORD, prompting.getPassword(false))
+        assertEquals(APP_PASSWORD, prompting.getPassword(false))
+        coVerify(exactly = 1) { authRequests.request() }
+    }
+
+    @Test
+    fun aRefusedReadTheOwnerDoesNotConfirmIsCancelled() {
+        val password = mockk<GemKeystorePassword> { every { getPassword(false) } throws UserNotAuthenticatedException() }
+        val authRequests = mockk<PasswordAuthRequests> { coEvery { request() } returns false }
+
+        assertThrows(GemServiceException.Cancelled::class.java) { PromptingKeystorePassword(password, authRequests).getPassword(false) }
+        verify(exactly = 1) { password.getPassword(false) }
     }
 
     @Test

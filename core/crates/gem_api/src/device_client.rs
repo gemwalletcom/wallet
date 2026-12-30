@@ -8,7 +8,7 @@ use gem_jsonrpc::{RpcClientError, RpcProvider, Target};
 use primitives::name::NameRecord;
 use primitives::rewards::{RedemptionRequest, RedemptionResult};
 use primitives::{
-    AddressDetails, AddressName, AuthNonce, AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrl, FiatQuotes, FiatTransactionData, InAppNotification, NFTAssetData, NFTAssetId, NFTData, PortfolioAssets,
+    AddressDetails, AddressName, AuthNonce, AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlRequest, FiatQuotes, FiatTransactionData, InAppNotification, NFTAssetData, NFTAssetId, NFTData, PortfolioAssets,
     PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportContact, SupportMessage, SupportMessageInput, Transaction, TransactionsResponse, WalletConfigurationResult, WalletSubscription,
     WalletSubscriptionChains, transactions_page_limit,
 };
@@ -220,8 +220,8 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
         .await
     }
 
-    pub async fn get_fiat_quote_url(&self, wallet_id: String, quote_id: String) -> Result<FiatQuoteUrl, ClientError> {
-        self.send(GemDeviceApiTarget::GetFiatQuoteUrl { wallet_id, quote_id }).await
+    pub async fn get_fiat_quote_url(&self, wallet_id: String, request: FiatQuoteUrlRequest) -> Result<FiatQuoteUrl, ClientError> {
+        self.send(GemDeviceApiTarget::GetFiatQuoteUrl { wallet_id, request }).await
     }
 
     pub async fn get_fiat_transactions(&self, wallet_id: String) -> Result<Vec<FiatTransactionData>, ClientError> {

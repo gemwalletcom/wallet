@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## Authentication for an action
 
-iOS asks while the wallet password is read, because the Keychain protects the password itself. Android asks first and reads the password after.
+iOS asks while the wallet password is read, because the Keychain protects the password itself. Android asks first and reads the password after, except where Core decides by itself that it needs a wallet signature (Buy and Sell): there the read asks, as on iOS, and only when the Keystore refuses it, so not within `10 seconds` of the last confirmation. Rewards asks first, and the read asks again only if that confirmation ran out.
 
 ### iOS
 
@@ -90,7 +90,8 @@ If the lock period passed while the phone was locked, Gem asks to unlock first a
 
 - With the switch on, nothing is signed or shown until the system confirms the owner.
 - iOS reports a prompt ended by locking the phone and one ended without a match with the same code, `errSecAuthFailed`. `getPassword` treats both as cancelled; every other Keychain error except the user's own cancel stays visible.
-- Android code that reads a secret must call `requestAuth` first. On iOS the read asks by itself.
+- On iOS the read asks by itself. On Android a screen that reads a secret calls `requestAuth` first, and `GemAuthService` reads through `PromptingKeystorePassword`, which asks once when the Keystore refuses the read. Work that runs without the user, such as chain setup at launch, never reads through it, so it cannot open a prompt.
+- A cancelled prompt is never an error on screen: iOS drops it in `AlertMessage(error:)`, `InfoSheetModel(error:)` and `StateViewType.setError`, Android in `onVisibleFailure`.
 
 ## Code
 

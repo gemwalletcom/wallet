@@ -159,4 +159,6 @@ The fiat URL already has the address, because the server takes it from the walle
 
 Both requests are still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request.
 
+A dapp can ask for the same signature, so [`reject_gem_auth_message`](../core/gemstone/src/services/wallet_connect/rules.rs) refuses a message that starts with that text before the review opens.
+
 A chain type gets its signature in one place, [`signature.rs`](../core/crates/gem_auth/src/signature.rs), which signs on the device and verifies on the server. The app and the server read the same list, so before a chain type is added, the server has to keep letting through released app versions that cannot sign it. App side: [`GemAuthService`](../core/gemstone/src/services/auth/mod.rs). Backend side: [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).

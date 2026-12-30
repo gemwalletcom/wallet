@@ -7,6 +7,7 @@ import class Gemstone.GemApiClient
 import class Gemstone.GemAppUpdateService
 import class Gemstone.GemAssetDiscoveryService
 import class Gemstone.GemAssetsService
+import class Gemstone.GemAuthService
 import class Gemstone.GemAvatarService
 import class Gemstone.GemBalanceService
 import class Gemstone.GemBannerService
@@ -56,6 +57,7 @@ public struct ViewModelFactory: Sendable {
     let apiClient: GemApiClient
     let assetDiscoveryService: GemAssetDiscoveryService
     let assetsService: GemAssetsService
+    let authService: GemAuthService
     let avatarService: GemAvatarService
     let bannerService: GemBannerService
     let balanceService: GemBalanceService

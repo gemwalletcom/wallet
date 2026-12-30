@@ -1,8 +1,10 @@
+use gem_auth::is_gem_auth_message;
 use gem_evm::transaction::decode_calldata;
 use std::collections::HashSet;
 
 use crate::application::url_host;
 use crate::config::wallet_connect::supported_chains;
+use crate::message::sign_type::SignMessage;
 use crate::services::collections::{stale, unique};
 
 use gem_solana::{Pubkey, SolanaTransfer, VersionedTransaction, VersionedTransactionExt};
@@ -316,6 +318,16 @@ fn supports(wallet: &Wallet, required: &[Chain], optional: &[Chain]) -> bool {
     }
 }
 
+pub fn reject_gem_auth_message(message: &SignMessage) -> Result<(), GemServiceError> {
+    let content = message.content().map_err(|error| GemServiceError::InvalidInput { msg: error.to_string() })?;
+    if is_gem_auth_message(&content) {
+        return Err(GemServiceError::InvalidInput {
+            msg: "a dapp cannot request a Gem authentication message".to_string(),
+        });
+    }
+    Ok(())
+}
+
 pub fn validate_transaction_sender(transaction: &WalletConnectTransaction, account: &Account) -> Result<(), GemServiceError> {
     match transaction {
         WalletConnectTransaction::Ethereum { data, .. } if !data.from.eq_ignore_ascii_case(&account.address) => Err(GemServiceError::InvalidInput {
@@ -453,11 +465,16 @@ fn hex_to_bytes(value: &str) -> Result<Vec<u8>, GemServiceError> {
 mod tests {
     use super::*;
     use crate::services::wallet_connect::model::GemWalletConnectRejectionReason;
+    use gem_auth::auth_text;
+    use gem_encoding::encode_base58;
+    use gem_wallet_connect::SignDigestType;
     use gem_wallet_connect::WCEthereumTransaction;
     use gem_wallet_connect::WCSuiTransactionData;
+    use gem_wallet_connect::decode_sign_message;
     use num_bigint::BigUint;
-    use primitives::testkit::signer_mock::TEST_EVM_SENDER;
-    use primitives::{Account, DAY, asset_constants::TEMPO_PATHUSD_ASSET_ID};
+    use primitives::hex::encode_with_0x;
+    use primitives::testkit::signer_mock::{TEST_EVM_SENDER, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, TEST_PRIVATE_KEY_SOLANA_ADDRESS};
+    use primitives::{Account, AuthMessage, DAY, asset_constants::TEMPO_PATHUSD_ASSET_ID};
     use std::time::Duration;
 
     use crate::testkit::mock_wc_ethereum_transaction;
@@ -727,6 +744,29 @@ mod tests {
         let evm_methods = WalletConnectionMethods::all().iter().filter(|method| method.chain_type() == ChainType::Ethereum).count();
 
         assert_eq!(chain_types, vec![ChainType::Ethereum; evm_methods], "authentication asks for every EVM method and nothing else");
+    }
+
+    #[test]
+    fn test_reject_gem_auth_message() {
+        let auth = |chain, address: &str| {
+            auth_text(&AuthMessage {
+                chain,
+                address: address.to_string(),
+                auth_nonce: "nonce".to_string(),
+            })
+            .unwrap()
+        };
+        let ethereum = auth(Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS);
+
+        for (chain, sign_type, data, allowed) in [
+            (Chain::Ethereum, SignDigestType::Eip191, encode_with_0x(ethereum.as_bytes()), false),
+            (Chain::Ethereum, SignDigestType::Eip191, ethereum, false),
+            (Chain::Solana, SignDigestType::Base58, encode_base58(auth(Chain::Solana, TEST_PRIVATE_KEY_SOLANA_ADDRESS)), false),
+            (Chain::Ethereum, SignDigestType::Eip191, "Sign in to the dapp".to_string(), true),
+            (Chain::Solana, SignDigestType::Base58, encode_base58("Sign in to the dapp"), true),
+        ] {
+            assert_eq!(reject_gem_auth_message(&decode_sign_message(chain, sign_type, data.clone())).is_ok(), allowed, "{data}");
+        }
     }
 
     #[test]

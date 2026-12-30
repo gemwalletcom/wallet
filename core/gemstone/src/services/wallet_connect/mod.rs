@@ -253,7 +253,9 @@ impl GemWalletConnectService {
             WalletConnectAction::SignMessage { chain, sign_type, data } => {
                 let (connection, account) = self.connection_account(&session_id, chain).await?;
                 validate_sign_message_account(&sign_type, &data, &account.address).map_err(|msg| GemServiceError::InvalidInput { msg })?;
-                let simulation = self.simulation.simulate_sign_message(chain, sign_type.clone(), data.clone(), domain.clone()).await?;
+                let message = decode_sign_message(chain, sign_type.clone(), data.clone());
+                rules::reject_gem_auth_message(&message)?;
+                let simulation = self.simulation.simulate_sign_message(chain, sign_type, data, domain.clone()).await?;
                 let payload = scan_rules::sign_message_payload(chain, &account.address, &simulation, domain);
                 let (assets, scan) = futures::join!(self.assets.ensure_simulation_assets(simulation.asset_ids()), self.scanner.scan(payload.clone()));
                 let assets = assets?.into_iter().map(|basic| basic.asset).collect();
@@ -262,7 +264,6 @@ impl GemWalletConnectService {
                     SignMessageVerdict::SuspiciousSpender => scan_rules::with_suspicious_spender(simulation),
                     SignMessageVerdict::Allowed => simulation,
                 };
-                let message = decode_sign_message(chain, sign_type, data);
                 self.ensure_live(request.expiry)?;
                 self.session.set_current_wallet_id(Some(connection.wallet.id.clone()))?;
                 let signature = self
