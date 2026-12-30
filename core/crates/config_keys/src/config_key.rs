@@ -195,7 +195,6 @@ pub enum ConfigKey {
     DeviceStreamMissedPongsLimit,
     DeviceStreamMaxMessageBytes,
     DeviceStreamMaxWriteBufferBytes,
-    DeviceSubscriptionsLimit,
 
     VersionTimerUpdateStoreVersions,
 
@@ -424,7 +423,6 @@ impl ConfigKey {
             Self::DeviceStreamMissedPongsLimit => "2",
             Self::DeviceStreamMaxMessageBytes => "524288",
             Self::DeviceStreamMaxWriteBufferBytes => "1048576",
-            Self::DeviceSubscriptionsLimit => "8000",
             Self::VersionTimerUpdateStoreVersions => "1h",
             Self::TransactionTimerCleanup => "15m",
             Self::TransactionTimerInTransitUpdate => "60s",

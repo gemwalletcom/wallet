@@ -83,7 +83,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
         indexer: Arc::new(services.indexer(cacher_client.clone(), stream_producer.clone())),
         rewards: Arc::new(services.rewards(cacher_client.clone(), stream_producer.clone(), ip_security)),
         rewards_redemption: Arc::new(services.rewards_redemption(stream_producer.clone())),
-        wallets: Arc::new(services.wallets(stream_producer.clone()).await?),
+        wallets: Arc::new(services.wallets(stream_producer.clone())),
         notifications: Arc::new(services.notifications()),
         support: Arc::new(services.support_api(cacher_client.clone())),
         support_images: Arc::new(SupportImageUploadConfig::new(

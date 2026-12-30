@@ -14,9 +14,8 @@ impl Services {
         DevicesClient::new(self.devices_repository(), self.pusher())
     }
 
-    pub async fn wallets(&self, stream_producer: StreamProducer) -> Result<WalletsClient, Box<dyn Error + Send + Sync>> {
-        let subscriptions_limit = self.config().get_usize(ConfigKey::DeviceSubscriptionsLimit).await?;
-        Ok(WalletsClient::new(self.devices_repository(), Arc::new(stream_producer), subscriptions_limit))
+    pub fn wallets(&self, stream_producer: StreamProducer) -> WalletsClient {
+        WalletsClient::new(self.devices_repository(), Arc::new(stream_producer))
     }
 
     pub fn wallet_configuration(&self, cacher: CacherClient, stream_producer: StreamProducer, user_agent: &str) -> WalletConfigurationClient {

@@ -14,16 +14,11 @@ use super::repository::Repository;
 pub struct WalletsClient {
     repository: Arc<dyn Repository>,
     stream_producer: Arc<dyn StreamProducerQueue>,
-    subscriptions_limit: usize,
 }
 
 impl WalletsClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, subscriptions_limit: usize) -> Self {
-        Self {
-            repository,
-            stream_producer,
-            subscriptions_limit,
-        }
+    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
+        Self { repository, stream_producer }
     }
 
     pub async fn get_subscriptions(&self, device_row_id: i32) -> Result<Vec<WalletSubscriptionChains>, Box<dyn Error + Send + Sync>> {
@@ -78,10 +73,6 @@ impl WalletsClient {
     pub async fn add_subscriptions(&self, device_row_id: i32, wallet_subscriptions: Vec<WalletSubscription>) -> Result<usize, Box<dyn Error + Send + Sync>> {
         if wallet_subscriptions.is_empty() {
             return Ok(0);
-        }
-        let count: usize = wallet_subscriptions.iter().map(|x| x.chain_addresses().len()).sum();
-        if count > self.subscriptions_limit {
-            return Err(RequestError::LimitReached.into());
         }
         let wallet_subscriptions = valid_subscriptions(wallet_subscriptions)?;
 

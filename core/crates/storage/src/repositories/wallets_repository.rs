@@ -10,6 +10,8 @@ use crate::schema::{devices, subscriptions_addresses_exclude, wallets, wallets_a
 use crate::sql_types::{ChainRow, DateTimeRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
 
+const SUBSCRIPTIONS_PER_INSERT: usize = 10_000;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct WalletRecord {
     pub id: i32,
@@ -224,11 +226,14 @@ impl WalletsRepository for DatabaseClient {
             })
             .collect();
 
-        Ok(diesel::insert_into(wallets_subscriptions::table)
-            .values(&rows)
-            .on_conflict((wallets_subscriptions::wallet_id, wallets_subscriptions::device_id, wallets_subscriptions::chain, wallets_subscriptions::address_id))
-            .do_nothing()
-            .execute(&mut self.connection)?)
+        rows.chunks(SUBSCRIPTIONS_PER_INSERT).try_fold(0, |added, rows| {
+            Ok(added
+                + diesel::insert_into(wallets_subscriptions::table)
+                    .values(rows)
+                    .on_conflict((wallets_subscriptions::wallet_id, wallets_subscriptions::device_id, wallets_subscriptions::chain, wallets_subscriptions::address_id))
+                    .do_nothing()
+                    .execute(&mut self.connection)?)
+        })
     }
 
     fn delete_subscriptions(&mut self, device_id: i32, subscriptions: Vec<(i32, Chain, String)>) -> Result<usize, DatabaseError> {
@@ -304,6 +309,22 @@ mod database_integration_tests {
 
     use crate::testkit::rewards_user_mock::RewardsUser;
     use crate::{ChainsRepository, Database, DatabaseError, NewWallet, WalletsRepository};
+
+    #[tokio::test]
+    async fn test_add_subscriptions_saves_more_than_one_insert() {
+        Database::mock()
+            .run(|client| {
+                client.add_chains(vec![Chain::Bitcoin])?;
+                let RewardsUser { device_id, wallet_id, .. } = RewardsUser::mock(client, "first")?;
+                let subscriptions = (0..20_000).map(|index| (wallet_id, Chain::Bitcoin, index.to_string())).collect::<Vec<_>>();
+
+                assert_eq!(client.add_subscriptions(device_id, subscriptions.clone())?, 20_000);
+                assert_eq!(client.add_subscriptions(device_id, subscriptions)?, 0);
+                Ok::<_, DatabaseError>(())
+            })
+            .await
+            .unwrap();
+    }
 
     #[tokio::test]
     async fn test_delete_subscriptions() {

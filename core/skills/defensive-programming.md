@@ -17,5 +17,5 @@ Every API endpoint treats its input as hostile and lets through only what a real
 
 - **Path and query values are typed params** from [`params.rs`](../apps/api/src/request/params.rs). Every ID param shares one rule, `identifier`, that allows only the characters real IDs use and no `..`, so a crafted ID never reaches a query or a URL.
 - **JSON body fields are typed too.** One with a fixed set of values or a known format is an enum or an ID type, not `String`.
-- **A list is bounded by the request size**: `server.request.limit` caps every body, so a list needs no limit of its own. The one exception is adding subscriptions, where each address starts its own provider fetches: its maximum is a `ConfigKey` read once at startup.
+- **A list is bounded by the request size**: `server.request.limit` caps every body, so a list needs no limit of its own. A device sends all its wallets at once, so refusing a long list would leave it unable to sync. An insert that can pass Postgres's parameter limit is split, inside one transaction.
 - **An address that is saved, or sent to a node or provider, passes `gem_address` first.** A lookup in our own tables accepts any ID, because validators and contracts are not wallet addresses.

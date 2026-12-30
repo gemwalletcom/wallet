@@ -154,7 +154,7 @@ impl Repository for PostgresRepository {
 
     async fn add_subscriptions(&self, device_row_id: i32, wallet_subscriptions: Vec<WalletSubscription>) -> Result<usize, DatabaseError> {
         self.database
-            .run(move |client| {
+            .transaction(move |client| {
                 let identifiers: Vec<String> = wallet_subscriptions.iter().map(|x| x.wallet_id.id()).collect();
                 let mut wallet_ids: HashMap<String, i32> = client.get_wallets(identifiers)?.into_iter().map(|x| (x.wallet_id.id(), x.id)).collect();
 
