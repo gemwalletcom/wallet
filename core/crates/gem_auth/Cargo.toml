@@ -7,7 +7,7 @@ version = { workspace = true }
 primitives = { path = "../primitives" }
 serde_json = { workspace = true }
 alloy-primitives = { workspace = true }
-gem_encoding = { path = "../gem_encoding" }
+gem_encoding = { path = "../gem_encoding", features = ["base58"] }
 gem_hash = { path = "../gem_hash" }
 signer = { path = "../signer" }
 ed25519-dalek = { workspace = true, default-features = true }

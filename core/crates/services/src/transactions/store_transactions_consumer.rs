@@ -172,10 +172,12 @@ impl StoreTransactionsConsumer {
             .filter(|(subscription, transaction)| Self::is_subscription_transaction(subscription, transaction))
             .filter(|(_, transaction)| transaction.asset_ids().iter().all(|id| assets.get(id).is_some_and(|asset| asset.asset.is_enabled_for_transactions())))
             .filter(|(subscription, transaction)| {
-                let transaction = transaction.finalize(vec![subscription.address.clone()]);
+                let wallet_transaction = transaction.finalize(vec![subscription.address.clone()]);
+                let is_unsigned_transfer =
+                    wallet_transaction.transaction_type == TransactionType::Transfer && !transaction.is_sent(wallet_transaction.from.clone()) && subscriptions.iter().any(|subscription| subscription.address == wallet_transaction.from);
                 assets
-                    .get(&transaction.asset_id)
-                    .is_some_and(|asset_price| !config.is_transaction_insufficient_amount(&transaction, &asset_price.asset.asset, asset_price.price, config.min_amount_usd))
+                    .get(&wallet_transaction.asset_id)
+                    .is_some_and(|asset_price| !(is_unsigned_transfer && asset_price.price.is_none()) && !config.is_transaction_insufficient_amount(&wallet_transaction, &asset_price.asset.asset, asset_price.price, config.min_amount_usd))
             })
             .collect()
     }
@@ -445,7 +447,7 @@ mod tests {
     };
     use num_bigint::BigUint;
     use primitives::{
-        Asset, AssetId, DateTime, Device, JsonRpcResult, SwapProvider, TransactionAssetValue, TransactionPerpetualMetadata, TransactionSwapMetadata, WalletId,
+        Asset, AssetId, DateTime, Device, JsonRpcResult, Price, PriceProvider, SwapProvider, TransactionAssetValue, TransactionPerpetualMetadata, TransactionSwapMetadata, WalletId,
         asset_constants::SOLANA_USDC_ASSET_ID,
         contract_constants::{SOLANA_MAYAN_CPI_PROXY_PROGRAM_ID, SOLANA_RELAY_DEPOSITORY_PROGRAM_ID},
         known_assets::HYPERCORE_PERPETUAL_USDC,
@@ -576,6 +578,51 @@ mod tests {
         assert_eq!(
             subscribed.iter().map(|(_, transaction)| transaction.asset_id.clone()).collect::<Vec<_>>(),
             vec![AssetId::from_chain(Chain::Ethereum), HYPERCORE_PERPETUAL_USDC.id.clone()]
+        );
+    }
+
+    #[test]
+    fn test_subscribed_transactions_unsigned_transfers() {
+        let config = StoreTransactionsConsumerConfig::mock();
+        let subscriptions = ["0xuser", "0xlookalike"].map(DeviceSubscription::mock).to_vec();
+        let (token, usdc) = (Asset::mock_erc20(), Asset::mock_ethereum_usdc());
+        let assets = HashMap::from([
+            (Asset::mock_eth().id, AssetPriceMetadata::mock()),
+            (token.id.clone(), AssetPriceMetadata::mock_with_asset(token.clone())),
+            (
+                usdc.id.clone(),
+                AssetPriceMetadata {
+                    price: Some(Price::new(1.0, 0.0, DateTime::now(), PriceProvider::Coingecko)),
+                    ..AssetPriceMetadata::mock_with_asset(usdc.clone())
+                },
+            ),
+        ]);
+        let transfer = |asset: &Asset, from: &str, to: &str, value: u32| TransactionAssetTransfer {
+            asset: TransactionAssetValue::new(asset.id.clone(), BigUint::from(value)),
+            from: from.to_string(),
+            to: to.to_string(),
+        };
+        let wallets = |sender: &str, asset_transfers: Vec<TransactionAssetTransfer>| {
+            let transactions = [Transaction {
+                from: sender.to_string(),
+                transaction_type: TransactionType::SmartContractCall,
+                ..Transaction::mock_with_asset_transfers(asset_transfers)
+            }];
+            StoreTransactionsConsumer::subscribed_transactions(&config, &subscriptions, &transactions, &assets)
+                .into_iter()
+                .map(|(subscription, transaction)| (subscription.address.clone(), transaction.finalize(vec![subscription.address.clone()]).transaction_type))
+                .collect::<Vec<_>>()
+        };
+        let row = |address: &str, transaction_type: TransactionType| vec![(address.to_string(), transaction_type)];
+
+        assert_eq!(wallets("0xstranger", vec![transfer(&token, "0xuser", "0xlookalike", 1)]), vec![]);
+        assert_eq!(wallets("0xstranger", vec![transfer(&usdc, "0xuser", "0xlookalike", 0)]), vec![]);
+        assert_eq!(wallets("0xuser", vec![transfer(&token, "0xuser", "0xfriend", 1)]), row("0xuser", TransactionType::Transfer));
+        assert_eq!(wallets("0xbundler", vec![transfer(&usdc, "0xuser", "0xfriend", 1_000_000)]), row("0xuser", TransactionType::Transfer));
+        assert_eq!(wallets("0xstranger", vec![transfer(&token, "0xdistributor", "0xuser", 1)]), row("0xuser", TransactionType::Transfer));
+        assert_eq!(
+            wallets("0xsolver", vec![transfer(&token, "0xuser", "0xpool", 1), transfer(&usdc, "0xpool", "0xuser", 1_000_000)]),
+            row("0xuser", TransactionType::Swap)
         );
     }
 

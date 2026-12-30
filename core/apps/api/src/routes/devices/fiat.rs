@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use fiat::FiatQuoteRequest;
-use primitives::{FiatAssets, FiatQuoteUrl, FiatQuotes, FiatTransactionData};
+use primitives::{FiatAssets, FiatQuoteUrl, FiatQuoteUrlRequest, FiatQuotes, FiatTransactionData};
 use serde::Deserialize;
 use services::fiat::FiatClient;
 
-use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet};
+use crate::auth::device::{AuthenticatedDevice, AuthenticatedDeviceWallet, DeviceJson};
 use crate::error::{ApiError, fiat_error};
 use crate::request::{AssetIdParam, ClientCountry, ClientIp, CurrencyParam, FiatProviderIdParam, FiatQuoteTypeParam, Path, Query, lenient};
 use crate::response::ApiResponse;
@@ -60,5 +60,21 @@ pub async fn get_fiat_quote_url(
     let locale = device.record.device.locale;
     let context = fiat::FiatDeviceContext::new(device.record.id, device.wallet_id, device.wallet_type, ip.to_string(), country);
     let url = client.get_quote_url(&quote_id, &context, locale).await.map_err(|error| fiat_error(error, locale.as_ref()))?;
+    Ok(url.into())
+}
+
+pub async fn create_fiat_quote_url(
+    device: AuthenticatedDeviceWallet,
+    ClientIp(ip): ClientIp,
+    ClientCountry(country): ClientCountry,
+    State(client): State<Arc<FiatClient>>,
+    request: DeviceJson<FiatQuoteUrlRequest>,
+) -> Result<ApiResponse<FiatQuoteUrl>, ApiError> {
+    let locale = device.record.device.locale;
+    let context = fiat::FiatDeviceContext::new(device.record.id, device.wallet_id, device.wallet_type, ip.to_string(), country);
+    let url = client
+        .get_signed_quote_url(&request.into_inner(), &context, locale)
+        .await
+        .map_err(|error| fiat_error(error, locale.as_ref()))?;
     Ok(url.into())
 }

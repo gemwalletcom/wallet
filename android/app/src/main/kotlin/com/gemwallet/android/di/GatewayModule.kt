@@ -182,7 +182,8 @@ object GatewayModule {
         walletSessionService: GemWalletSessionService,
         recentActivityService: GemRecentActivityService,
         configService: GemConfigService,
-    ): GemFiatQuoteServiceInterface = GemFiatQuoteService(fiatService, balanceService, walletSessionService, recentActivityService, configService)
+        authService: GemAuthService,
+    ): GemFiatQuoteServiceInterface = GemFiatQuoteService(fiatService, balanceService, walletSessionService, recentActivityService, configService, authService)
 
     @Provides
     @Singleton

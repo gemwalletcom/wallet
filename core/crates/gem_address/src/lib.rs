@@ -5,6 +5,13 @@ pub fn parse_address(address: &str, chain: Chain) -> Option<String> {
     validate_address(address, chain).then(|| checksum_address(address, chain))
 }
 
+pub fn is_derived_address(address: &str, chain: Chain) -> bool {
+    match chain {
+        Chain::Aptos => address.strip_prefix("0x").is_some_and(|hex| !hex.is_empty() && validate_address(&format!("0x{hex:0>64}"), chain)),
+        _ => parse_address(address, chain).as_deref() == Some(address),
+    }
+}
+
 pub fn validate_address(address: &str, chain: Chain) -> bool {
     let address = address.trim();
     match chain.chain_type() {
@@ -27,7 +34,54 @@ pub fn validate_address(address: &str, chain: Chain) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use gem_derivation::derive_accounts_from_mnemonic;
+    use primitives::testkit::ABANDON_PHRASE;
+    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY_SOLANA_ADDRESS};
+    use strum::IntoEnumIterator;
+
     use super::*;
+
+    #[test]
+    fn test_is_derived_address_on_every_chain() {
+        let accounts = derive_accounts_from_mnemonic(ABANDON_PHRASE, Chain::iter().collect()).unwrap();
+
+        assert_eq!(accounts.len(), Chain::iter().count());
+        for account in accounts {
+            assert!(is_derived_address(&account.address, account.chain), "{} {}", account.chain, account.address);
+        }
+    }
+
+    #[test]
+    fn test_is_derived_address() {
+        let short_aptos = "0x638761ddc13e58b60aaa6f817fca9984b795f238fa46778e03af6859d72bc3d";
+
+        assert!(is_derived_address(TEST_EVM_RECIPIENT, Chain::Ethereum));
+        assert!(is_derived_address(short_aptos, Chain::Aptos));
+        for (address, chain) in [
+            ("", Chain::Ethereum),
+            ("random", Chain::Ethereum),
+            (&TEST_EVM_RECIPIENT.to_lowercase(), Chain::Ethereum),
+            (&TEST_EVM_RECIPIENT.replacen('B', "b", 1), Chain::Ethereum),
+            (&TEST_EVM_RECIPIENT[2..], Chain::Ethereum),
+            (&format!(" {TEST_EVM_RECIPIENT}"), Chain::Ethereum),
+            (TEST_PRIVATE_KEY_SOLANA_ADDRESS, Chain::Ethereum),
+            (TEST_EVM_RECIPIENT, Chain::Solana),
+            ("0x", Chain::Aptos),
+            (&format!("{short_aptos}00"), Chain::Aptos),
+        ] {
+            assert!(!is_derived_address(address, chain), "{chain} {address}");
+        }
+    }
+
+    #[test]
+    fn test_parse_address() {
+        for address in [TEST_EVM_RECIPIENT, &TEST_EVM_RECIPIENT.to_lowercase(), &format!(" {TEST_EVM_RECIPIENT}")] {
+            assert_eq!(parse_address(address, Chain::Ethereum).as_deref(), Some(TEST_EVM_RECIPIENT), "{address}");
+        }
+        for (address, chain) in [("random", Chain::Ethereum), (&TEST_EVM_RECIPIENT.replacen('B', "b", 1), Chain::Ethereum), (TEST_EVM_RECIPIENT, Chain::Sui)] {
+            assert_eq!(parse_address(address, chain), None, "{chain} {address}");
+        }
+    }
 
     #[test]
     fn test_chain_address_validation() {

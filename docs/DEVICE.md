@@ -79,6 +79,8 @@ flowchart LR
 
 Subscriptions are reconciled by diffing local wallets against `GET /v1/devices/subscriptions`: missing addresses are added per wallet grouped by chain, and wallets the backend still knows but the device no longer has are removed in full. A sync reconciles when the remote `subscriptionsVersion` differs from the local one, or when this install has never published its device, because a record adopted after a reinstall carries a version counted by the previous install. The backend keeps the version honest from its side: dropping a dormant device's subscriptions (no update for 120 days) resets its version to `0`, so the next sync sees the difference and resubscribes. Registration comes first; if it fails nothing else assumes the device exists and the next sync retries. App start always checks the remote record so one lost by the backend is recreated, and publishes the app version, which changes only between launches, so a new version alone never holds a request or the stream behind the launch sync.
 
+The backend checks every address before it saves or queues anything. A phrase or private key wallet must send the address exactly as Core derives it ([`is_derived_address`](../core/crates/gem_address/src/lib.rs)), so an EVM address needs its checksum, and one that fails refuses the whole request with 400. Aptos also accepts the form without leading zeros, which wallets created before 2026-08-04 still send. A view-only address was typed by the user, and Android saved it as typed until 2026-08-27, so it goes through [`parse_address`](../core/crates/gem_address/src/lib.rs) like any address typed in the apps: the backend saves its checksummed form and leaves out one it cannot use. Refusing it would fail the device sync that every wallet request waits for, and so block the user's other wallets.
+
 [`GemDeviceService`](../core/gemstone/src/services/device/mod.rs) owns registration, divergence detection, serialization of concurrent syncs and the published-state checkpoint; [`GemSubscriptionService`](../core/gemstone/src/services/subscription/mod.rs) owns reconciliation. Divergence is derived from the current device and the local `subscriptionsVersion`, which Core bumps on wallet import, delete and chain setup, so a service that writes a record value (the currency) just writes it and the next occasion finds the difference; a new field needs the field and the comparison, no new call site. The values that decide whether the backend may push at all are written through `GemDeviceService` and synced at once: `set_push_enabled`, because the push token is read from the platform at that moment, and `set_price_alerts_enabled`, because the next occasion may be the next app open and price alerts are pushed while the app is closed.
 
 | Occasion | Check |
@@ -127,13 +129,36 @@ The server pings every 30 seconds and closes a connection that leaves two pings 
 
 ## Wallet authentication
 
-Endpoints that act for a wallet (rewards and referrals, for example) also need proof of wallet ownership: the client fetches a nonce from `GET /v1/devices/auth/nonce` (`{"nonce", "timestamp"}`), signs the `AuthMessage` `{"chain", "address", "authNonce": {"nonce", "timestamp"}}` serialized as JSON with the wallet key (Keccak256 then ECDSA on Ethereum, hex with `0x`), and sends it in the body beside the payload:
+Endpoints that act for a wallet also need proof that the user controls its address. The wallet key signs `Gem Wallet authentication: ` followed by the `AuthMessage` `{"chain", "address", "authNonce"}` serialized as JSON, so anyone shown the text sees whom it is for. The server rebuilds the message and checks the signature against the address. The nonce is always a random value the server made for this device, so a signature works for one thing only and expires with it:
+
+| Endpoint | Nonce | Lives for |
+|---|---|---|
+| Referrals and redemptions | `nonce` from `GET /v1/devices/auth/nonce`, usable once | `5 minutes` |
+| `POST /v1/devices/fiat/quotes/url` | the quote's own id, so the signature approves that quote | as long as the quote |
+
+| Chain type | Signature |
+|---|---|
+| Ethereum, HyperCore | EIP-191 personal sign, accepted only in its low-S form |
+| Solana | Ed25519 over the message, as `signMessage` does; the address is the public key |
+| Every other | none yet: the app sends none, and [`verify_wallet_signature`](../core/crates/services/src/auth/signature.rs) lets the request through |
+
+Every signature is hex with `0x`. Referrals and redemptions send it beside the payload, and accept Ethereum addresses only:
 
 ```json
 {
   "auth": { "deviceId": "…", "chain": "ethereum", "address": "0x…", "nonce": "…", "signature": "0x…" },
-  "data": { "code": "myusername" }
+  "data": { }
 }
 ```
 
-The request is still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request. The wallet signature is accepted only in its low-S form, so one nonce has exactly one valid signature encoding. Backend side: [wallet signature verification](../core/crates/gem_auth/src/signature.rs), [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).
+The fiat URL already has the address, because the server takes it from the wallet's subscriptions and never from the request:
+
+```json
+{ "quoteId": "…", "signature": "0x…" }
+```
+
+Both requests are still device-authenticated: the signed `Content-Digest` binds the wallet-signed body to the request.
+
+A dapp can ask for the same signature, so [`reject_gem_auth_message`](../core/gemstone/src/services/wallet_connect/rules.rs) refuses a message that starts with that text before the review opens.
+
+A chain type gets its signature in one place, [`signature.rs`](../core/crates/gem_auth/src/signature.rs), which signs on the device and verifies on the server. The app and the server read the same list, so before a chain type is added, the server has to keep letting through released app versions that cannot sign it. App side: [`GemAuthService`](../core/gemstone/src/services/auth/mod.rs). Backend side: [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).

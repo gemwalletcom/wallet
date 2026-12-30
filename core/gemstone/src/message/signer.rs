@@ -1,4 +1,4 @@
-use gem_encoding::{decode_base58, encode_base64};
+use gem_encoding::encode_base64;
 use gem_evm::eip712::hash_typed_data;
 use gem_evm::message::eip191_hash_message;
 use gem_evm::siwe::SiweMessage;
@@ -71,7 +71,7 @@ impl MessageSigner {
                 let digest = hash_typed_data(&json)?;
                 Ok(digest.to_vec())
             }
-            SignDigestType::Base58 => decode_base58(&self.message.data).map_err(|e| GemstoneError::from(e.to_string())),
+            SignDigestType::Base58 => self.message.content().map_err(|error| GemstoneError::from(error.to_string())),
         }
     }
 }
@@ -85,7 +85,7 @@ impl MessageSigner {
     pub fn plain_preview(&self) -> String {
         match self.message.sign_type {
             SignDigestType::SuiPersonal | SignDigestType::Eip191 | SignDigestType::Siwe | SignDigestType::TronPersonal => self.data_as_utf8_or_hex(),
-            SignDigestType::Base58 => String::from_utf8_lossy(&decode_base58(&self.message.data).unwrap_or_default()).to_string(),
+            SignDigestType::Base58 => String::from_utf8_lossy(&self.message.content().unwrap_or_default()).to_string(),
             SignDigestType::TonPersonal => match TonSignMessageData::from_bytes(&self.message.data) {
                 Ok(ton_data) => ton_data.payload.data().to_string(),
                 Err(_) => self.data_as_utf8_or_hex(),

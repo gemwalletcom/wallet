@@ -11,6 +11,7 @@ use crate::formatted_number::GemFormattedNumber;
 use crate::models::list::GemInfoTopic;
 use crate::models::state::GemLoadState;
 use crate::services::amount::model::GemNumberFormat;
+use crate::services::auth::GemAuthService;
 use crate::services::balance::GemBalanceService;
 use crate::services::config::GemConfigService;
 use crate::services::error::GemServiceError;
@@ -24,18 +25,27 @@ pub struct GemFiatQuoteService {
     session: Arc<GemWalletSessionService>,
     recent_activity: Arc<GemRecentActivityService>,
     config: Arc<GemConfigService>,
+    auth: Arc<GemAuthService>,
 }
 
 #[uniffi::export]
 impl GemFiatQuoteService {
     #[uniffi::constructor]
-    pub fn new(fiat: Arc<GemFiatService>, balances: Arc<GemBalanceService>, session: Arc<GemWalletSessionService>, recent_activity: Arc<GemRecentActivityService>, config: Arc<GemConfigService>) -> Self {
+    pub fn new(
+        fiat: Arc<GemFiatService>,
+        balances: Arc<GemBalanceService>,
+        session: Arc<GemWalletSessionService>,
+        recent_activity: Arc<GemRecentActivityService>,
+        config: Arc<GemConfigService>,
+        auth: Arc<GemAuthService>,
+    ) -> Self {
         Self {
             fiat,
             balances,
             session,
             recent_activity,
             config,
+            auth,
         }
     }
 
@@ -67,9 +77,10 @@ impl GemFiatQuoteService {
     }
 
     pub async fn quote_url(&self, asset_id: AssetId, quote_id: String) -> Result<FiatQuoteUrl, GemServiceError> {
-        let wallet_id = self.session.current_wallet_id()?;
-        let url = self.fiat.get_quote_url(wallet_id.clone(), quote_id).await?;
-        self.balances.enable_assets(wallet_id, vec![asset_id]).await?;
+        let wallet = self.session.require_current_wallet().await?;
+        let signature = self.auth.get_signature(&wallet, asset_id.chain, quote_id.clone())?;
+        let url = self.fiat.get_quote_url(wallet.id.clone(), quote_id, signature).await?;
+        self.balances.enable_assets(wallet.id, vec![asset_id]).await?;
         Ok(url)
     }
 }
@@ -111,7 +122,7 @@ mod tests {
     #[test]
     fn test_asking_for_quotes_records_what_the_user_is_buying_or_selling() {
         let asset = Asset::from_chain(Chain::Ethereum);
-        let testkit = FiatQuoteTestkit::new(&asset);
+        let testkit = block_on(FiatQuoteTestkit::new(&asset));
 
         block_on(testkit.service.quotes(request(primitives::FiatQuoteType::Sell), asset.id.clone()));
         block_on(testkit.service.quotes(request(primitives::FiatQuoteType::Buy), asset.id));
@@ -127,7 +138,7 @@ mod tests {
     #[test]
     fn test_a_failed_quote_request_answers_the_request_it_was_asked() {
         let asset = Asset::from_chain(Chain::Ethereum);
-        let testkit = FiatQuoteTestkit::new(&asset);
+        let testkit = block_on(FiatQuoteTestkit::new(&asset));
 
         let result = block_on(testkit.service.quotes(request(primitives::FiatQuoteType::Sell), asset.id));
 
@@ -139,7 +150,7 @@ mod tests {
     #[test]
     fn test_opening_a_quote_enables_the_asset_the_user_is_buying() {
         let asset = Asset::from_chain(Chain::Ethereum);
-        let testkit = FiatQuoteTestkit::new(&asset);
+        let testkit = block_on(FiatQuoteTestkit::new(&asset));
 
         let url = block_on(testkit.service.quote_url(asset.id.clone(), "quote-1".to_string())).unwrap();
 
@@ -149,5 +160,6 @@ mod tests {
             vec![(vec![asset.id], true)],
             "a bought asset has to be visible in the wallet when the provider sends the user back"
         );
+        assert_eq!(testkit.wallets.passwords.create_requests.lock().unwrap().last(), Some(&false), "the wallet signs the quote it opens");
     }
 }

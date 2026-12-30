@@ -9,10 +9,11 @@ use num_bigint::BigUint;
 use primitives::{
     Address as _, AssetId, DateTime, SwapProvider, Transaction, TransactionAssetValue, TransactionResourceTypeMetadata, TransactionState, TransactionSwapMetadata, TransactionType,
     chain::Chain,
-    contract_constants::{EVM_NATIVE_TOKEN_ADDRESS, TRON_SUNSWAP_REFERRAL_VAULT_CONTRACT, TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT},
+    contract_constants::{EVM_NATIVE_TOKEN_ADDRESS, TRON_GASFREE_CONTRACT, TRON_SUNSWAP_REFERRAL_VAULT_CONTRACT, TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT},
     hex::{self, decode_hex_utf8},
     stake_type::Resource,
     swap::TRON_REFERRAL_ADDRESS,
+    transaction_metadata_types::{TransactionAssetTransfer, TransactionAssetTransfersMetadata},
 };
 use serde_json::Value;
 use std::error::Error;
@@ -214,19 +215,28 @@ impl TransactionContext {
     }
 
     fn map_token_transfer(&self, contract_value: &ContractParameterValue, logs: &[TronLog]) -> Option<Transaction> {
-        let asset_id = AssetId::from_token(self.chain, contract_value.contract_address.as_ref()?);
-        let (from, to, value) = if self.state.is_failed() {
+        if self.state.is_failed() {
+            let asset_id = AssetId::from_token(self.chain, contract_value.contract_address.as_ref()?);
             let call = IERC20::transferCall::abi_decode_bounded(&hex::decode(contract_value.data.as_deref()?).ok()?).ok()?;
-            (self.from.clone(), TronAddress::from(call.to), u256_to_biguint(&call.value))
-        } else {
-            let [log] = logs else {
-                return None;
-            };
-            let (_, from, to, value) = decode_token_transfer(log)?;
-            (from.encode(), to, value)
+            let to = TronAddress::from(call.to).encode();
+            return Some(self.build_transaction(asset_id, self.from.clone(), to, TransactionType::Transfer, u256_to_biguint(&call.value), None));
+        }
+        let [log] = logs else {
+            return None;
         };
-
-        Some(self.build_transaction(asset_id, from, to.encode(), TransactionType::Transfer, value, None))
+        let (token, from, to, value) = decode_token_transfer(log)?;
+        let transfer = TransactionAssetTransfer {
+            asset: TransactionAssetValue::new(AssetId::from_token(self.chain, &token?.encode()), value),
+            from: from.encode(),
+            to: to.encode(),
+        };
+        if transfer.from == self.from {
+            return Some(self.build_transaction(transfer.asset.asset_id, transfer.from, transfer.to, TransactionType::Transfer, transfer.asset.value, None));
+        }
+        Some(Transaction {
+            metadata: serde_json::to_value(TransactionAssetTransfersMetadata { asset_transfers: vec![transfer] }).ok(),
+            ..self.map_contract_call(contract_value)?
+        })
     }
 
     fn map_contract_call(&self, contract_value: &ContractParameterValue) -> Option<Transaction> {
@@ -241,6 +251,9 @@ impl TransactionContext {
     }
 
     fn map_gasfree_transfer(&self, contract_value: &ContractParameterValue, logs: &[TronLog]) -> Option<Transaction> {
+        if contract_value.contract_address.as_deref()? != TRON_GASFREE_CONTRACT {
+            return None;
+        }
         let (token, receiver, value) = trc20::decode_gasfree_permit_transfer_hex(contract_value.data.as_deref()?)?;
         let (transfer_index, from) = logs.iter().enumerate().find_map(|(index, log)| {
             let (transferred_token, from, to, transferred_value) = decode_token_transfer(log)?;
@@ -551,6 +564,44 @@ mod tests {
         assert_eq!(transaction.from, "TWn9ecrNEPY8qczxRoEsHxi5oac4aVVVDa");
         assert_eq!(transaction.to, "TYwzBzDWtLNT3xvhmBW2NSEFA9cZjt5ccC");
         assert_eq!(transaction.value, BigUint::from(10894000000u64));
+    }
+
+    #[test]
+    fn test_map_transaction_token_transfer_of_another_wallet() {
+        let (sender, wallet, recipient) = ("TWn9ecrNEPY8qczxRoEsHxi5oac4aVVVDa", "TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb", "TL1mBABLk68nZwt92dgGc43p5uk1j3YtY9");
+        let receipt = TransactionReceiptData {
+            log: Some(vec![TronLog::mock_transfer(
+                TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT,
+                "0000000000000000000000002e1d447fa4169390cf5f5b3d12d380decfbfe20f",
+                "0000000000000000000000006e2cf2878020b966786f01ab45ea1fcef6880092",
+                "00000000000000000000000000000000000000000000000000000000017d7840",
+            )]),
+            ..TransactionReceiptData::mock_with_result("SUCCESS")
+        };
+
+        let transaction = map_transaction(Chain::Tron, serde_json::from_str(include_str!("../../testdata/transaction_incoming_token_transfer.json")).unwrap(), receipt).unwrap();
+
+        assert_eq!(
+            (transaction.transaction_type.clone(), transaction.from.as_str(), transaction.to.as_str()),
+            (TransactionType::SmartContractCall, sender, TRON_USDT_TOKEN_ID)
+        );
+        assert_eq!(
+            transaction.asset_transfers_metadata().unwrap().asset_transfers,
+            vec![TransactionAssetTransfer {
+                asset: TransactionAssetValue::new(AssetId::from_token(Chain::Tron, TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT), BigUint::from(25000000u64)),
+                from: wallet.to_string(),
+                to: recipient.to_string(),
+            }]
+        );
+    }
+
+    #[test]
+    fn test_map_transaction_gasfree_transfer_to_another_contract() {
+        let mut transaction: TronTransaction = serde_json::from_str(include_str!("../../testdata/transaction_gasfree_transfer.json")).unwrap();
+        let receipt: TransactionReceiptData = serde_json::from_str(include_str!("../../testdata/transaction_gasfree_transfer_receipt.json")).unwrap();
+        transaction.raw_data.contract[0].parameter.value.contract_address = Some(TRON_SUNSWAP_UNIVERSAL_ROUTER_CONTRACT.to_string());
+
+        assert_eq!(map_transaction(Chain::Tron, transaction, receipt).unwrap().transaction_type, TransactionType::SmartContractCall);
     }
 
     #[test]

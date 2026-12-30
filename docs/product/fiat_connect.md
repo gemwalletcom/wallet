@@ -33,6 +33,8 @@ flowchart LR
 | The user comes back to the screen after a refresh was due | quotes are fetched again at once, unless the last request failed | a quote kept while the app was away could expire before Continue |
 | A shown quote is up to `15 minutes` old, even after a network change | it stays usable on the device that asked for it | Buy never fails just because the refresh came late |
 | The user taps Continue | the asset is already switched on in the wallet | the coins are visible on return |
+| The user taps Continue for an EVM, Hyperliquid or Solana asset | the wallet signs that quote before the provider's page opens, and asks for authentication when it is on in Settings, Security; Android skips it within `10 seconds` of the last confirmation | Gem opens a provider only for an address the user controls, and a signature is good for one quote only |
+| The user cancels that authentication | the screen stays as it was, with no error, and Continue asks again | the user stopped it, so there is nothing to explain |
 | The provider's page opens | it is in the browser, not an in-app tab | the provider signs the user in and collects their details on its own website; inside the app, store review counts that form as the app's own |
 | A provider completes a purchase in another fiat currency | Activity shows the provider-reported fiat amount and currency | the wallet's display currency does not change the purchase |
 

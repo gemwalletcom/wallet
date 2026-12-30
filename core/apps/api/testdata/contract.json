@@ -621,6 +621,24 @@
       "assetIds": []
     }
   },
+  "v1_fiat_quote_url": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Dieses Angebot ist nicht mehr verfügbar. Bitte versuchen Sie es erneut."
+      }
+    }
+  },
+  "v1_fiat_quote_url_no_wallet": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Missing wallet ID"
+      }
+    }
+  },
   "v1_fiat_rates": {
     "status": 200,
     "content_type": "application/json",
@@ -1171,6 +1189,15 @@
     "status": 200,
     "content_type": "application/json",
     "body": "<volatile>"
+  },
+  "v2_referral_create_other_chain": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Invalid signature"
+      }
+    }
   },
   "v2_referral_create_reused_nonce": {
     "status": 401,

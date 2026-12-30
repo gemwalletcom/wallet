@@ -167,6 +167,7 @@ pub enum ConfigKey {
 
     AccessTokenExpirationMargin,
 
+    SupportMessageMaxCharacters,
     SupportImageMinBytes,
     SupportImageMaxBytes,
 
@@ -394,6 +395,7 @@ impl ConfigKey {
             Self::FiatQuoteTimeout => "3s",
             Self::NftAssetIdsCacheDuration => "5m",
             Self::AccessTokenExpirationMargin => "60s",
+            Self::SupportMessageMaxCharacters => "2048",
             Self::SupportImageMinBytes => "512",
             Self::SupportImageMaxBytes => "10485760",
             Self::ScanTimerUpdateValidators => "1d",

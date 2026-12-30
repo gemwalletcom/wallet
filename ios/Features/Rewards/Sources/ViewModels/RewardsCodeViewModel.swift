@@ -2,7 +2,6 @@
 
 import Foundation
 import protocol Gemstone.GemRewardsServiceProtocol
-import enum Gemstone.GemServiceError
 import struct Gemstone.Rewards
 import Localization
 import Primitives
@@ -18,7 +17,6 @@ final class RewardsCodeViewModel: TextInputViewModelProtocol {
 
     var text: String
     var isLoading: Bool = false
-    var errorMessage: String?
 
     init(
         type: RewardsCodeType,
@@ -61,19 +59,12 @@ final class RewardsCodeViewModel: TextInputViewModelProtocol {
         text.isEmpty
     }
 
-    func action() async {
+    func action() async throws {
         if case .redeem = type, text.isEmpty { return }
 
         isLoading = true
-        do {
-            let rewards = try await submit(code: text)
-            onSuccess(rewards)
-        } catch let error as GemServiceError {
-            errorMessage = error.localizedDescription
-        } catch {
-            debugLog("rewards code error: \(error)")
-        }
-        isLoading = false
+        defer { isLoading = false }
+        try await onSuccess(submit(code: text))
     }
 
     private func submit(code: String) async throws -> Rewards {

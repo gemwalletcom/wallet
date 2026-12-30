@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.gemwallet.android.application.notifications.NotificationPermissionRequests
+import com.gemwallet.android.application.security.PasswordAuthRequests
 import com.gemwallet.android.application.security.cases.AuthRequester
 import com.gemwallet.android.application.wallet_connect.ActiveWalletConnectRequest
 import com.gemwallet.android.data.services.gemstone.connection.ConnectionStatusObserver
@@ -50,6 +51,7 @@ import com.wallet.core.primitives.ConnectionComponent
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -76,6 +78,8 @@ class MainActivity :
     @Inject lateinit var connectionService: GemConnectionService
 
     @Inject lateinit var notificationPermissionRequests: NotificationPermissionRequests
+
+    @Inject lateinit var passwordAuthRequests: PasswordAuthRequests
 
     @Inject lateinit var activeWalletConnectRequest: ActiveWalletConnectRequest
 
@@ -130,24 +134,10 @@ class MainActivity :
             }
         }
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                activeWalletConnectRequest.returns.collect { returnToDapp(it.redirect) }
-            }
-        }
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                notificationPermissionRequests.requests.collect { request ->
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                        request.complete(false)
-                        return@collect
-                    }
-                    pendingNotificationPermission = request
-                    privacyCover.onPromptShown()
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }
+        collectWhileStarted(activeWalletConnectRequest.returns) { returnToDapp(it.redirect) }
+        collectWhileStarted(notificationPermissionRequests.requests, ::requestNotificationPermission)
+        collectWhileStarted(passwordAuthRequests.requests) { request ->
+            requestAuth(AuthRequest.Required, onCancel = { request.complete(false) }) { request.complete(true) }
         }
 
         setContent {
@@ -204,6 +194,24 @@ class MainActivity :
             }
             RootWarningHost(darkTheme = darkTheme, onCancel = ::finishAffinity)
         }
+    }
+
+    private fun <T> collectWhileStarted(flow: Flow<T>, action: (T) -> Unit) {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                flow.collect { action(it) }
+            }
+        }
+    }
+
+    private fun requestNotificationPermission(request: CompletableDeferred<Boolean>) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            request.complete(false)
+            return
+        }
+        pendingNotificationPermission = request
+        privacyCover.onPromptShown()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun returnToDapp(redirect: String?) {

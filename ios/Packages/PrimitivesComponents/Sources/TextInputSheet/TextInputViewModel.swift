@@ -10,9 +10,8 @@ public protocol TextInputViewModelProtocol: Observable, AnyObject {
     var text: String { get set }
     var isLoading: Bool { get }
     var isActionDisabled: Bool { get }
-    var errorMessage: String? { get set }
 
-    func action() async
+    func action() async throws
 }
 
 public extension TextInputViewModelProtocol {

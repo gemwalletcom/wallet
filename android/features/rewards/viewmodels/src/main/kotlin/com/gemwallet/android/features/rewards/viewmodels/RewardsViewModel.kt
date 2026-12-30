@@ -9,6 +9,7 @@ import com.gemwallet.android.application.IoDispatcher
 import com.gemwallet.android.application.session.cases.GetSession
 import com.gemwallet.android.data.services.store.queries.WalletsQuery
 import com.gemwallet.android.ext.errorText
+import com.gemwallet.android.ext.onVisibleFailure
 import com.gemwallet.android.ext.runCatchingCancellable
 import com.gemwallet.android.ext.toGem
 import com.gemwallet.android.features.rewards.viewmodels.models.RewardsSectionUIModel
@@ -180,7 +181,7 @@ class RewardsViewModel @Inject constructor(
                         session.update { it.onRewards(walletId, rewards) }
                         dismissSheet()
                     }
-                    .onFailure(::showError)
+                    .onVisibleFailure(::showError)
             } finally {
                 loadingState.value = false
             }
@@ -199,7 +200,7 @@ class RewardsViewModel @Inject constructor(
                         dismissSheet()
                         showDoneToast()
                     }
-                    .onFailure(::showError)
+                    .onVisibleFailure(::showError)
             } finally {
                 loadingState.value = false
             }
@@ -222,7 +223,7 @@ class RewardsViewModel @Inject constructor(
                     showDoneToast()
                     sync()
                 }
-                .onFailure(::showError)
+                .onVisibleFailure(::showError)
         }
     }
 

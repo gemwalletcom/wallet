@@ -7,7 +7,7 @@ use http::HeaderMap;
 use http::header::CONTENT_TYPE;
 pub use image_upload::SupportImageUploadConfig;
 use image_upload::validate_support_image_upload;
-use primitives::{SupportAction, SupportContact, SupportMessage, SupportMessageInput};
+use primitives::{SupportContact, SupportMessage, SupportMessageInput};
 use serde::Deserialize;
 use services::support::SupportApiClient;
 
@@ -45,8 +45,4 @@ pub async fn post_image(
 pub async fn put_contact(device: AuthenticatedDevice, ClientCountry(country): ClientCountry, State(client): State<Arc<SupportApiClient>>, contact: DeviceJson<SupportContact>) -> Result<ApiResponse<bool>, ApiError> {
     client.update_contact(device.record.id, &device.record.device, country, Some(contact.into_inner())).await?;
     Ok(true.into())
-}
-
-pub async fn post_action(device: AuthenticatedDevice, State(client): State<Arc<SupportApiClient>>, action: DeviceJson<SupportAction>) -> Result<ApiResponse<bool>, ApiError> {
-    Ok(client.run_action(&device.record, action.into_inner()).await?.into())
 }

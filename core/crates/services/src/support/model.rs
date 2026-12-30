@@ -313,21 +313,6 @@ pub(crate) struct ChatwootMessageData {
     pub(crate) content: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub(crate) struct ChatwootTypingInput {
-    pub(crate) typing_status: String,
-}
-
-impl ChatwootTypingInput {
-    pub(crate) fn new(status: SupportTypingStatus) -> Self {
-        let typing_status = match status {
-            SupportTypingStatus::On => "on",
-            SupportTypingStatus::Off => "off",
-        };
-        Self { typing_status: typing_status.to_string() }
-    }
-}
-
 pub(crate) fn support_public_messages(messages: &[Message]) -> Vec<SupportMessage> {
     messages.iter().filter_map(Message::support_public_message).collect()
 }

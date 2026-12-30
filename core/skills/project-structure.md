@@ -53,6 +53,7 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `gem_hash/`: Hashing utilities for blockchain operations
 - `gem_fluent/`: Reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator
 - `chain_primitives/`: Primitive types specific to blockchain operations
+- `gem_address/`: Address validation for every chain, shared by the apps' address inputs and the server
 - `chain_traits/`: Common traits for blockchain implementations
 
 ### Cross-Chain Operations

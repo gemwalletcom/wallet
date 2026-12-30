@@ -104,13 +104,6 @@ pub enum SupportStreamEvent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", content = "data", rename_all = "camelCase")]
-pub enum SupportAction {
-    Typing(SupportTypingStatus),
-    LastSeen,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportContact {
     pub timezone: String,

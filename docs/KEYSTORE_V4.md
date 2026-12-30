@@ -144,7 +144,7 @@ flowchart TD
     Legacy -. "migrated on first read" .-> PV
 ```
 
-With the passcode on, every password read goes through the hardware's own authentication window. The app still shows the system prompt before each sensitive operation, but the prompt is the UX; the Keystore check is the enforcement, so a hooked `authRequired()` or a tampered preference gets an error, not a password.
+With the passcode on, every password read goes through the hardware's own authentication window. The app still shows the system prompt before each sensitive operation, or when `GemAuthService` finds the read refused, but the prompt is the UX; the Keystore check is the enforcement, so a hooked `authRequired()` or a tampered preference gets an error, not a password.
 
 ```mermaid
 flowchart LR
@@ -155,6 +155,7 @@ flowchart LR
     Envelope -- "No" --> Master["Master key unwraps the keyset"]
     Envelope -- "Yes" --> Window{"Keystore: credential or strong biometric within 10 s?"}
     Window -- "No" --> Fail["UserNotAuthenticatedException: read fails, nothing decrypted"]
+    Fail -- "GemAuthService only, once" --> Prompt
     Window -- "Yes" --> Unwrap["Auth-bound key unwraps the keyset in memory"]
     Master --> Decrypt["Tink AEAD decrypts the password"]
     Unwrap --> Decrypt

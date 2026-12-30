@@ -11,7 +11,5 @@ pub(crate) const EVENT_MESSAGE_CREATED: &str = "message_created";
 pub(crate) const PATH_CONFIG: &str = "config";
 pub(crate) const PATH_CONTACT_SET_USER: &str = "contact/set_user";
 pub(crate) const PATH_MESSAGES: &str = "messages";
-pub(crate) const PATH_TOGGLE_TYPING: &str = "conversations/toggle_typing";
-pub(crate) const PATH_UPDATE_LAST_SEEN: &str = "conversations/update_last_seen";
 
 pub(crate) const QUERY_WIDGET_PUBLIC_TOKEN: &str = "website_token";

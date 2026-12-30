@@ -71,6 +71,7 @@ fn device_router(state: &AppState, limit: usize, scheme: DeviceAuthScheme) -> Ro
         .route("/fiat/transactions", get(fiat::get_fiat_transactions))
         .route("/fiat/quotes/{quote_type}/{asset_id}", get(fiat::get_fiat_quotes))
         .route("/fiat/quotes/{quote_id}/url", get(fiat::get_fiat_quote_url))
+        .route("/fiat/quotes/url", post(fiat::create_fiat_quote_url))
         .route("/portfolio", post(portfolio::get_wallet_portfolio))
         .route("/portfolio/assets", post(portfolio::get_portfolio_assets))
         .route("/support/messages", get(support::get_messages).post(support::post_message))
@@ -113,8 +114,7 @@ pub fn v2_router(state: &AppState, limit: usize) -> Router<AppState> {
         .route("/fiat/quotes/{quote_type}/{asset_id}", get(fiat::get_fiat_quotes))
         .route("/fiat/quotes/{quote_id}/url", get(fiat::get_fiat_quote_url))
         .route("/portfolio/assets", post(portfolio::get_portfolio_assets))
-        .route("/support/messages", get(support::get_messages).post(support::post_message))
-        .route("/support/action", post(support::post_action));
+        .route("/support/messages", get(support::get_messages).post(support::post_message));
     let images = Router::new().route("/support/messages/images", post(support::post_image));
     let scheme = DeviceAuthScheme::Gem(SignedPath::PathOnly);
     authenticated(routes, state, limit, scheme).merge(authenticated(images, state, state.0.support_images.max_bytes, scheme))

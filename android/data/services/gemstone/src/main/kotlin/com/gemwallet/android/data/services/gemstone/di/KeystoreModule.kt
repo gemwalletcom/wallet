@@ -2,9 +2,11 @@ package com.gemwallet.android.data.services.gemstone.di
 
 import android.content.Context
 import com.gemwallet.android.application.PasswordStore
+import com.gemwallet.android.application.security.PasswordAuthRequests
 import com.gemwallet.android.data.services.gemstone.stores.DeviceAuthentication
 import com.gemwallet.android.data.services.gemstone.stores.GemstoneKeystorePassword
 import com.gemwallet.android.data.services.gemstone.stores.GemstoneWalletStore
+import com.gemwallet.android.data.services.gemstone.stores.PromptingKeystorePassword
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -101,10 +103,21 @@ object KeystoreModule {
 
     @Provides
     @Singleton
-    fun provideGemAuthService(apiClient: GemDeviceApiClient, keystore: GemKeystore, passwordStore: PasswordStore, deviceAuthentication: DeviceAuthentication, deviceKeyService: GemDeviceKeyService): GemAuthService = GemAuthService(
+    fun providePasswordAuthRequests(): PasswordAuthRequests = PasswordAuthRequests()
+
+    @Provides
+    @Singleton
+    fun provideGemAuthService(
+        apiClient: GemDeviceApiClient,
+        keystore: GemKeystore,
+        passwordStore: PasswordStore,
+        deviceAuthentication: DeviceAuthentication,
+        passwordAuthRequests: PasswordAuthRequests,
+        deviceKeyService: GemDeviceKeyService,
+    ): GemAuthService = GemAuthService(
         apiClient,
         keystore,
-        GemstoneKeystorePassword(passwordStore, deviceAuthentication),
+        PromptingKeystorePassword(GemstoneKeystorePassword(passwordStore, deviceAuthentication), passwordAuthRequests),
         deviceKeyService,
     )
 }

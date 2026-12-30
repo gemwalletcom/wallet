@@ -111,7 +111,7 @@ public extension ViewModelFactory {
         amount: Int? = nil,
     ) -> FiatSceneViewModel {
         FiatSceneViewModel(
-            service: GemFiatQuoteService(fiat: fiatService, balances: balanceService, session: walletSessionService, recentActivity: recentAssetsService, config: configService),
+            service: GemFiatQuoteService(fiat: fiatService, balances: balanceService, session: walletSessionService, recentActivity: recentAssetsService, config: configService, auth: authService),
             assetAddress: assetAddress,
             wallet: wallet,
             type: type,

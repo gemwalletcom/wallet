@@ -80,17 +80,17 @@ pub fn verify_device_signature(public_key_hex: &str, message: &str, signature: &
     let Ok(pk_bytes) = hex::decode(public_key_hex) else {
         return false;
     };
-    let Ok(pk_array): Result<[u8; 32], _> = pk_bytes.try_into() else {
+    verify_ed25519_signature(&pk_bytes, message.as_bytes(), signature)
+}
+
+pub(crate) fn verify_ed25519_signature(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
+    let Ok(verifying_key) = VerifyingKey::try_from(public_key) else {
         return false;
     };
-    let Ok(verifying_key) = VerifyingKey::from_bytes(&pk_array) else {
+    let Ok(signature) = Signature::from_slice(signature) else {
         return false;
     };
-    let Ok(sig_array): Result<[u8; 64], _> = signature.try_into() else {
-        return false;
-    };
-    let signature = Signature::from_bytes(&sig_array);
-    verifying_key.verify_strict(message.as_bytes(), &signature).is_ok()
+    verifying_key.verify_strict(message, &signature).is_ok()
 }
 
 #[cfg(test)]

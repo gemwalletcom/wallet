@@ -5,15 +5,14 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures::{SinkExt, StreamExt};
-use gem_auth::{AUTHORIZATION_HEADER, build_device_auth_header, create_auth_hash, device_public_key, sign_device_request};
-use primitives::hex::{self, encode_with_0x};
+use gem_auth::{AUTHORIZATION_HEADER, build_device_auth_header, device_public_key, sign_auth_message, sign_device_request};
+use primitives::hex;
 use primitives::testkit::signer_mock::{TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
 use primitives::{AddressChains, AuthMessage, AuthNonce, Chain, Device, PriceAlert, WalletId, WalletSubscription, WalletSubscriptionChains};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Method, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use signer::{SignatureScheme, Signer};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::{HeaderName, HeaderValue};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -253,21 +252,20 @@ impl Harness {
         serde_json::from_str(&text).unwrap_or_else(|error| panic!("auth nonce {text}: {error}"))
     }
 
-    async fn wallet_signed(&self, data: Value) -> Value {
+    async fn wallet_signed(&self, chain: Chain, data: Value) -> Value {
         let auth_nonce = self.auth_nonce().await;
         let message = AuthMessage {
-            chain: Chain::Ethereum,
+            chain,
             address: TEST_PRIVATE_KEY_ETHEREUM_ADDRESS.to_string(),
-            auth_nonce: auth_nonce.clone(),
+            auth_nonce: auth_nonce.nonce.clone(),
         };
-        let signature = Signer::sign_digest(SignatureScheme::Secp256k1, &create_auth_hash(&message).hash, &TEST_PRIVATE_KEY).unwrap();
         json!({
             "auth": {
                 "deviceId": self.device_id,
-                "chain": "ethereum",
+                "chain": chain,
                 "address": TEST_PRIVATE_KEY_ETHEREUM_ADDRESS,
                 "nonce": auth_nonce.nonce,
-                "signature": encode_with_0x(&signature),
+                "signature": sign_auth_message(&message, &TEST_PRIVATE_KEY).unwrap(),
             },
             "data": data,
         })
@@ -552,6 +550,8 @@ fn v1_cases(harness: &Harness) -> Vec<Case> {
             .wallet()
             .json(json!({"assets": [{"assetId": "bitcoin", "value": "100000000"}]}))
             .volatile(),
+        Case::new("v1_fiat_quote_url", Method::POST, "/v1/devices/fiat/quotes/url").wallet().json(json!({"quoteId": "unknown-quote"})),
+        Case::new("v1_fiat_quote_url_no_wallet", Method::POST, "/v1/devices/fiat/quotes/url").device().json(json!({"quoteId": "unknown-quote"})),
         Case::new("v1_portfolio_no_wallet", Method::POST, "/v1/devices/portfolio?period=day").device().json(json!({"assets": []})),
     ]
 }
@@ -607,11 +607,12 @@ async fn test_api_contract() {
     let registered = registered_device_cases(&harness);
     let (before_wallet, after_wallet): (Vec<Case>, Vec<Case>) = registered.into_iter().partition(|case| case.name != "v2_subscriptions_delete" && case.name != "v2_subscriptions_after_delete");
     run(&harness, before_wallet, &mut observed).await;
-    let referral = harness.wallet_signed(json!({"code": format!("c{}", &harness.device_id[..8])})).await;
-    let redeem = harness.wallet_signed(json!({"id": "unknown-option"})).await;
+    let referral = harness.wallet_signed(Chain::Ethereum, json!({"code": format!("c{}", &harness.device_id[..8])})).await;
+    let redeem = harness.wallet_signed(Chain::Ethereum, json!({"id": "unknown-option"})).await;
+    let other_chain = harness.wallet_signed(Chain::HyperCore, json!({"code": "x"})).await;
     let reused_nonce = referral.clone();
     let mismatch = {
-        let mut value = harness.wallet_signed(json!({"code": "x"})).await;
+        let mut value = harness.wallet_signed(Chain::Ethereum, json!({"code": "x"})).await;
         value["auth"]["deviceId"] = Value::String("0".repeat(64));
         value
     };
@@ -620,6 +621,7 @@ async fn test_api_contract() {
         vec![
             Case::new("v2_referral_create", Method::POST, "/v2/devices/rewards/referrals/create").device().json(referral).volatile(),
             Case::new("v2_referral_create_reused_nonce", Method::POST, "/v2/devices/rewards/referrals/create").device().json(reused_nonce),
+            Case::new("v2_referral_create_other_chain", Method::POST, "/v2/devices/rewards/referrals/create").device().json(other_chain),
             Case::new("v2_referral_device_mismatch", Method::POST, "/v2/devices/rewards/referrals/create").device().json(mismatch),
             Case::new("v2_referral_use_no_user_agent", Method::POST, "/v2/devices/rewards/referrals/use")
                 .device()

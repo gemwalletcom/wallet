@@ -20,6 +20,7 @@ let package = Package(
         .package(name: "Localization", path: "../Localization"),
         .package(name: "Components", path: "../Components"),
         .package(name: "Gemstone", path: "../Gemstone"),
+        .package(name: "GemstonePrimitives", path: "../GemstonePrimitives"),
         .package(name: "PrimitivesComponents", path: "../PrimitivesComponents"),
     ],
     targets: [
@@ -31,6 +32,7 @@ let package = Package(
                 "Localization",
                 "Components",
                 "Gemstone",
+                "GemstonePrimitives",
                 "PrimitivesComponents",
             ],
             path: "Sources",

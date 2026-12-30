@@ -10,7 +10,7 @@ use crate::services::error::GemServiceError;
 use std::sync::Arc;
 
 use primitives::currency::Currency;
-use primitives::{Asset, AssetId, FiatQuote, FiatQuoteType, FiatQuoteUrl, WalletId};
+use primitives::{Asset, AssetId, FiatQuote, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlRequest, WalletId};
 
 use crate::api::{GemApiError, GemDeviceApiClient};
 use crate::services::assets::GemAssetsService;
@@ -57,7 +57,7 @@ impl GemFiatService {
         self.assets.ensure_asset(asset_id).await
     }
 
-    pub async fn get_quote_url(&self, wallet_id: WalletId, quote_id: String) -> Result<FiatQuoteUrl, GemServiceError> {
-        Ok(self.api.client.get_fiat_quote_url(wallet_id.id(), quote_id).await.map_err(GemApiError::from)?)
+    pub async fn get_quote_url(&self, wallet_id: WalletId, quote_id: String, signature: Option<String>) -> Result<FiatQuoteUrl, GemServiceError> {
+        Ok(self.api.client.get_fiat_quote_url(wallet_id.id(), FiatQuoteUrlRequest { quote_id, signature }).await.map_err(GemApiError::from)?)
     }
 }

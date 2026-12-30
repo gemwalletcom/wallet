@@ -3,8 +3,8 @@ use primitives::{AddressName, AddressType, Chain, Contact, DateTime, PaymentRequ
 use primitives::{OptionStringExt, contact::ContactAddress};
 
 use super::model::{GemContactAddressField, GemContactAddressSession, GemContactAvatarChoice, GemContactScannedAddress, GemContactSession};
-use crate::address::validate_address;
 use crate::config::chain::is_memo_supported;
+use gem_address::validate_address;
 use std::collections::HashSet;
 
 pub fn new_session(contact: Option<Contact>, addresses: Vec<ContactAddress>, new_id: String) -> GemContactSession {

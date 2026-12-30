@@ -45,6 +45,13 @@ pub struct FiatQuotes {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct FiatQuoteUrlRequest {
+    pub quote_id: String,
+    pub signature: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FiatQuoteUrl {
     pub redirect_url: String,
     #[serde(skip_serializing)]

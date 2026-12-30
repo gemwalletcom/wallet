@@ -321,12 +321,13 @@ struct ServicesFactory {
             ),
         )
 
+        let authService = storages.keystore.authService(
+            api: deviceApiClient,
+            deviceKey: deviceKeyService,
+        )
         let rewardsService = Gemstone.GemRewardsService(
             api: deviceApiClient,
-            auth: storages.keystore.authService(
-                api: deviceApiClient,
-                deviceKey: deviceKeyService,
-            ),
+            auth: authService,
             balance: balanceService,
             session: walletSessionService,
             config: configService,
@@ -400,6 +401,7 @@ struct ServicesFactory {
             apiClient: apiClient,
             assetDiscoveryService: assetDiscoveryService,
             assetsService: assetsService,
+            authService: authService,
             avatarService: avatarService,
             bannerService: bannerService,
             balanceService: balanceService,

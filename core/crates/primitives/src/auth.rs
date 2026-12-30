@@ -13,7 +13,7 @@ pub struct AuthNonce {
 pub struct AuthMessage {
     pub chain: Chain,
     pub address: String,
-    pub auth_nonce: AuthNonce,
+    pub auth_nonce: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

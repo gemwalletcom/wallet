@@ -13,7 +13,6 @@ import struct Gemstone.GemRewardsSession
 import struct Gemstone.GemRewardsState
 import struct Gemstone.GemRewardsViewState
 import struct Gemstone.GemRewardsWallet
-import enum Gemstone.GemServiceError
 import struct Gemstone.GemWalletRow
 import func Gemstone.rewardsSession
 import GemstonePrimitives
@@ -192,10 +191,8 @@ public final class RewardsSceneViewModel: Sendable {
             let rewards = try await service.useReferralCode(walletId: walletId, code: code)
             session = session.onRewards(walletId: walletId, rewards: rewards)
             showActivatedToast()
-        } catch let error as GemServiceError {
-            showError(error.localizedDescription)
         } catch {
-            debugLog("rewards error: \(error)")
+            isPresentingAlert = AlertMessage(title: Localized.Errors.errorOccurred, error: error)
         }
     }
 
@@ -203,7 +200,7 @@ public final class RewardsSceneViewModel: Sendable {
         if redemption.canRedeem {
             showRedemptionAlert(for: redemption)
         } else {
-            showError(Localized.Rewards.insufficientPoints)
+            isPresentingAlert = AlertMessage(title: Localized.Errors.errorOccurred, message: Localized.Rewards.insufficientPoints)
         }
     }
 
@@ -228,22 +225,12 @@ public final class RewardsSceneViewModel: Sendable {
         do {
             _ = try await service.redeem(walletId: walletId, redemptionId: redemptionId)
             toastMessage = ToastMessage.success(Localized.Common.done)
-        } catch let error as GemServiceError {
-            showError(error.localizedDescription)
         } catch {
-            debugLog("rewards error: \(error)")
+            isPresentingAlert = AlertMessage(title: Localized.Errors.errorOccurred, error: error)
         }
     }
 
     private func showActivatedToast() {
         toastMessage = ToastMessage.success(Localized.Common.done)
-    }
-
-    func showError(_ message: String) {
-        isPresentingAlert = AlertMessage(
-            title: Localized.Errors.errorOccurred,
-            message: message,
-            actions: [.cancel(title: Localized.Common.done)],
-        )
     }
 }

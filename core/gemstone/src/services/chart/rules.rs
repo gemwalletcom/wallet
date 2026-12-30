@@ -8,7 +8,6 @@ use super::model::{GemChartBounds, GemChartData, GemChartDateStyle, GemChartHead
 use super::points::reduced_points;
 use super::zoom::GemChartZoom;
 use super::{GemChart, GemChartCurrent};
-use crate::address::validate_address;
 use crate::config::social::social_links;
 use crate::formatted_number::GemFormattedNumber;
 use crate::models::copy::{GemCopy, GemCopyKind, address_copy};
@@ -17,6 +16,7 @@ use crate::percentage::GemPercentageStyle;
 use crate::precision::GemCurrencyStyle;
 use crate::services::price::rules::has_price;
 use crate::services::price_alert::rules::displayed_price_alert_ids;
+use gem_address::validate_address;
 use number_formatter::ValueStyle;
 
 pub fn date_style(period: ChartPeriod) -> GemChartDateStyle {

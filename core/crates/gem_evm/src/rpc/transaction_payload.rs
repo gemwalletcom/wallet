@@ -95,7 +95,7 @@ impl TransactionPayload {
                 Some(approval) => Self::Erc20Approve(approval),
                 None => Self::SmartContractCall,
             },
-            input if input.starts_with(FUNCTION_ERC20_TRANSFER) => match Self::erc20_transfer_events(transaction_receipt).next() {
+            input if input.starts_with(FUNCTION_ERC20_TRANSFER) => match Self::erc20_transfer(transaction_receipt, from, to) {
                 Some(transfer) => Self::Erc20Transfer(transfer),
                 None => Self::SmartContractCall,
             },
@@ -138,6 +138,12 @@ impl TransactionPayload {
 
     pub(super) fn erc20_transfer_events(transaction_receipt: &TransactionReceipt) -> impl Iterator<Item = Erc20TransferPayload> + '_ {
         transaction_receipt.logs.iter().filter_map(Erc20TransferPayload::from_log)
+    }
+
+    fn erc20_transfer(transaction_receipt: &TransactionReceipt, sender: &str, contract: &str) -> Option<Erc20TransferPayload> {
+        Self::erc20_transfer_events(transaction_receipt)
+            .find(|transfer| transfer.from == sender && transfer.contract_address == contract)
+            .or_else(|| Self::single_erc20_transfer(transaction_receipt, sender, contract))
     }
 
     fn single_erc20_transfer(transaction_receipt: &TransactionReceipt, transaction_from: &str, transaction_to: &str) -> Option<Erc20TransferPayload> {

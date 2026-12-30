@@ -1,0 +1,26 @@
+[package]
+name = "gem_address"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+chain_primitives = { path = "../chain_primitives" }
+gem_algorand = { path = "../gem_algorand" }
+gem_aptos = { path = "../gem_aptos" }
+gem_bitcoin = { path = "../gem_bitcoin", features = ["signer"] }
+gem_cardano = { path = "../gem_cardano", features = ["signer"] }
+gem_cosmos = { path = "../gem_cosmos" }
+gem_evm = { path = "../gem_evm" }
+gem_near = { path = "../gem_near" }
+gem_polkadot = { path = "../gem_polkadot" }
+gem_solana = { path = "../gem_solana" }
+gem_stellar = { path = "../gem_stellar", features = ["signer"] }
+gem_sui = { path = "../gem_sui" }
+gem_ton = { path = "../gem_ton" }
+gem_tron = { path = "../gem_tron" }
+gem_xrp = { path = "../gem_xrp" }
+primitives = { path = "../primitives" }
+
+[dev-dependencies]
+gem_derivation = { path = "../gem_derivation" }
+strum = { workspace = true }
