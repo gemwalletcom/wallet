@@ -2,25 +2,21 @@ use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::sync::Arc;
 
-use config_keys::ConfigKey;
 use primitives::{AddressName, AddressType, Asset, AssetId, ChainAddress, VerificationStatus};
 
 use super::repository::Repository;
-use crate::ConfigCacher;
 
 #[derive(Clone)]
 pub struct AddressNamesClient {
     repository: Arc<dyn Repository>,
-    config: Arc<ConfigCacher>,
 }
 
 impl AddressNamesClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>) -> Self {
-        Self { repository, config }
+    pub(crate) fn new(repository: Arc<dyn Repository>) -> Self {
+        Self { repository }
     }
 
     pub async fn get_address_names(&self, requests: Vec<ChainAddress>) -> Result<Vec<AddressName>, Box<dyn Error + Send + Sync>> {
-        self.config.check_limit(ConfigKey::AddressNamesRequestLimit, requests.len()).await?;
         let requests: Vec<ChainAddress> = requests.into_iter().filter(|request| !request.address.is_empty()).collect();
         if requests.is_empty() {
             return Ok(vec![]);

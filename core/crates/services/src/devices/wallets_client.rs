@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::sync::Arc;
 
-use config_keys::ConfigKey;
 use gem_address::{is_derived_address, parse_address, validate_address};
 use primitives::{AddressChains, Chain, RequestError, WalletId, WalletSource, WalletSubscription, WalletSubscriptionChains, WalletType};
 use storage::WalletRecord;
@@ -10,18 +9,21 @@ use streamer::{ChainAddressPayload, StreamProducerQueue};
 
 use super::admin_device::AdminWalletOverview;
 use super::repository::Repository;
-use crate::ConfigCacher;
 
 #[derive(Clone)]
 pub struct WalletsClient {
     repository: Arc<dyn Repository>,
     stream_producer: Arc<dyn StreamProducerQueue>,
-    config: Arc<ConfigCacher>,
+    subscriptions_limit: usize,
 }
 
 impl WalletsClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, config: Arc<ConfigCacher>) -> Self {
-        Self { repository, stream_producer, config }
+    pub(crate) fn new(repository: Arc<dyn Repository>, stream_producer: Arc<dyn StreamProducerQueue>, subscriptions_limit: usize) -> Self {
+        Self {
+            repository,
+            stream_producer,
+            subscriptions_limit,
+        }
     }
 
     pub async fn get_subscriptions(&self, device_row_id: i32) -> Result<Vec<WalletSubscriptionChains>, Box<dyn Error + Send + Sync>> {
@@ -78,7 +80,9 @@ impl WalletsClient {
             return Ok(0);
         }
         let count: usize = wallet_subscriptions.iter().map(|x| x.chain_addresses().len()).sum();
-        self.config.check_limit(ConfigKey::DeviceSubscriptionsLimit, count).await?;
+        if count > self.subscriptions_limit {
+            return Err(RequestError::LimitReached.into());
+        }
         let wallet_subscriptions = valid_subscriptions(wallet_subscriptions)?;
 
         let payload: Vec<ChainAddressPayload> = wallet_subscriptions

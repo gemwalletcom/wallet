@@ -128,7 +128,7 @@ impl Services {
     }
 
     pub fn price_alerts(&self) -> PriceAlertClient {
-        PriceAlertClient::new(self.prices_repository(), self.config())
+        PriceAlertClient::new(self.prices_repository())
     }
 
     pub(crate) fn prices_repository(&self) -> Arc<dyn Repository> {

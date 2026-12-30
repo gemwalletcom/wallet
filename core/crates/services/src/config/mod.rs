@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use cacher::CacheRetentionConfig;
 use config_keys::{CacheRetentionKey, ConfigKey, ConfigParamKey, RateLimit, RateLimitKey, RateLimitWindow};
-use primitives::{DateTime, Platform, RequestError};
+use primitives::{DateTime, Platform};
 use pusher::PushPlatformConfig;
 use serde::de::DeserializeOwned;
 use storage::DatabaseError;
@@ -76,13 +76,6 @@ impl ConfigCacher {
 
     pub async fn get_usize(&self, key: ConfigKey) -> Result<usize, DatabaseError> {
         Ok(self.get(key).await?.parse()?)
-    }
-
-    pub async fn check_limit(&self, key: ConfigKey, count: usize) -> Result<(), Box<dyn Error + Send + Sync>> {
-        if count > self.get_usize(key).await? {
-            return Err(RequestError::LimitReached.into());
-        }
-        Ok(())
     }
 
     pub async fn get_f64(&self, key: ConfigKey) -> Result<f64, DatabaseError> {
@@ -255,15 +248,6 @@ mod tests {
         let config = config(MemoryConfigRepository::new().with_value(ConfigKey::ReferralVerifiedMultiplier.as_ref(), "two"));
 
         assert!(config.get_i64(ConfigKey::ReferralVerifiedMultiplier).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn test_check_limit() {
-        let config = config(MemoryConfigRepository::new().with_value(ConfigKey::AssetsRequestLimit.as_ref(), "2"));
-
-        config.check_limit(ConfigKey::AssetsRequestLimit, 2).await.unwrap();
-        let error = config.check_limit(ConfigKey::AssetsRequestLimit, 3).await.unwrap_err();
-        assert_eq!(error.downcast_ref::<RequestError>(), Some(&RequestError::LimitReached));
     }
 
     #[tokio::test]

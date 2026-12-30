@@ -121,7 +121,6 @@ impl PriceClient {
     }
 
     pub async fn get_asset_prices(&self, currency: Currency, asset_ids: Vec<AssetId>) -> Result<AssetPrices, Box<dyn Error + Send + Sync>> {
-        self.config.check_limit(ConfigKey::PricesRequestLimit, asset_ids.len()).await?;
         let rate = self.get_fiat_rate(&currency).await?.rate;
         let prices = self.get_cache_prices(asset_ids).await?.into_iter().map(|x| x.as_asset_price_primitive_with_rate(rate)).collect();
 

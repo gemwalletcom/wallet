@@ -49,7 +49,7 @@ impl Services {
     }
 
     pub fn address_names(&self) -> AddressNamesClient {
-        AddressNamesClient::new(self.transactions_repository(), self.config())
+        AddressNamesClient::new(self.transactions_repository())
     }
 
     pub fn address_details(&self, user_agent: &str) -> AddressDetailsClient {
