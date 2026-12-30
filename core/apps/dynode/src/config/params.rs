@@ -37,6 +37,21 @@ impl ParamsPattern {
     }
 }
 
+pub fn check_required_fields(names: &[String], params: &Value) -> Result<(), Mismatch> {
+    let root = At::Root("params");
+    let first = At::Index(&root, 0);
+    names.iter().try_for_each(|name| {
+        let has_value = params.get(0).and_then(|param| param.get(name)).is_some_and(|value| match value {
+            Value::Null => false,
+            Value::String(text) => !text.is_empty(),
+            Value::Array(values) => !values.is_empty(),
+            Value::Object(fields) => !fields.is_empty(),
+            Value::Bool(_) | Value::Number(_) => true,
+        });
+        expect(has_value, At::Key(&first, name), || Expected::OneValue)
+    })
+}
+
 pub fn check_required(names: &[String], query: Option<&str>) -> Result<(), Mismatch> {
     let query_root = At::Root("query");
     names.iter().try_for_each(|name| {

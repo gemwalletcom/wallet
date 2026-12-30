@@ -47,7 +47,7 @@ curl http://localhost:3000/api/fastnear_transfers/
 
 A chain type's `allowlist` lists what its chains forward; any other request is refused with 403, and a type with no rules forwards everything. A rule is a JSON-RPC `call` or an HTTP `path` and `method`; a path ending in `/**` matches everything under it. A rule's `params` limit a call's params, or a path's query and JSON body: `*` matches any value, an array matches by position and may be sent shorter, and an object allows only its keys.
 
-A path rule's `required` names the query parameters a request must send, each once and not empty. Use it on a path that answers with everyone's data when they are left out; a path called in two ways takes one rule for each.
+A path rule's `required` names the query parameters a request must send, each once and not empty. Use it on a path that answers with everyone's data when they are left out; a path called in two ways takes one rule for each. A call rule's `required` names the fields its first param must send, none of them empty, for a call such as `eth_getLogs` that searches every contract when `address` is left out (`test_rpc_required_fields_must_be_sent`).
 
 `"{name}"` in `params`, or as one path segment, must match the format `name`. A chain type's `formats` defines them, and `chains.<chain>.formats` replaces one by name for that chain. A format is one variant or a list of them; a value matches a variant when it starts with one of its `prefix`, the rest uses only its `chars` (`hex`, `base58` or `bech32`), and its whole length, prefix included, is its `length` (`42` or `42-62`). A name with no format for the chain matches nothing.
 

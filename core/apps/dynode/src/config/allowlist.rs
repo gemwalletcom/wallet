@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use super::format::Formats;
-use super::params::ParamsPattern;
+use super::params::{ParamsPattern, check_required_fields};
 use super::path::{PathRule, split_query};
 use super::refusal::Refusal;
 use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, RequestType};
@@ -39,6 +39,8 @@ pub(super) enum AllowlistRule {
         call: String,
         #[serde(default)]
         params: Option<ParamsPattern>,
+        #[serde(default)]
+        required: Vec<String>,
     },
     Path(PathRule),
 }
@@ -56,10 +58,12 @@ impl AllowlistRule {
 
     pub(super) fn check_rpc(&self, rpc_call: &JsonRpcCall, formats: &Formats) -> Option<Result<(), Refusal>> {
         match self {
-            Self::Rpc { call, params } if *call == rpc_call.method => Some(
+            Self::Rpc { call, params, required } if *call == rpc_call.method => Some(
                 params
                     .as_ref()
-                    .map_or(Ok(()), |params| params.check(&rpc_call.params, formats).map_err(|mismatch| Refusal::Params(rpc_call.method.clone(), mismatch))),
+                    .map_or(Ok(()), |params| params.check(&rpc_call.params, formats))
+                    .and_then(|()| check_required_fields(required, &rpc_call.params))
+                    .map_err(|mismatch| Refusal::Params(rpc_call.method.clone(), mismatch)),
             ),
             Self::Rpc { .. } | Self::Path(_) => None,
         }
@@ -149,6 +153,27 @@ mod tests {
             route(&config, &request(json!([{"ledger_index": 100, "transactions": true, "expand": true}]))).unwrap_err().to_string(),
             "ledger params[0].ledger_index is not validated"
         );
+    }
+
+    #[test]
+    fn test_rpc_required_fields_must_be_sent() {
+        let config: AllowlistConfig = serde_json::from_value(json!([{
+            "call": "eth_getLogs",
+            "params": [{ "address": "0xpool", "topics": ["0xrefund"], "fromBlock": "*", "toBlock": "*" }],
+            "required": ["address", "topics"]
+        }]))
+        .unwrap();
+        let refusal = |params: serde_json::Value| {
+            let body = json!({"jsonrpc": "2.0", "method": "eth_getLogs", "params": params, "id": 1}).to_string();
+            route(&config, &RequestType::from_request("POST", "/".to_string(), Bytes::from(body))).err().map(|refusal| refusal.to_string())
+        };
+
+        assert_eq!(refusal(json!([{"address": "0xpool", "topics": ["0xrefund"], "fromBlock": "0x1"}])), None);
+        assert_eq!(refusal(json!([{"address": "0xother", "topics": ["0xrefund"]}])).as_deref(), Some("eth_getLogs params[0].address is not 0xpool"));
+        for params in [json!(null), json!([]), json!([{}]), json!([{"topics": ["0xrefund"]}]), json!({"address": "0xpool", "topics": ["0xrefund"]})] {
+            assert!(refusal(params.clone()).is_some(), "{params} would search every contract");
+        }
+        assert_eq!(refusal(json!([{"address": "0xpool", "topics": []}])).as_deref(), Some("eth_getLogs params[0].topics must have one value"));
     }
 
     #[test]
