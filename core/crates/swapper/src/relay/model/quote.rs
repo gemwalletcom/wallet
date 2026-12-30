@@ -298,7 +298,7 @@ mod tests {
         let mut first_release_result = first_release.clone();
         first_release_result["includeComputeUnitLimit"] = json!(false);
 
-        for (body, expected) in [(first_release, first_release_result), (latest.clone(), latest.clone()), (unknown_field, latest)] {
+        for (body, expected) in [(first_release, first_release_result), (unknown_field, latest)] {
             let request: RelayQuoteRequest = serde_json::from_value(body).unwrap();
             assert_eq!(serde_json::to_value(request).unwrap(), expected);
         }

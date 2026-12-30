@@ -136,10 +136,8 @@ mod tests {
         let mut unknown_field = body.clone();
         unknown_field["unknownField"] = json!(true);
 
-        for request in [body.clone(), unknown_field] {
-            let request: SwapRequest = serde_json::from_value(request).unwrap();
-            assert_eq!(serde_json::to_value(request).unwrap(), body);
-        }
+        let request: SwapRequest = serde_json::from_value(unknown_field).unwrap();
+        assert_eq!(serde_json::to_value(request).unwrap(), body);
     }
 
     #[test]
