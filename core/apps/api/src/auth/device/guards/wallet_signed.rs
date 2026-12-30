@@ -33,11 +33,12 @@ where
         let auth_nonce = Arc::<AuthClient>::from_ref(state)
             .consume_auth_nonce(&body.auth.device_id, &body.auth.nonce)
             .await
-            .map_err(|_| ApiError::unauthorized("Invalid nonce"))?;
+            .map_err(|_| ApiError::unauthorized("Invalid nonce"))?
+            .nonce;
         let auth_message = AuthMessage {
             chain: body.auth.chain,
             address: body.auth.address.clone(),
-            auth_nonce: auth_nonce.nonce,
+            auth_nonce,
         };
         if auth_message.chain.chain_type() != ChainType::Ethereum || !verify_auth_signature(&auth_message, &body.auth.signature) {
             return Err(ApiError::unauthorized("Invalid signature"));
