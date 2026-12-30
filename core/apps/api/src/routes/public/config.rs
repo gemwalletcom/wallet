@@ -44,7 +44,7 @@ mod tests {
         let (mut parts, _) = Request::builder().uri("/v1/config?store=invalid").body(()).unwrap().into_parts();
         assert_eq!(
             Query::<ConfigQuery>::from_request_parts(&mut parts, &()).await.err(),
-            Some(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "store: Invalid platform store: invalid"))
+            Some(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "store: Invalid platform store"))
         );
     }
 }

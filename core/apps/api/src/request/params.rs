@@ -18,7 +18,7 @@ macro_rules! string_param {
 
             fn from_str(value: &str) -> Result<Self, Self::Err> {
                 let parse: fn(&str) -> Option<$inner> = $parse;
-                parse(value).map(Self).ok_or_else(|| format!(concat!("Invalid ", $label, ": {}"), value))
+                parse(value).map(Self).ok_or_else(|| concat!("Invalid ", $label).to_string())
             }
         }
 
@@ -127,7 +127,7 @@ mod tests {
         assert_eq!(parse("limit=200").unwrap().limit.0, MAX_QUERY_LIMIT);
         assert!(parse("currency=BAD").is_err());
         assert!(parse("limit=invalid").is_err());
-        assert!("a".repeat(129).parse::<SearchQueryParam>().is_err());
+        assert_eq!("a".repeat(129).parse::<SearchQueryParam>().err().unwrap(), "Invalid query length");
     }
 
     #[test]

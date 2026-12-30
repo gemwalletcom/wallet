@@ -23,6 +23,8 @@ use crate::state::AppState;
 
 const WEBHOOK_PATH_PREFIX: &str = "/v1/webhooks/";
 const WEBHOOK_SECRET_SEGMENT: usize = 5;
+const SEARCH_QUERY_PARAM: &str = "query";
+const REDACTED: &str = "[redacted]";
 
 pub fn router(state: AppState, request: &ServerRequest, http_metrics: &HttpMetrics) -> Router {
     let routes = Router::new()
@@ -118,16 +120,27 @@ fn redacted_uri(path: &str, query: Option<&str>) -> String {
     let path = if path.starts_with(WEBHOOK_PATH_PREFIX) && path.trim_end_matches('/').matches('/').count() >= WEBHOOK_SECRET_SEGMENT {
         let mut segments: Vec<&str> = path.split('/').collect();
         if let Some(secret) = segments.get_mut(WEBHOOK_SECRET_SEGMENT) {
-            *secret = "[redacted]";
+            *secret = REDACTED;
         }
         segments.join("/")
     } else {
         path.to_string()
     };
     match query {
-        Some(query) => format!("{path}?{query}"),
+        Some(query) => format!("{path}?{}", redacted_query(query)),
         None => path,
     }
+}
+
+fn redacted_query(query: &str) -> String {
+    query
+        .split('&')
+        .map(|pair| match pair.split_once('=') {
+            Some((SEARCH_QUERY_PARAM, _)) => format!("{SEARCH_QUERY_PARAM}={REDACTED}"),
+            _ => pair.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 #[cfg(test)]
@@ -144,6 +157,7 @@ mod tests {
         assert_eq!(redacted_uri("/v1/webhooks/fiat/moonpay/s3cret", None), "/v1/webhooks/fiat/moonpay/[redacted]");
         assert_eq!(redacted_uri("/v1/webhooks/fiat/moonpay", Some("a=1")), "/v1/webhooks/fiat/moonpay?a=1");
         assert_eq!(redacted_uri("/v1/assets/ethereum", Some("currency=USD")), "/v1/assets/ethereum?currency=USD");
+        assert_eq!(redacted_uri("/v1/search", Some("query=wc%3Atopic&chains=ethereum&limit=10")), "/v1/search?query=[redacted]&chains=ethereum&limit=10");
     }
 
     #[test]
