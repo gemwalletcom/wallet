@@ -33,6 +33,10 @@ impl TronContractType {
         self as u64
     }
 
+    pub(crate) fn is_transaction_supported(self) -> bool {
+        !matches!(self, Self::TransferAsset | Self::DelegateResource | Self::UnDelegateResource)
+    }
+
     pub(crate) fn type_url(self) -> String {
         format!("{TYPE_URL_PREFIX}{self}")
     }

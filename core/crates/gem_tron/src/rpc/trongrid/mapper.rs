@@ -43,7 +43,7 @@ impl TronGridMapper {
     }
 
     pub fn map_transaction_requests(transactions: Vec<TronGridTransaction>, trc20_transactions: Vec<TronGridTransaction>, limit: usize) -> Vec<TransactionIdRequest> {
-        let mut transactions = transactions.into_iter().chain(trc20_transactions).collect::<Vec<_>>();
+        let mut transactions = transactions.into_iter().chain(trc20_transactions).filter(TronGridTransaction::is_supported).collect::<Vec<_>>();
         transactions.sort_unstable_by(|left, right| right.block_timestamp.cmp(&left.block_timestamp).then_with(|| left.transaction_id.cmp(&right.transaction_id)));
 
         let mut transaction_ids = HashSet::new();
@@ -113,6 +113,8 @@ fn transfer_change(address: &str, from: Option<&str>, to: Option<&str>, value: B
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -123,5 +125,25 @@ mod tests {
         let requests = TronGridMapper::map_transaction_requests(transactions, trc20_transactions, 4);
 
         assert_eq!(requests.iter().map(|request| request.hash.as_str()).collect::<Vec<_>>(), vec!["incoming-token", "native", "duplicate", "older-token"]);
+    }
+
+    #[test]
+    fn test_map_transaction_requests_skips_unsupported_contracts() {
+        let transactions = [
+            ("transfer", "TransferContract"),
+            ("delegate", "DelegateResourceContract"),
+            ("asset", "TransferAssetContract"),
+            ("permission", "AccountPermissionUpdateContract"),
+        ]
+        .into_iter()
+        .map(|(id, contract_type)| {
+            let contract = json!({ "type": contract_type, "parameter": { "type_url": "", "value": {} } });
+            serde_json::from_value(json!({ "txID": id, "block_timestamp": 1, "raw_data": { "contract": [contract] } })).unwrap()
+        })
+        .collect();
+
+        let requests = TronGridMapper::map_transaction_requests(transactions, vec![], 1);
+
+        assert_eq!(requests.iter().map(|request| request.hash.as_str()).collect::<Vec<_>>(), vec!["transfer"]);
     }
 }

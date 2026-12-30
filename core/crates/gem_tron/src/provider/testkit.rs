@@ -113,6 +113,7 @@ impl TronGridTransaction {
         Self {
             transaction_id: transaction_id.to_string(),
             block_timestamp,
+            raw_data: None,
         }
     }
 }

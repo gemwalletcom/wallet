@@ -5,7 +5,7 @@ use primitives::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::address::serializer::deserialize as tron_address_deserialize;
-use crate::models::{TransactionData, TronFrozen, TronUnfrozen};
+use crate::models::{TransactionData, TronContractType, TronFrozen, TronUnfrozen};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Data<T> {
@@ -31,11 +31,20 @@ pub struct TronGridAccount {
     pub trc20: Vec<HashMap<String, String>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct TronGridTransaction {
     #[serde(alias = "txID")]
     pub transaction_id: String,
     pub block_timestamp: u64,
+    pub raw_data: Option<TransactionData>,
+}
+
+impl TronGridTransaction {
+    pub(super) fn is_supported(&self) -> bool {
+        self.raw_data
+            .as_ref()
+            .is_none_or(|data| data.contract.first().and_then(|contract| contract.contract_type).is_some_and(TronContractType::is_transaction_supported))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
