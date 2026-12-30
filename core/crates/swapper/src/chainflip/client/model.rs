@@ -215,7 +215,7 @@ pub fn map_swap_result(response: &SwapTxResponse) -> SwapResult {
         metadata: response.swap_metadata(&status),
         eta_in_seconds: response.eta_in_seconds(),
         reason: map_failure_reason(response.refund(), response.deposit_failure()),
-        status,
+        ..SwapResult::from(status)
     }
 }
 

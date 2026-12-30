@@ -1,10 +1,10 @@
 use num_bigint::BigInt;
-use primitives::{Chain, TransactionAssetValue, swap::SwapStatus};
+use primitives::{Chain, TransactionAssetValue, TransactionId, swap::SwapStatus};
 use serde::{Deserialize, Serialize};
 use serde_serializers::deserialize_bigint_from_str;
 
 use super::{
-    SIGNING_PERIOD_BLOCKS, THORCHAIN_BLOCK_SECONDS, TOKEN_SIGNING_PERIOD_BLOCKS,
+    THORCHAIN_BLOCK_SECONDS,
     asset::THORChainAsset,
     chain::ChainName,
     constants::{REFUND_MEMO_PREFIX, THORCHAIN_INBOUND_ADDRESS, ZERO_HASH},
@@ -52,14 +52,6 @@ pub struct PlannedOutTx {
 impl PlannedOutTx {
     fn external_chain(&self) -> Option<ChainName> {
         ChainName::from_symbol(&self.chain).filter(|name| name.chain() != Chain::Thorchain)
-    }
-
-    fn signing_period_blocks(&self, chain: ChainName) -> u32 {
-        if chain.is_evm_chain() && THORChainAsset::from_name(&self.coin.asset).is_some_and(|asset| asset.is_token()) {
-            TOKEN_SIGNING_PERIOD_BLOCKS
-        } else {
-            SIGNING_PERIOD_BLOCKS
-        }
     }
 }
 
@@ -163,11 +155,21 @@ impl TransactionStatus {
     }
 
     pub fn destination_coin(&self) -> Option<&TransactionCoin> {
-        self.payouts()
-            .find(|transaction| transaction.id != ZERO_HASH && !transaction.id.is_empty())
+        self.sent_payout()
             .and_then(TransactionStatusOutTx::coin)
             .or_else(|| self.planned_out_txs.iter().flatten().find(|transaction| !transaction.refund).map(|transaction| &transaction.coin))
             .or_else(|| self.payouts().find_map(TransactionStatusOutTx::coin))
+    }
+
+    pub fn payout_transaction_id(&self) -> Option<TransactionId> {
+        let payout = self.sent_payout()?;
+        let name = ChainName::from_symbol(&payout.chain)?;
+        let hash = if name.is_evm_chain() { format!("0x{}", payout.id) } else { payout.id.clone() };
+        Some(TransactionId::new(name.chain(), hash))
+    }
+
+    fn sent_payout(&self) -> Option<&TransactionStatusOutTx> {
+        self.payouts().find(|transaction| transaction.id != ZERO_HASH && !transaction.id.is_empty())
     }
 
     pub fn payouts(&self) -> impl Iterator<Item = &TransactionStatusOutTx> {
@@ -192,17 +194,9 @@ impl TransactionStatus {
 
     fn payout_seconds(&self) -> Option<u32> {
         let stage = self.stages.outbound_signed.as_ref().filter(|stage| !stage.completed)?;
-        let (payout, chain) = self.planned_out_txs.iter().flatten().filter_map(|tx| Some((tx, tx.external_chain()?))).min_by_key(|(tx, _)| tx.refund)?;
-        let allowance = quote_mapper::outbound_seconds(chain.chain());
-        let Some(blocks) = stage.blocks_since_scheduled else {
-            return Some(allowance);
-        };
-        let period = payout.signing_period_blocks(chain);
-        let assigned_blocks = blocks % period;
-        allowance
-            .checked_sub(assigned_blocks.saturating_mul(THORCHAIN_BLOCK_SECONDS))
-            .filter(|seconds| *seconds > 0)
-            .or_else(|| (period - assigned_blocks).checked_mul(THORCHAIN_BLOCK_SECONDS)?.checked_add(allowance))
+        let (_, chain) = self.planned_out_txs.iter().flatten().filter_map(|tx| Some((tx.refund, tx.external_chain()?))).min_by_key(|(refund, _)| *refund)?;
+        let waited_seconds = stage.blocks_since_scheduled.unwrap_or_default().saturating_mul(THORCHAIN_BLOCK_SECONDS);
+        quote_mapper::outbound_seconds(chain.chain()).checked_sub(waited_seconds)
     }
 
     fn is_refunded(&self) -> bool {
@@ -472,19 +466,12 @@ mod tests {
 
         let mut status: TransactionStatus = serde_json::from_str(include_str!("testdata/tx_status_btc_to_eth_usdc_outbound_late.json")).unwrap();
         assert_eq!(status.swap_status(), SwapStatus::Pending);
-        assert_eq!(status.eta_in_seconds(), Some(1380));
+        assert_eq!(status.eta_in_seconds(), None, "a late payout has no time left");
 
-        for (blocks_since_scheduled, eta) in [(None, 72), (Some(0), 72), (Some(5), 42), (Some(12), 5400), (Some(400), 3072), (Some(905), 42)] {
+        for (blocks_since_scheduled, eta) in [(None, Some(72)), (Some(0), Some(72)), (Some(5), Some(42)), (Some(12), None), (Some(300), None), (Some(905), None), (Some(u32::MAX), None)] {
             status.stages.outbound_signed = Some(OutboundSignedStage { completed: false, blocks_since_scheduled });
-            assert_eq!(status.eta_in_seconds(), Some(eta), "{blocks_since_scheduled:?}");
+            assert_eq!(status.eta_in_seconds(), eta, "{blocks_since_scheduled:?}");
         }
-
-        status.stages.outbound_signed = Some(OutboundSignedStage {
-            completed: false,
-            blocks_since_scheduled: Some(400),
-        });
-        status.planned_out_txs.as_mut().unwrap()[0].coin.asset = "ETH.ETH".to_string();
-        assert_eq!(status.eta_in_seconds(), Some(1272));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use super::SwapStatus;
-use crate::{Chain, Transaction, TransactionState, TransactionSwapMetadata};
+use crate::{Chain, Transaction, TransactionId, TransactionState, TransactionSwapMetadata};
 use serde::{Deserialize, Serialize};
 use strum::Display;
 
@@ -10,6 +10,7 @@ pub struct SwapResult {
     pub metadata: Option<TransactionSwapMetadata>,
     pub eta_in_seconds: Option<u32>,
     pub reason: Option<SwapFailureReason>,
+    pub payout_transaction_id: Option<TransactionId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Display, Serialize, Deserialize)]
@@ -59,6 +60,7 @@ impl From<SwapStatus> for SwapResult {
             metadata: None,
             eta_in_seconds: None,
             reason: None,
+            payout_transaction_id: None,
         }
     }
 }
