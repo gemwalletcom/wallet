@@ -67,10 +67,10 @@ On-chain providers swap a fixed amount at the exact slippage; only OKX DEX takes
 | [Mayan](../../core/crates/swapper/src/mayan/provider.rs) | Fixed | Auto | ✅ | ✅ | Swift: asset paid, or the one the order held; MCTP: USDC on the destination network | 🏗️ (Fast MCTP reports less than arrives; a canceled Swift order reports no refund) |
 | [Chainflip](../../core/crates/swapper/src/chainflip/provider.rs) | Fixed | Exact | ✅ | ✅ | Asset paid less fees; whole, or a part beside the payout | ✅ (a rejected deposit only when Chainflip reports its minimum price; refund shows as a separate transfer) |
 | [Swaps.xyz](../../core/crates/swapper/src/swaps_xyz/provider.rs) | Fixed | Exact | ✅ | ✅ (quoted address) | Not reported | 🏗️ (only the transaction is reported; swap pair missing too; refund shows as a separate transfer) |
-| [Bridgers](../../core/crates/swapper/src/bridgers/provider.rs) | Fixed | Exact | ✅ (sender records) | ✅ (router allowlist) | Asset paid | 🏗️ |
+| [Bridgers](../../core/crates/swapper/src/bridgers/provider.rs) | Fixed | Exact | ✅ (sender records) | ✅ (router allowlist) | Asset paid less the network fee | ✅ |
 | [Hyperliquid](../../core/crates/swapper/src/hyperliquid/provider/bridge.rs) | Flexible | Exact | ➖ (assumed complete) | ➖ | ➖ | ➖ |
 
-<sub>Sources: [provider modes and slippage](../../core/crates/swapper/src/models.rs), [amount-mode implementations](../../core/crates/swapper/src), and [active provider registry](../../core/crates/swapper/src/swapper.rs). Refunds reviewed 2026-12-28 against live refunds; none was found for Bridgers, read from a test response, or Swaps.xyz, read from its documentation.</sub>
+<sub>Sources: [provider modes and slippage](../../core/crates/swapper/src/models.rs), [amount-mode implementations](../../core/crates/swapper/src), and [active provider registry](../../core/crates/swapper/src/swapper.rs). Refunds reviewed 2026-12-29 against live refunds; none was found for Swaps.xyz, read from its documentation.</sub>
 
 On-chain swaps use normal transaction tracking; cross-chain providers may also track route completion.
 

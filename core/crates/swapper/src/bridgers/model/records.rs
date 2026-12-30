@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use num_bigint::BigUint;
+use number_formatter::BigNumberFormatter;
 use primitives::{
     AssetId, TransactionAssetValue, TransactionSwapMetadata,
     swap::{SwapFailureReason, SwapStatus},
@@ -43,7 +44,9 @@ pub struct Record {
     pub to_token_address: String,
     pub from_amount: String,
     pub to_amount: String,
+    pub from_decimals: Option<String>,
     pub source: Option<String>,
+    pub refund_coin_amt: Option<String>,
     pub refund_reason: Option<String>,
 }
 
@@ -58,7 +61,18 @@ impl Record {
         let to_asset = get_asset_id(&self.to_chain, &self.to_token_address)?;
         let to_value = BigUint::from_str(&self.to_amount).ok()?;
         let referral_fee = self.referral_fee(&from_asset, &from_value);
-        Some(TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Bridgers).with_referral_fee(referral_fee))
+        let refund = self.refund(&from_asset);
+        Some(
+            TransactionSwapMetadata::new(from_asset, from_value, to_asset, to_value, SwapperProvider::Bridgers)
+                .with_referral_fee(referral_fee)
+                .with_refund(refund),
+        )
+    }
+
+    fn refund(&self, from_asset: &AssetId) -> Option<TransactionAssetValue> {
+        let decimals = self.from_decimals.as_ref()?.parse().ok()?;
+        let value = BigNumberFormatter::value_from_amount_biguint(self.refund_coin_amt.as_ref()?, decimals).ok()?;
+        Some(TransactionAssetValue::new(from_asset.clone(), value))
     }
 
     fn referral_fee(&self, from_asset: &AssetId, from_value: &BigUint) -> Option<TransactionAssetValue> {
@@ -94,7 +108,10 @@ impl RecordStatus {
 
 #[cfg(test)]
 mod tests {
-    use primitives::{AssetId, Chain, asset_constants::SMARTCHAIN_USDT_ASSET_ID};
+    use primitives::{
+        AssetId, Chain,
+        asset_constants::{ARBITRUM_USDT_ASSET_ID, SMARTCHAIN_USDT_ASSET_ID, SOLANA_USDC_ASSET_ID},
+    };
 
     use super::*;
     use crate::bridgers::model::BridgersResponse;
@@ -167,6 +184,25 @@ mod tests {
         );
         assert_eq!(serde_json::from_str::<RecordStatus>(r#""refund_complete""#).unwrap(), RecordStatus::RefundComplete);
         assert_eq!(serde_json::from_str::<RecordStatus>(r#""wait_receive_send""#).unwrap(), RecordStatus::Pending);
+    }
+
+    #[test]
+    fn test_a_refunded_record_keeps_what_came_back() {
+        let response: BridgersResponse = serde_json::from_str(include_str!("../testdata/records_refunded.json")).unwrap();
+        let records = serde_json::from_value::<RecordsData>(response.data).unwrap().list;
+        let swap = |from: AssetId, paid: u64, to: AssetId, quoted: u64, refunded: u64| {
+            Some(TransactionSwapMetadata::new(from.clone(), paid.into(), to, quoted.into(), SwapperProvider::Bridgers).with_refund(Some(TransactionAssetValue::new(from, refunded.into()))))
+        };
+
+        assert!(records.iter().all(|record| record.status.swap_status() == SwapStatus::Refunded));
+        assert_eq!(
+            records.iter().map(Record::swap_metadata).collect::<Vec<_>>(),
+            vec![
+                swap(AssetId::from_chain(Chain::Ton), 432_658_384_511, AssetId::from_chain(Chain::Ethereum), 211_360_624_285_714_286, 432_628_385_000),
+                swap(AssetId::from_chain(Chain::Arbitrum), 5_903_605_197_384_000, SOLANA_USDC_ASSET_ID.clone(), 12_700_471, 5_901_000_000_000_000),
+                swap(ARBITRUM_USDT_ASSET_ID.clone(), 20_999_900, AssetId::from_chain(Chain::Solana), 215_012_000, 20_999_800),
+            ]
+        );
     }
 
     #[test]
