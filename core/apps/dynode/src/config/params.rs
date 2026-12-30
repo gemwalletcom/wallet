@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use url::form_urlencoded;
 
 use super::format::{Formats, format_name};
@@ -37,28 +37,17 @@ impl ParamsPattern {
     }
 }
 
-pub fn check_required_fields(names: &[String], params: &Value) -> Result<(), Mismatch> {
-    let root = At::Root("params");
-    let first = At::Index(&root, 0);
-    names.iter().try_for_each(|name| {
-        let has_value = params.get(0).and_then(|param| param.get(name)).is_some_and(|value| match value {
-            Value::Null => false,
-            Value::String(text) => !text.is_empty(),
-            Value::Array(values) => !values.is_empty(),
-            Value::Object(fields) => !fields.is_empty(),
-            Value::Bool(_) | Value::Number(_) => true,
-        });
-        expect(has_value, At::Key(&first, name), || Expected::OneValue)
-    })
+pub(super) fn check_required(names: &[String], at: At, sends: impl Fn(&str) -> bool) -> Result<(), Mismatch> {
+    names.iter().try_for_each(|name| expect(sends(name), At::Key(&at, name), || Expected::OneValue))
 }
 
-pub fn check_required(names: &[String], query: Option<&str>) -> Result<(), Mismatch> {
-    let query_root = At::Root("query");
-    names.iter().try_for_each(|name| {
-        let mut values = query_pairs(query).filter(|(key, _)| key == name).map(|(_, value)| value);
-        let one_value = values.next().is_some_and(|value| !value.is_empty()) && values.next().is_none();
-        expect(one_value, At::Key(&query_root, name), || Expected::OneValue)
-    })
+pub(super) fn sends_query(query: Option<&str>, name: &str) -> bool {
+    let mut values = query_pairs(query).filter(|(key, _)| key == name).map(|(_, value)| value);
+    values.next().is_some_and(|value| !value.is_empty()) && values.next().is_none()
+}
+
+pub(super) fn sends_field(param: Option<&Value>, name: &str) -> bool {
+    param.and_then(|param| param.get(name)).is_some_and(|value| ![json!(null), json!(""), json!([]), json!({})].contains(value))
 }
 
 fn query_pairs(query: Option<&str>) -> impl Iterator<Item = (Cow<'_, str>, Cow<'_, str>)> {
@@ -100,8 +89,6 @@ fn expect(matches: bool, at: At, expected: impl FnOnce() -> Expected) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn pattern(value: Value) -> ParamsPattern {
@@ -210,6 +197,9 @@ mod tests {
         assert_eq!(reason(block.check_request(Some("abandon ability=1"), b"", Formats::none())), "query.:value is not allowed");
         assert_eq!(reason(block.check_request(None, br#"{"detail": true}"#, Formats::none())), "body.detail is not false");
         assert_eq!(reason(block.check_request(None, b"[]", Formats::none())), "body is not an object");
-        assert_eq!(reason(check_required(&["id_or_num".to_string()], Some("detail=false"))), "query.id_or_num must have one value");
+        assert_eq!(
+            reason(check_required(&["id_or_num".to_string()], At::Root("query"), |name| sends_query(Some("detail=false"), name))),
+            "query.id_or_num must have one value"
+        );
     }
 }

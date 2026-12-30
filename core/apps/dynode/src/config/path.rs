@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use super::format::{Formats, format_name};
-use super::params::{ParamsPattern, check_required};
-use super::refusal::{Mismatch, Refusal};
+use super::params::{ParamsPattern, check_required, sends_query};
+use super::refusal::{At, Mismatch, Refusal};
 
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(transparent)]
@@ -42,7 +42,7 @@ impl PathRule {
         if let Some(params) = &self.params {
             params.check_request(query, body, formats)?;
         }
-        check_required(&self.required, query)
+        check_required(&self.required, At::Root("query"), |name| sends_query(query, name))
     }
 }
 

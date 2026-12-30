@@ -1,9 +1,9 @@
 use serde::Deserialize;
 
 use super::format::Formats;
-use super::params::{ParamsPattern, check_required_fields};
+use super::params::{ParamsPattern, check_required, sends_field};
 use super::path::{PathRule, split_query};
-use super::refusal::Refusal;
+use super::refusal::{At, Refusal};
 use crate::jsonrpc_types::{JsonRpcCall, JsonRpcRequest, RequestType};
 
 pub const RPC_ROUTE: &str = "rpc";
@@ -62,7 +62,7 @@ impl AllowlistRule {
                 params
                     .as_ref()
                     .map_or(Ok(()), |params| params.check(&rpc_call.params, formats))
-                    .and_then(|()| check_required_fields(required, &rpc_call.params))
+                    .and_then(|()| check_required(required, At::Index(&At::Root("params"), 0), |name| sends_field(rpc_call.params.get(0), name)))
                     .map_err(|mismatch| Refusal::Params(rpc_call.method.clone(), mismatch)),
             ),
             Self::Rpc { .. } | Self::Path(_) => None,
