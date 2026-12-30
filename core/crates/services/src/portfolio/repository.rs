@@ -17,7 +17,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn get_addresses(&self, device_id: i32, wallet_id: i32) -> Result<Vec<ChainAddress>, DatabaseError>;
     async fn get_transactions(&self, address: String) -> Result<Vec<Transaction>, DatabaseError>;
     async fn get_balance_changes(&self, addresses: Vec<String>) -> Result<Vec<AssetBalanceChange>, DatabaseError>;
-    async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError>;
+    async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>) -> Result<usize, DatabaseError>;
 }
 
 pub(crate) struct PostgresRepository {
@@ -72,7 +72,7 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.get_balance_changes(addresses)).await
     }
 
-    async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError> {
-        self.database.transaction(move |client| client.set_balance_changes(&address, changes, batch_size)).await
+    async fn set_balance_changes(&self, address: String, changes: Vec<AssetBalanceChange>) -> Result<usize, DatabaseError> {
+        self.database.transaction(move |client| client.set_balance_changes(&address, changes)).await
     }
 }

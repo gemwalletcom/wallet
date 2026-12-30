@@ -42,5 +42,5 @@ pub use search_client::SearchClient;
 pub use search_request::SearchRequest;
 pub use services::AssetsJobs;
 pub use staking_apy_updater::StakeApyUpdater;
-pub use usage_rank_updater::{UsageRankUpdater, UsageRankUpdaterConfig};
+pub use usage_rank_updater::UsageRankUpdater;
 pub use validator_scanner::ValidatorScanner;

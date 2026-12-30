@@ -7,26 +7,20 @@ use primitives::{AssetId, DAY, DateTime, DurationExt, HOUR};
 
 use crate::assets::repository::Repository;
 
-#[derive(Clone, Copy)]
-pub struct UsageRankUpdaterConfig {
-    pub batch_size: usize,
-    pub retention: Duration,
-}
-
 pub struct UsageRankUpdater {
     repository: Arc<dyn Repository>,
-    config: UsageRankUpdaterConfig,
+    retention: Duration,
 }
 
 impl UsageRankUpdater {
-    pub(crate) fn new(repository: Arc<dyn Repository>, config: UsageRankUpdaterConfig) -> Self {
-        UsageRankUpdater { repository, config }
+    pub(crate) fn new(repository: Arc<dyn Repository>, retention: Duration) -> Self {
+        UsageRankUpdater { repository, retention }
     }
 
     pub async fn update_usage_ranks(&self) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let now = DateTime::now();
-        let retain_since = now - self.config.retention;
-        Ok(self.repository.update_usage_ranks(usage_windows(now, retain_since), retain_since, self.config.batch_size).await?)
+        let retain_since = now - self.retention;
+        Ok(self.repository.update_usage_ranks(usage_windows(now, retain_since), retain_since).await?)
     }
 }
 

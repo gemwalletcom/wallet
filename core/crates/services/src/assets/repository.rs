@@ -39,7 +39,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn update_token_addresses(&self, chain_address: ChainAddress, balances: Vec<AssetBalance>) -> Result<TokenAddressesUpdate, DatabaseError>;
     async fn update_image_flags(&self, chain: Chain, asset_ids: HashSet<AssetId>) -> Result<(usize, usize), DatabaseError>;
     async fn update_price_flags(&self) -> Result<(usize, usize), DatabaseError>;
-    async fn update_usage_ranks(&self, windows: Vec<(DateTime, i64)>, retain_since: DateTime, batch_size: usize) -> Result<usize, DatabaseError>;
+    async fn update_usage_ranks(&self, windows: Vec<(DateTime, i64)>, retain_since: DateTime) -> Result<usize, DatabaseError>;
     async fn update_perpetuals(&self, assets: Vec<Asset>, asset_updates: Vec<AssetUpdate>, perpetuals: Vec<Perpetual>) -> Result<Result<usize, DatabaseError>, DatabaseError>;
     async fn get_asset_catalog(&self, swap_limit: usize) -> Result<AssetCatalog, DatabaseError>;
     async fn get_list_tag(&self, tag_id: String) -> Result<Option<Tag>, DatabaseError>;
@@ -187,13 +187,12 @@ impl Repository for PostgresRepository {
             .await
     }
 
-    async fn update_usage_ranks(&self, windows: Vec<(DateTime, i64)>, retain_since: DateTime, batch_size: usize) -> Result<usize, DatabaseError> {
+    async fn update_usage_ranks(&self, windows: Vec<(DateTime, i64)>, retain_since: DateTime) -> Result<usize, DatabaseError> {
         self.database
             .run(move |client| {
                 let counts = windows.into_iter().map(|(since, weight)| Ok((client.get_asset_usage_counts(since)?, weight))).collect::<Result<Vec<_>, DatabaseError>>()?;
-                let rows = usage_ranks(counts);
                 client.delete_usage_ranks_before(retain_since)?;
-                rows.chunks(batch_size).try_fold(0, |total, batch| Ok(total + client.set_usage_ranks(batch)?))
+                client.set_usage_ranks(&usage_ranks(counts))
             })
             .await
     }

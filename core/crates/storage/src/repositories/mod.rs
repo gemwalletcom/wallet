@@ -40,10 +40,16 @@ use std::hash::Hash;
 use diesel::dsl::sql;
 use diesel::pg::Pg;
 use diesel::sql_types::Bool;
-use diesel::{BoolExpressionMethods, BoxableExpression};
+use diesel::{BoolExpressionMethods, BoxableExpression, QueryResult};
+
+const ROWS_PER_INSERT: usize = 1_000;
 
 pub(crate) fn in_key_order<T, K: Ord>(values: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T> {
     values.into_iter().enumerate().map(|(index, value)| ((key(&value), index), value)).collect::<BTreeMap<_, _>>().into_values().collect()
+}
+
+pub(crate) fn insert_in_batches<T>(rows: &[T], insert: impl FnMut(&[T]) -> QueryResult<usize>) -> QueryResult<usize> {
+    rows.chunks(ROWS_PER_INSERT).map(insert).sum()
 }
 
 pub(crate) fn grouped<K: Eq + Hash, V>(values: impl IntoIterator<Item = (K, V)>) -> HashMap<K, Vec<V>> {
@@ -61,4 +67,19 @@ pub(crate) trait QueryFilter<T> {
 
 pub(crate) fn matching<T: 'static, F: QueryFilter<T>>(filters: Vec<F>) -> Condition<T> {
     filters.into_iter().map(QueryFilter::condition).fold(Box::new(sql::<Bool>("TRUE")), |all, condition| Box::new(all.and(condition)))
+}
+
+#[cfg(test)]
+mod tests {
+    use diesel::result::Error;
+
+    use super::*;
+
+    #[test]
+    fn test_insert_in_batches() {
+        assert_eq!(insert_in_batches(&[0; 2_500], |rows| Ok(rows.len())), Ok(2_500));
+        assert_eq!(insert_in_batches(&[0; 2_500], |rows| if rows.len() > ROWS_PER_INSERT { Err(Error::NotFound) } else { Ok(1) }), Ok(3));
+        assert_eq!(insert_in_batches(&[0; 0], |_| Err(Error::NotFound)), Ok(0));
+        assert_eq!(insert_in_batches(&[0; 1], |_| Err(Error::NotFound)), Err(Error::NotFound));
+    }
 }

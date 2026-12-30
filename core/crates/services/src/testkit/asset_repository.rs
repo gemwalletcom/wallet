@@ -166,7 +166,7 @@ impl Repository for MemoryAssetRepository {
         Ok((0, 0))
     }
 
-    async fn update_usage_ranks(&self, _windows: Vec<(DateTime, i64)>, _retain_since: DateTime, _batch_size: usize) -> Result<usize, DatabaseError> {
+    async fn update_usage_ranks(&self, _windows: Vec<(DateTime, i64)>, _retain_since: DateTime) -> Result<usize, DatabaseError> {
         Ok(0)
     }
 

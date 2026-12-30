@@ -29,8 +29,7 @@ impl MessageConsumer<ChainAddressPayload, usize> for FetchBalanceChangesConsumer
         let address = payload.value.address;
         let limit = self.config.get_usize(ConfigKey::BalanceChangesRequestLimit).await?;
         let changes = self.provider.get_balance_changes(payload.value.chain, address.clone(), limit).await?;
-        let batch_size = self.config.get_usize(ConfigKey::BalanceChangesBatchSize).await?;
-        Ok(self.repository.set_balance_changes(address, changes, batch_size).await?)
+        Ok(self.repository.set_balance_changes(address, changes).await?)
     }
 }
 

@@ -135,7 +135,6 @@ pub enum ConfigKey {
     PriceMissingPublishLimit,
     PriceUpdateBatchSize,
 
-    BalanceChangesBatchSize,
     BalanceChangesRequestLimit,
 
     AssetsSpamMarkers,
@@ -145,7 +144,6 @@ pub enum ConfigKey {
     AssetsTimerUpdateStakeApy,
     AssetsTimerUpdatePerpetuals,
     AssetsTimerUpdateUsageRank,
-    AssetsUsageRankBatchSize,
     AssetsUsageRankRetention,
     AssetsTimerUpdateImages,
     AssetsTimerUpdateHasPrice,
@@ -366,7 +364,6 @@ impl ConfigKey {
             Self::PriceMissingPublishInterval => "1h",
             Self::PriceMissingPublishLimit => "1",
             Self::PriceUpdateBatchSize => "1000",
-            Self::BalanceChangesBatchSize => "1000",
             Self::BalanceChangesRequestLimit => "10000",
             Self::AssetsSpamMarkers => r#"["www.", "t.me/", "gg/"]"#,
             Self::AssetsFraudulentAssets => r#"[{"name":"Tether","symbols":["USDT"]},{"name":"Tether USD","symbols":["USDT","$USD₮"]},{"name":"USD Coin","symbols":["USDC"]}]"#,
@@ -375,7 +372,6 @@ impl ConfigKey {
             Self::AssetsTimerUpdateStakeApy => "1d",
             Self::AssetsTimerUpdatePerpetuals => "1h",
             Self::AssetsTimerUpdateUsageRank => "1h",
-            Self::AssetsUsageRankBatchSize => "1000",
             Self::AssetsUsageRankRetention => "30d",
             Self::AssetsTimerUpdateImages => "8h",
             Self::AssetsTimerUpdateHasPrice => "1h",

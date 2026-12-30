@@ -5,12 +5,10 @@ use diesel::prelude::*;
 use primitives::{Chain, ChainAddress, DateTime, Device, DeviceSubscription, WalletId, WalletSource, WalletType};
 
 use crate::models::{DeviceRow, NewWalletAddressRow, NewWalletRow, NewWalletSubscriptionRow, SubscriptionAddressExcludeRow, WalletAddressRow, WalletRow, WalletSubscriptionRow};
-use crate::repositories::in_key_order;
+use crate::repositories::{in_key_order, insert_in_batches};
 use crate::schema::{devices, subscriptions_addresses_exclude, wallets, wallets_addresses, wallets_subscriptions};
 use crate::sql_types::{ChainRow, DateTimeRow};
 use crate::{DatabaseClient, DatabaseError, DieselResultExt};
-
-const SUBSCRIPTIONS_PER_INSERT: usize = 10_000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WalletRecord {
@@ -210,10 +208,6 @@ impl WalletsRepository for DatabaseClient {
     }
 
     fn add_subscriptions(&mut self, device_id: i32, subscriptions: Vec<(i32, Chain, String)>) -> Result<usize, DatabaseError> {
-        if subscriptions.is_empty() {
-            return Ok(0);
-        }
-
         let addresses = subscriptions.iter().map(|(_, _, address)| address.clone()).collect::<HashSet<_>>().into_iter().collect();
         let address_map = self.add_wallet_addresses(addresses)?;
         let rows: Vec<NewWalletSubscriptionRow> = subscriptions
@@ -226,14 +220,13 @@ impl WalletsRepository for DatabaseClient {
             })
             .collect();
 
-        rows.chunks(SUBSCRIPTIONS_PER_INSERT).try_fold(0, |added, rows| {
-            Ok(added
-                + diesel::insert_into(wallets_subscriptions::table)
-                    .values(rows)
-                    .on_conflict((wallets_subscriptions::wallet_id, wallets_subscriptions::device_id, wallets_subscriptions::chain, wallets_subscriptions::address_id))
-                    .do_nothing()
-                    .execute(&mut self.connection)?)
-        })
+        Ok(insert_in_batches(&rows, |rows| {
+            diesel::insert_into(wallets_subscriptions::table)
+                .values(rows)
+                .on_conflict((wallets_subscriptions::wallet_id, wallets_subscriptions::device_id, wallets_subscriptions::chain, wallets_subscriptions::address_id))
+                .do_nothing()
+                .execute(&mut self.connection)
+        })?)
     }
 
     fn delete_subscriptions(&mut self, device_id: i32, subscriptions: Vec<(i32, Chain, String)>) -> Result<usize, DatabaseError> {

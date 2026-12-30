@@ -46,7 +46,7 @@ impl Repository for MemoryPortfolioRepository {
         Ok(self.stored_changes())
     }
 
-    async fn set_balance_changes(&self, _address: String, changes: Vec<AssetBalanceChange>, _batch_size: usize) -> Result<usize, DatabaseError> {
+    async fn set_balance_changes(&self, _address: String, changes: Vec<AssetBalanceChange>) -> Result<usize, DatabaseError> {
         let count = changes.len();
         *self.changes.lock().unwrap() = changes;
         Ok(count)

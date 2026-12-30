@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
 use cacher::CacherClient;
 use chain_providers::ChainProviders;
@@ -13,7 +14,7 @@ use streamer::StreamProducer;
 use super::repository::{PostgresRepository, Repository};
 use super::{
     AssetClassificationRules, AssetMetrics, AssetRankUpdater, AssetsClient, AssetsHasPriceUpdater, AssetsImagesUpdater, FetchAssetAssociationsConsumer, FetchAssetStatusConsumer, FetchAssetsConsumer, FetchCoinAddressesConsumer,
-    FetchListConsumer, FetchTokenAddressesConsumer, FetchTokenAddressesConsumerConfig, ListsClient, PerpetualUpdater, SearchClient, StakeApyUpdater, UsageRankUpdater, UsageRankUpdaterConfig, ValidatorScanner,
+    FetchListConsumer, FetchTokenAddressesConsumer, FetchTokenAddressesConsumerConfig, ListsClient, PerpetualUpdater, SearchClient, StakeApyUpdater, UsageRankUpdater, ValidatorScanner,
 };
 use crate::{Services, StaticAssetsClient};
 
@@ -21,7 +22,7 @@ use crate::{Services, StaticAssetsClient};
 pub struct AssetsJobs {
     repository: Arc<dyn Repository>,
     classification_rules: AssetClassificationRules,
-    usage_rank_config: UsageRankUpdaterConfig,
+    usage_rank_retention: Duration,
     static_assets_client: StaticAssetsClient,
 }
 
@@ -35,7 +36,7 @@ impl AssetsJobs {
     }
 
     pub fn usage_rank_updater(&self) -> UsageRankUpdater {
-        UsageRankUpdater::new(self.repository.clone(), self.usage_rank_config)
+        UsageRankUpdater::new(self.repository.clone(), self.usage_rank_retention)
     }
 
     pub fn assets_images_updater(&self) -> AssetsImagesUpdater {
@@ -123,10 +124,7 @@ impl Services {
         Ok(AssetsJobs {
             repository: self.assets_repository(),
             classification_rules: AssetClassificationRules::from_config(&config).await?,
-            usage_rank_config: UsageRankUpdaterConfig {
-                batch_size: config.get_usize(ConfigKey::AssetsUsageRankBatchSize).await?,
-                retention: config.get_duration(ConfigKey::AssetsUsageRankRetention).await?,
-            },
+            usage_rank_retention: config.get_duration(ConfigKey::AssetsUsageRankRetention).await?,
             static_assets_client: StaticAssetsClient::new(&self.settings.assets.url),
         })
     }

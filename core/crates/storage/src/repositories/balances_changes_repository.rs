@@ -4,6 +4,7 @@ use diesel::prelude::*;
 use primitives::AssetBalanceChange;
 
 use super::assets_repository::asset_rows;
+use super::insert_in_batches;
 use super::wallets_repository::wallet_addresses;
 use crate::diff;
 use crate::models::BalanceChangeRow;
@@ -13,7 +14,7 @@ use crate::{DatabaseClient, DatabaseError};
 
 pub trait BalancesChangesRepository {
     fn get_balance_changes(&mut self, addresses: Vec<String>) -> Result<Vec<AssetBalanceChange>, DatabaseError>;
-    fn set_balance_changes(&mut self, address: &str, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError>;
+    fn set_balance_changes(&mut self, address: &str, changes: Vec<AssetBalanceChange>) -> Result<usize, DatabaseError>;
 }
 
 impl BalancesChangesRepository for DatabaseClient {
@@ -29,7 +30,7 @@ impl BalancesChangesRepository for DatabaseClient {
             .collect()
     }
 
-    fn set_balance_changes(&mut self, address: &str, changes: Vec<AssetBalanceChange>, batch_size: usize) -> Result<usize, DatabaseError> {
+    fn set_balance_changes(&mut self, address: &str, changes: Vec<AssetBalanceChange>) -> Result<usize, DatabaseError> {
         let Some(wallet_address) = wallet_addresses(self, vec![address.to_string()])?.into_iter().next() else {
             return Ok(0);
         };
@@ -43,8 +44,7 @@ impl BalancesChangesRepository for DatabaseClient {
             Ok::<_, DatabaseError>(deleted + diesel::delete(balances_changes::table.find(key)).execute(&mut self.connection)?)
         })?;
         let rows = changes.different.into_iter().map(|change| BalanceChangeRow::from_primitive(wallet_address.id, change)).collect::<Vec<_>>();
-        rows.chunks(batch_size)
-            .try_fold(deleted, |changed, rows| Ok(changed + diesel::insert_into(balances_changes::table).values(rows).execute(&mut self.connection)?))
+        Ok(deleted + insert_in_batches(&rows, |rows| diesel::insert_into(balances_changes::table).values(rows).execute(&mut self.connection))?)
     }
 }
 
@@ -74,9 +74,9 @@ mod database_integration_tests {
             .run(move |client| -> Result<_, DatabaseError> {
                 client.add_chains(vec![Chain::Bitcoin])?;
                 client.set_assets(vec![asset])?;
-                let unknown_address = client.set_balance_changes(&address, vec![received], 1)?;
+                let unknown_address = client.set_balance_changes(&address, vec![received])?;
                 client.add_wallet_addresses(vec![address.clone()])?;
-                let writes = updates.into_iter().map(|changes| client.set_balance_changes(&address, changes, 1)).collect::<Result<Vec<_>, _>>()?;
+                let writes = updates.into_iter().map(|changes| client.set_balance_changes(&address, changes)).collect::<Result<Vec<_>, _>>()?;
                 Ok((unknown_address, writes, client.get_balance_changes(vec![address])?))
             })
             .await

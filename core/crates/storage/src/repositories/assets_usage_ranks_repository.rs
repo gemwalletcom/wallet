@@ -3,6 +3,7 @@ use diesel::upsert::excluded;
 use primitives::{AssetId, DateTime};
 
 use crate::models::AssetUsageRankRow;
+use crate::repositories::insert_in_batches;
 use crate::sql_types::DateTimeRow;
 use crate::{DatabaseClient, DatabaseError};
 
@@ -16,9 +17,6 @@ impl AssetsUsageRanksRepository for DatabaseClient {
     fn set_usage_ranks(&mut self, values: &[(AssetId, i32)]) -> Result<usize, DatabaseError> {
         use crate::schema::assets_usage_ranks::dsl::*;
         use diesel::query_dsl::methods::FilterDsl;
-        if values.is_empty() {
-            return Ok(0);
-        }
         let rows = values
             .iter()
             .map(|(value_asset_id, value_usage_rank)| AssetUsageRankRow {
@@ -26,13 +24,15 @@ impl AssetsUsageRanksRepository for DatabaseClient {
                 usage_rank: *value_usage_rank,
             })
             .collect::<Vec<_>>();
-        Ok(diesel::insert_into(assets_usage_ranks)
-            .values(&rows)
-            .on_conflict(asset_id)
-            .do_update()
-            .set(usage_rank.eq(excluded(usage_rank)))
-            .filter(usage_rank.ne(excluded(usage_rank)))
-            .execute(&mut self.connection)?)
+        Ok(insert_in_batches(&rows, |rows| {
+            diesel::insert_into(assets_usage_ranks)
+                .values(rows)
+                .on_conflict(asset_id)
+                .do_update()
+                .set(usage_rank.eq(excluded(usage_rank)))
+                .filter(usage_rank.ne(excluded(usage_rank)))
+                .execute(&mut self.connection)
+        })?)
     }
 
     fn delete_usage_ranks_before(&mut self, before: DateTime) -> Result<usize, DatabaseError> {
