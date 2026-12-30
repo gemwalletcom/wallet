@@ -7,7 +7,7 @@ use cacher::{CacherClient, ThrottledTask};
 use config_keys::ConfigKey;
 use num_bigint::{BigInt, BigUint};
 use number_formatter::BigNumberFormatter;
-use primitives::{AssetBalanceChange, AssetId, BalanceHistorySource, ChainAddress, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator, RequestError};
+use primitives::{AssetBalanceChange, AssetId, BalanceHistorySource, ChainAddress, ChartPeriod, ChartValue, ChartValuePercentage, DateTime, PortfolioAllocation, PortfolioAsset, PortfolioAssets, PriceChangeCalculator};
 use streamer::StreamProducerQueue;
 
 use super::repository::{PortfolioPrice, Repository};
@@ -18,7 +18,6 @@ pub struct PortfolioClient {
     config: Arc<ConfigCacher>,
     throttle: CacherClient,
     stream_producer: Arc<dyn StreamProducerQueue>,
-    assets_limit: usize,
 }
 
 struct AssetValues {
@@ -34,13 +33,12 @@ struct AssetValue {
 }
 
 impl PortfolioClient {
-    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>, throttle: CacherClient, stream_producer: Arc<dyn StreamProducerQueue>, assets_limit: usize) -> Self {
+    pub(crate) fn new(repository: Arc<dyn Repository>, config: Arc<ConfigCacher>, throttle: CacherClient, stream_producer: Arc<dyn StreamProducerQueue>) -> Self {
         Self {
             repository,
             config,
             throttle,
             stream_producer,
-            assets_limit,
         }
     }
 
@@ -93,9 +91,6 @@ impl PortfolioClient {
     }
 
     async fn get_portfolio(&self, assets: Vec<PortfolioAsset>, changes: Vec<AssetBalanceChange>, period: ChartPeriod) -> Result<PortfolioAssets, Box<dyn Error + Send + Sync>> {
-        if assets.len() > self.assets_limit {
-            return Err(RequestError::LimitReached.into());
-        }
         let primary_price_max_age = self.config.get_duration(ConfigKey::PricePrimaryMaxAge).await?;
         let asset_ids = assets.iter().map(|asset| asset.asset_id.clone()).collect();
         let prices = self.repository.get_portfolio_prices(asset_ids, period, primary_price_max_age).await?;
@@ -225,25 +220,8 @@ mod tests {
                 Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new()))),
                 CacherClient::mock(),
                 Arc::new(RecordingStreamProducer::new()),
-                2,
             )
         }
-    }
-
-    #[tokio::test]
-    async fn test_portfolio_refuses_more_assets_than_the_limit() {
-        let asset = |chain| PortfolioAsset {
-            asset_id: AssetId::from_chain(chain),
-            value: BigUint::from(1u64),
-        };
-        let client = PortfolioClient::mock(MemoryPortfolioRepository::default().with_prices(vec![None, None]));
-
-        assert!(client.get_portfolio_assets(vec![asset(Chain::Bitcoin), asset(Chain::Ethereum)], ChartPeriod::Day).await.is_ok());
-        let error = client
-            .get_portfolio_assets(vec![asset(Chain::Bitcoin), asset(Chain::Ethereum), asset(Chain::Solana)], ChartPeriod::Day)
-            .await
-            .unwrap_err();
-        assert_eq!(error.downcast_ref::<RequestError>(), Some(&RequestError::LimitReached));
     }
 
     #[tokio::test]

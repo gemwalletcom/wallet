@@ -106,7 +106,7 @@ async fn api_clients(settings: &Settings) -> Result<Clients, Box<dyn Error + Sen
             },
             native_provider,
         )),
-        portfolio: Arc::new(services.portfolio(cacher_client, stream_producer).await?),
+        portfolio: Arc::new(services.portfolio(cacher_client, stream_producer)),
         auth: Arc::new(services.auth().await?),
         assets: Arc::new(assets),
         prices: Arc::new(prices),

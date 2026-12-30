@@ -17,5 +17,5 @@ Every API endpoint treats its input as hostile and lets through only what a real
 
 - **Path and query values are typed params** from [`params.rs`](../apps/api/src/request/params.rs). Every ID param shares one rule, `identifier`, that allows only the characters real IDs use and no `..`, so a crafted ID never reaches a query or a URL.
 - **JSON body fields are typed too.** One with a fixed set of values or a known format is an enum or an ID type, not `String`.
-- **A list is bounded by the request size**: `server.request.limit` caps every body, so a list that costs one lookup or one write needs no limit of its own. When each item starts its own query or fetch, the client also holds a maximum from a `ConfigKey`, read once at startup. Removing a device's own subscriptions has none, because a refusal would block that phone.
+- **A list is bounded by the request size**: `server.request.limit` caps every body, so a list needs no limit of its own. The one exception is adding subscriptions, where each address starts its own provider fetches: its maximum is a `ConfigKey` read once at startup.
 - **An address that is saved, or sent to a node or provider, passes `gem_address` first.** A lookup in our own tables accepts any ID, because validators and contracts are not wallet addresses.
