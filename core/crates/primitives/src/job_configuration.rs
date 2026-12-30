@@ -3,6 +3,7 @@ use std::time::Duration;
 use crate::Chain;
 
 const SWAP_IN_TRANSIT_STEP_FACTOR: f64 = 1.5;
+const MAX_INTERVAL_AGE_DIVISOR: u32 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JobConfiguration {
@@ -54,7 +55,7 @@ impl JobConfiguration {
     }
 
     pub fn next_check_interval(&self, elapsed: Duration) -> Duration {
-        let max_interval = self.max_interval.max(self.initial_interval);
+        let max_interval = self.max_interval.max(self.initial_interval).max(elapsed / MAX_INTERVAL_AGE_DIVISOR);
         let interval = Duration::from_millis((elapsed.as_millis() as f64 * (self.step_factor - 1.0)) as u64);
         interval.clamp(self.initial_interval, max_interval)
     }
@@ -96,7 +97,8 @@ mod tests {
         assert_eq!(config.next_check_interval(Duration::from_secs(2)), Duration::from_millis(3_000));
         assert_eq!(config.next_check_interval(Duration::from_secs(5)), Duration::from_millis(7_500));
         assert_eq!(config.next_check_interval(Duration::from_millis(12_500)), Duration::from_millis(18_750));
-        assert_eq!(config.next_check_interval(Duration::from_secs(3_600)), Duration::from_millis(30_000));
+        assert_eq!(config.next_check_interval(Duration::from_secs(3_000)), Duration::from_millis(30_000));
+        assert_eq!(config.next_check_interval(Duration::from_secs(86_400)), Duration::from_secs(864));
     }
 
     #[test]
