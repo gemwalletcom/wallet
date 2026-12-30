@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use url::form_urlencoded;
@@ -27,12 +29,25 @@ impl ParamsPattern {
             return Err(At::Root("body").mismatch(Expected::Object));
         };
         let query_root = At::Root("query");
-        for (name, value) in query.into_iter().flat_map(|query| form_urlencoded::parse(query.as_bytes())) {
+        for (name, value) in query_pairs(query) {
             check_field(allowed, &name, &Value::String(value.into_owned()), formats, At::Key(&query_root, &name))?;
         }
         let body_root = At::Root("body");
         body.iter().try_for_each(|(name, value)| check_field(allowed, name, value, formats, At::Key(&body_root, name)))
     }
+}
+
+pub fn check_required(names: &[String], query: Option<&str>) -> Result<(), Mismatch> {
+    let query_root = At::Root("query");
+    names.iter().try_for_each(|name| {
+        let mut values = query_pairs(query).filter(|(key, _)| key == name).map(|(_, value)| value);
+        let one_value = values.next().is_some_and(|value| !value.is_empty()) && values.next().is_none();
+        expect(one_value, At::Key(&query_root, name), || Expected::OneValue)
+    })
+}
+
+fn query_pairs(query: Option<&str>) -> impl Iterator<Item = (Cow<'_, str>, Cow<'_, str>)> {
+    query.into_iter().flat_map(|query| form_urlencoded::parse(query.as_bytes()))
 }
 
 fn body_params(body: &[u8]) -> Option<Map<String, Value>> {
@@ -180,5 +195,6 @@ mod tests {
         assert_eq!(reason(block.check_request(Some("abandon ability=1"), b"", Formats::none())), "query.:value is not allowed");
         assert_eq!(reason(block.check_request(None, br#"{"detail": true}"#, Formats::none())), "body.detail is not false");
         assert_eq!(reason(block.check_request(None, b"[]", Formats::none())), "body is not an object");
+        assert_eq!(reason(check_required(&["id_or_num".to_string()], Some("detail=false"))), "query.id_or_num must have one value");
     }
 }

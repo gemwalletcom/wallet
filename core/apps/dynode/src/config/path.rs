@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use super::format::{Formats, format_name};
-use super::params::ParamsPattern;
-use super::refusal::Refusal;
+use super::params::{ParamsPattern, check_required};
+use super::refusal::{Mismatch, Refusal};
 
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(transparent)]
@@ -24,16 +24,25 @@ pub struct PathRule {
     pub method: String,
     #[serde(default)]
     pub params: Option<ParamsPattern>,
+    #[serde(default)]
+    pub required: Vec<String>,
 }
 
 impl PathRule {
     pub fn check(&self, method: &str, path: &str, query: Option<&str>, body: &[u8], formats: &Formats) -> Result<(), Refusal> {
         match path_match(&self.path, path, formats) {
-            PathMatch::Full if method == self.method => self.params.as_ref().map_or(Ok(()), |params| params.check_request(query, body, formats).map_err(Refusal::Request)),
+            PathMatch::Full if method == self.method => self.check_request(query, body, formats).map_err(Refusal::Request),
             PathMatch::Full => Err(Refusal::HttpMethod(method.to_string())),
             PathMatch::Shape if method == self.method => Err(Refusal::PathFormat(self.path.clone())),
             PathMatch::Shape | PathMatch::Mismatch => Err(Refusal::Path),
         }
+    }
+
+    fn check_request(&self, query: Option<&str>, body: &[u8], formats: &Formats) -> Result<(), Mismatch> {
+        if let Some(params) = &self.params {
+            params.check_request(query, body, formats)?;
+        }
+        check_required(&self.required, query)
     }
 }
 
@@ -169,6 +178,22 @@ mod tests {
         assert!(!allowlist.allows("POST", "/wallet/getblock", None, br#"{"visible":true}"#));
         assert!(!allowlist.allows("POST", "/wallet/getblock", None, b"[1]"));
         assert!(!allowlist.allows("POST", "/wallet/getblock", None, b"not json"));
+    }
+
+    #[test]
+    fn test_required_parameters_must_be_sent_once_with_a_value() {
+        let allowlist = allowlist(
+            "allowlist:\n  - path: /requests\n    method: GET\n    params: { term: \"*\", includePending: \"*\" }\n    required: [term]\n  - path: /requests\n    method: GET\n    params: { user: \"*\", chainId: \"*\" }\n    required: [user, chainId]\n",
+        );
+
+        for query in ["term=0x1", "term=0x1&includePending=true", "user=0x1&chainId=1"] {
+            assert!(allowlist.allows("GET", "/requests", Some(query), b""), "{query}");
+        }
+        for query in ["", "term=", "includePending=true", "term=0x1&term=", "term=0x1&limit=100", "user=0x1", "user=&chainId=1", "term=0x1&user=0x1&chainId=1"] {
+            assert!(!allowlist.allows("GET", "/requests", Some(query), b""), "{query}");
+        }
+        assert!(!allowlist.allows("GET", "/requests", None, b""));
+        assert!(!allowlist.allows("GET", "/requests", None, br#"{"term":"0x1"}"#));
     }
 
     #[test]

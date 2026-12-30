@@ -75,6 +75,7 @@ pub(super) enum Expected {
     Object,
     List,
     Values(usize),
+    OneValue,
     Absent,
 }
 
@@ -99,6 +100,7 @@ impl fmt::Display for Expected {
             Self::Object => formatter.write_str("is not an object"),
             Self::List => formatter.write_str("is not a list"),
             Self::Values(count) => write!(formatter, "has more than {count} {}", if *count == 1 { "value" } else { "values" }),
+            Self::OneValue => formatter.write_str("must have one value"),
             Self::Absent => formatter.write_str("is not allowed"),
         }
     }
