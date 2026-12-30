@@ -80,7 +80,7 @@ private fun AuthRequestContent(state: AuthRequestUIState.Content, buttonState: B
         isVisible = isShowSelectWallets,
         walletSections = state.availableWalletSections,
         selectedWalletId = state.selectedWallet.id,
-        onConfirm = onWalletSelected,
+        onSelect = onWalletSelected,
         onDismiss = { isShowSelectWallets = false },
     )
 }

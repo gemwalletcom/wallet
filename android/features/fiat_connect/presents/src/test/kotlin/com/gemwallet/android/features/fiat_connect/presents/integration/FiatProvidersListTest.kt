@@ -6,10 +6,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gemwallet.android.ext.toPrimitives
 import com.gemwallet.android.features.fiat_connect.presents.FiatProvidersList
 import com.gemwallet.android.testkit.mockGemProviderRow
 import com.gemwallet.android.ui.theme.WalletTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,5 +40,20 @@ class FiatProvidersListTest {
         providers = emptyList()
 
         composeRule.onNodeWithText("MoonPay").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingAProviderPicksItAndClosesTheList() {
+        var picked: com.wallet.core.primitives.FiatProviderName? = null
+        composeRule.setContent {
+            WalletTheme {
+                FiatProvidersList(isShow = isShow, providers = providers, onProviderSelect = { picked = it })
+            }
+        }
+
+        composeRule.onNodeWithText("MoonPay").performClick()
+
+        assertEquals(FiatProviderName.MOON_PAY.toPrimitives(), picked)
+        assertFalse(isShow.value)
     }
 }

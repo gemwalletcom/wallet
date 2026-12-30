@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.gemwallet.android.ext.toAssetId
@@ -24,17 +20,12 @@ import com.wallet.core.primitives.AssetId
 import uniffi.gemstone.GemReceiveNetwork
 
 @Composable
-internal fun ReceiveNetworkSelector(isVisible: Boolean, networks: List<GemReceiveNetwork>, selectedAssetId: AssetId, onConfirm: (AssetId) -> Unit, onDismiss: () -> Unit) {
-    var selected by remember(isVisible, selectedAssetId) { mutableStateOf(selectedAssetId) }
+internal fun ReceiveNetworkSelector(isVisible: Boolean, networks: List<GemReceiveNetwork>, selectedAssetId: AssetId, onSelect: (AssetId) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         isVisible = isVisible,
         onDismissRequest = onDismiss,
         expansion = SheetExpansion.Full,
         title = stringResource(R.string.settings_networks_title),
-        onConfirm = {
-            onConfirm(selected)
-            onDismiss()
-        },
     ) {
         LazyColumn(
             modifier = Modifier
@@ -46,8 +37,11 @@ internal fun ReceiveNetworkSelector(isVisible: Boolean, networks: List<GemReceiv
                 ChainItem(
                     row = network.row,
                     listPosition = ListPosition.getPosition(index, networks.size),
-                    trailing = { if (assetId == selected) SelectionCheckmark() },
-                    onClick = { selected = assetId },
+                    trailing = { if (assetId == selectedAssetId) SelectionCheckmark() },
+                    onClick = {
+                        onSelect(assetId)
+                        onDismiss()
+                    },
                 )
             }
         }

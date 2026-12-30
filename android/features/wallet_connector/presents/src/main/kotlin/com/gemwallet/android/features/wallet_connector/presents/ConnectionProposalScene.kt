@@ -90,7 +90,7 @@ internal fun ConnectionProposalScene(
         isVisible = isShowSelectWallets,
         walletSections = availableWalletSections,
         selectedWalletId = selectedWallet?.id,
-        onConfirm = { onAction(ConnectionProposalAction.SelectWallet(it)) },
+        onSelect = { onAction(ConnectionProposalAction.SelectWallet(it)) },
         onDismiss = { isShowSelectWallets = false },
     )
 }

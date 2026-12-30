@@ -97,7 +97,7 @@ fun PerpetualScreen(
         leverages = leverageSelection?.options.orEmpty(),
         selected = leverageSelection?.selected,
         onDismiss = viewModel::dismissLeverage,
-        onConfirm = { viewModel.changeLeverage(it, confirmAction) },
+        onSelect = { viewModel.changeLeverage(it, confirmAction) },
     )
 
     ModalBottomSheet(

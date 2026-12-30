@@ -16,10 +16,6 @@ extension GemProviderRow: @retroactive Identifiable {
 
 public extension GemProviderRow {
     var listItem: ListItemModel {
-        listItem(isSelected: isSelected)
-    }
-
-    func listItem(isSelected: Bool) -> ListItemModel {
         ListItemModel(
             title: name,
             titleStyle: TextStyle(font: .callout, color: Colors.black, fontWeight: .semibold),

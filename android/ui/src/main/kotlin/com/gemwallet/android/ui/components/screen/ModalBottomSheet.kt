@@ -76,7 +76,6 @@ fun <T : Any> ModalBottomSheet(
     title: (@Composable (T) -> String)? = null,
     onBack: (() -> Unit)? = null,
     onConfirm: (() -> Unit)? = null,
-    isConfirmEnabled: Boolean = true,
     dragHandle: (@Composable () -> Unit)? = { SheetDragHandle() },
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
@@ -94,7 +93,6 @@ fun <T : Any> ModalBottomSheet(
         title = title?.invoke(presentedItem),
         onBack = onBack,
         onConfirm = onConfirm,
-        isConfirmEnabled = isConfirmEnabled,
         dragHandle = dragHandle,
     ) {
         content(presentedItem)

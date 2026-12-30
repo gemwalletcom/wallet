@@ -34,10 +34,10 @@ Every sheet has the same buttons in the same places, so the user always knows wh
 | When | Expected | Why |
 |---|---|---|
 | A sheet opens | Close on the left, which closes it and saves nothing | looking never changes anything |
-| The sheet holds something the user can change | Done on the right as well, which saves the change and closes the sheet; it is off until the change can be saved | nothing is saved by leaving |
+| The sheet holds something the user can change, such as a swap's Details, Network Fee, a filter or a wheel of values | Done on the right as well, which saves the change and closes the sheet; it is off until the change can be saved | nothing is saved by leaving |
 | The user picks from a list opened inside a sheet, such as Providers on a swap's Details | the list is a page with a back arrow; the pick shows on the page before and is saved with Done | |
 | The user swipes a sheet down, taps outside it, or goes back on Android's first page | the same as Close | |
-| A tap opens something or picks what the screen underneath asks for, such as Select Asset | only Close; the tap is the choice | there is no change to save |
+| The sheet is only a list to pick one row from, such as Providers on Buy, Wallets, Networks on Receive, a position's Leverage or Select Asset | only Close; a tap on a row is the choice, and closes the sheet or opens what was picked | Done would ask for the same choice twice |
 | The sheet leads to a signature or runs a task, such as Auto Close on an open position or Add Node | Close, and a named button at the bottom instead of Done | the button says what happens next |
 
 ## Numbers

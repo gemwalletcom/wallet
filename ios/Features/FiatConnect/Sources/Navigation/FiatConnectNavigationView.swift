@@ -36,8 +36,8 @@ public struct FiatConnectNavigationView: View {
         .sheet(isPresented: $model.isPresentingFiatProvider) {
             SelectableListNavigationStack(
                 model: model.fiatProviderViewModel,
-                onConfirm: model.onSelectQuotes,
-                listContent: { ListItemView(model: $0.listItem(isSelected: $1)) },
+                onFinishSelection: model.onSelectQuotes,
+                listContent: { ListItemView(model: $0.listItem) },
             )
         }
     }

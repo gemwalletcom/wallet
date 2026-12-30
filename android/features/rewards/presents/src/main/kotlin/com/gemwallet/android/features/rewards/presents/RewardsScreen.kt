@@ -103,7 +103,7 @@ fun RewardsScreen(onClose: () -> Unit, viewModel: RewardsViewModel = hiltViewMod
         isVisible = isShowSelectWallets,
         walletSections = wallet?.sections.orEmpty(),
         selectedWalletId = wallet?.row?.id?.let(::WalletId),
-        onConfirm = { viewModel.setWallet(it.id) },
+        onSelect = { viewModel.setWallet(it.id) },
         onDismiss = { isShowSelectWallets = false },
     )
 
