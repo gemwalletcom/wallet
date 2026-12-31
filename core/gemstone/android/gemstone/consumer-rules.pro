@@ -7,3 +7,6 @@
 -keep class uniffi.gemstone.uniffi.CompleteRustFuture* { *; }
 -keepnames class uniffi.gemstone.**
 -keepnames class kotlin.coroutines.Continuation
+
+# R8 would drop this unread field, whose writes keep a Core object alive while Rust uses it.
+-keepclassmembers class uniffi.** { volatile boolean reachabilityFenceWorkaround; }
