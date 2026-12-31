@@ -102,10 +102,6 @@ public final class PerpetualsSceneViewModel {
         Images.System.pin
     }
 
-    var searchImage: Image {
-        Images.System.search
-    }
-
     var marketView: GemPerpetualMarketView {
         session.view(
             positionIds: positions.map(\.position.id),

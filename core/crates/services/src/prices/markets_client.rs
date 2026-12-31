@@ -3,7 +3,8 @@ use std::error::Error;
 use std::sync::Arc;
 
 use cacher::{CacheError, MarketsCacher};
-use primitives::{AssetId, AssetTag, Markets, MarketsAssets, PriceId, PriceProvider};
+use primitives::{AssetId, AssetTag, ChartPeriod, ChartValue, MarketMetric, Markets, MarketsAssets, PriceId, PriceProvider};
+use storage::Tag;
 
 use super::repository::Repository;
 
@@ -29,9 +30,21 @@ impl MarketsClient {
         self.cacher.set_markets(&markets).await
     }
 
+    pub async fn get_market_chart(&self, metric: MarketMetric, period: ChartPeriod) -> Result<Vec<ChartValue>, Box<dyn Error + Send + Sync>> {
+        match self.cacher.market_chart(metric, period).await? {
+            Some(values) => Ok(values),
+            None => Err(Box::new(CacheError::not_found("MarketChart", metric.as_ref()))),
+        }
+    }
+
+    pub async fn set_market_chart(&self, metric: MarketMetric, period: ChartPeriod, values: Vec<ChartValue>) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.cacher.set_market_chart(metric, period, &values).await
+    }
+
     pub async fn get_asset_ids_for_provider_price_ids(&self, provider: PriceProvider, provider_price_ids: Vec<String>) -> Result<Vec<AssetId>, Box<dyn Error + Send + Sync>> {
         let price_ids: Vec<String> = provider_price_ids.iter().map(|id| PriceId::id_for(provider, id)).collect();
-        let assets = self.repository.get_price_assets(price_ids.clone()).await?;
+        let mut assets = self.repository.get_price_assets(price_ids.clone()).await?;
+        assets.sort_by_key(|price_asset| (price_asset.asset_id.is_native(), price_asset.asset_id.chain.rank()));
         let asset_map: HashMap<_, _> = assets.into_iter().map(|price_asset| (price_asset.price_id.to_string(), price_asset.asset_id)).collect();
         Ok(price_ids.into_iter().filter_map(|price_id| asset_map.get(&price_id).cloned()).collect())
     }
@@ -42,6 +55,10 @@ impl MarketsClient {
 
     pub async fn get_asset_ids_for_tag(&self, tag: AssetTag) -> Result<Vec<AssetId>, Box<dyn Error + Send + Sync>> {
         Ok(self.repository.get_tag_asset_ids(vec![tag.as_ref().to_string()]).await?.into_iter().flatten().collect())
+    }
+
+    pub async fn get_tag_assets(&self, tag_ids: Vec<String>) -> Result<Vec<(Tag, Vec<AssetId>)>, Box<dyn Error + Send + Sync>> {
+        Ok(self.repository.get_tag_assets(tag_ids).await?)
     }
 
     pub async fn get_market_assets(&self) -> Result<MarketsAssets, Box<dyn Error + Send + Sync>> {
@@ -70,6 +87,14 @@ mod tests {
         async fn set_markets(&self, _markets: &Markets) -> Result<(), Box<dyn Error + Send + Sync>> {
             Ok(())
         }
+
+        async fn market_chart(&self, _metric: MarketMetric, _period: ChartPeriod) -> Result<Option<Vec<ChartValue>>, Box<dyn Error + Send + Sync>> {
+            Ok(None)
+        }
+
+        async fn set_market_chart(&self, _metric: MarketMetric, _period: ChartPeriod, _values: &[ChartValue]) -> Result<(), Box<dyn Error + Send + Sync>> {
+            Ok(())
+        }
     }
 
     #[tokio::test]
@@ -87,5 +112,19 @@ mod tests {
             .unwrap();
 
         assert_eq!(asset_ids, vec![AssetId::from_chain(Chain::Bitcoin), AssetId::from_chain(Chain::Ethereum)]);
+    }
+
+    #[tokio::test]
+    async fn test_a_coin_on_several_chains_is_listed_on_its_main_chain() {
+        let price_asset = |chain: Chain| PriceAsset {
+            asset_id: AssetId::from_chain(chain),
+            price_id: PriceId::new(PriceProvider::Coingecko, "ethereum".to_string()),
+        };
+        let repository = MemoryPricesRepository::default().with_price_assets([Chain::Base, Chain::Ethereum, Chain::Arbitrum].map(price_asset).to_vec());
+        let client = MarketsClient::new(Arc::new(repository), Arc::new(NoMarkets));
+
+        let asset_ids = client.get_asset_ids_for_provider_price_ids(PriceProvider::Coingecko, vec!["ethereum".to_string()]).await.unwrap();
+
+        assert_eq!(asset_ids, vec![AssetId::from_chain(Chain::Ethereum)]);
     }
 }

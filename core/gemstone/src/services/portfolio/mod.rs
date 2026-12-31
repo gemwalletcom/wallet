@@ -69,10 +69,7 @@ impl GemPortfolioService {
 
     async fn wallet_values(&self, wallet_id: WalletId, assets: Vec<PortfolioAsset>, period: ChartPeriod) -> Result<GemPortfolioValues, GemServiceError> {
         let portfolio = self.api.client.get_portfolio(wallet_id.id(), period, PortfolioAssetsRequest { assets }).await.map_err(GemApiError::from)?;
-        let currency = self.preferences.get_currency();
-        let rate = self.price.rate(currency.clone()).await?.ok_or_else(|| GemServiceError::InvalidInput {
-            msg: format!("unknown currency: {currency}"),
-        })?;
+        let rate = self.price.required_rate(self.preferences.get_currency()).await?;
         Ok(rules::converted_portfolio(portfolio, rate.rate))
     }
 }

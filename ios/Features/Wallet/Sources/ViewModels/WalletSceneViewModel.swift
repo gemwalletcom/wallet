@@ -101,10 +101,6 @@ public final class WalletSceneViewModel: Sendable, AssetActions {
         Localized.Nft.collections
     }
 
-    public var searchImage: Image {
-        Images.System.search
-    }
-
     public var scannerImage: Image {
         Images.System.qrCodeViewfinder
     }

@@ -9,8 +9,8 @@ use primitives::{
 use super::model::{
     AssetList, GemAssetAction, GemAssetBalanceScope, GemAssetDetailRow, GemAssetDetailSection, GemAssetDetailsState, GemAssetFilter, GemAssetItemRow, GemAssetItemTrailing, GemAssetMenuAction, GemAssetMenuIcon, GemAssetMenuInput,
     GemAssetMenuRow, GemAssetNetworkDestination, GemAssetOption, GemAssetRowStyle, GemAssetRowText, GemAssetSectionIds, GemAssetSubtitleStyle, GemAssetText, GemAssetTitleStyle, GemAssetTrailingStyle, GemFeeAmount, GemHeaderActions,
-    GemHeaderButton, GemHeaderButtonAction, GemNetworkAssetIds, GemNetworkAssetSections, GemPriceRow, GemRowText, GemSearchListRow, GemSelectAssetFlow, GemSelectAssetScope, GemSelectAssetSection, GemSelectAssetState, GemSelectAssetTitle,
-    GemSelectAssetType, GemSelectRowAction, GemWalletSearchInput, GemWalletSearchLimits, GemWalletSearchResultsInput, GemWalletSearchResultsView, GemWalletSearchState, GemWalletSearchView, WalletSearchCounts,
+    GemHeaderButton, GemHeaderButtonAction, GemNetworkAssetIds, GemNetworkAssetSections, GemPriceRow, GemRowText, GemSelectAssetFlow, GemSelectAssetScope, GemSelectAssetSection, GemSelectAssetState, GemSelectAssetTitle, GemSelectAssetType,
+    GemSelectRowAction, GemWalletSearchInput, GemWalletSearchLimits, GemWalletSearchResultsInput, GemWalletSearchResultsView, GemWalletSearchState, GemWalletSearchView, WalletSearchCounts, search_list_rows,
 };
 use crate::config::search_config::{ASSETS_INITIAL_LIMIT, ASSETS_SEARCH_LIMIT, NFTS_PREVIEW_LIMIT, PERPETUALS_PREVIEW_LIMIT};
 use crate::config::stake::EARN_OFFERED;
@@ -538,7 +538,7 @@ fn wallet_search_state(counts: &WalletSearchCounts, is_loading: bool) -> GemWall
 pub fn wallet_search_view(input: GemWalletSearchInput, shows_recents: bool, shows_perpetuals: bool, shows_add_token: bool) -> GemWalletSearchView {
     let assets = asset_sections(input.asset_ids, input.pinned_asset_ids, false, Vec::new());
     let perpetuals = perpetual_market_sections(if shows_perpetuals { input.perpetuals } else { Vec::new() });
-    let lists: Vec<GemSearchListRow> = input.lists.into_iter().map(GemSearchListRow::new).collect();
+    let lists = search_list_rows(input.lists);
     let nfts = nft_rules::entries(nft_rules::search_collections(input.collections, &input.query));
     let counts = WalletSearchCounts {
         recents: if shows_recents { input.recents } else { 0 },
@@ -1484,7 +1484,7 @@ mod tests {
             false,
         );
 
-        assert_eq!(view.lists, vec![GemSearchListRow::new(list)]);
+        assert_eq!(view.lists, search_list_rows(vec![list]));
         assert!(view.state.shows_lists);
         assert_eq!(view.state.phase, GemSelectAssetState::Idle);
     }

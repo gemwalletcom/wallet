@@ -662,6 +662,14 @@ permissions_image_photo_access_denied_description = Apl ini tidak mempunyai kebe
 # Markets
 
 markets_daily_volume = Volum 24j
+markets_fear_greed = Takut dan Tamak
+markets_top_gainers = Kenaikan Tertinggi
+markets_top_losers = Penurunan Tertinggi
+markets_trending = Sohor Kini
+
+# Explore
+
+explore_title = Teroka
 
 # Search
 

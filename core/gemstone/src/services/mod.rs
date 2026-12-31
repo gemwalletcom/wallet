@@ -22,6 +22,7 @@ pub mod device;
 pub mod empty_state;
 pub mod error;
 pub mod error_text;
+pub mod explore;
 pub mod explorer;
 pub mod failures;
 pub mod fiat;

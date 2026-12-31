@@ -11,6 +11,7 @@ serde_json = { workspace = true }
 gem_client = { path = "../gem_client" }
 gem_reqwest = { path = "../gem_reqwest" }
 primitives = { path = "../primitives" }
+serde_serializers = { path = "../serde_serializers" }
 reqwest = { workspace = true }
 
 [dev-dependencies]

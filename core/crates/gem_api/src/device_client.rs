@@ -8,9 +8,9 @@ use gem_jsonrpc::{RpcClientError, RpcProvider, Target};
 use primitives::name::NameRecord;
 use primitives::rewards::{RedemptionRequest, RedemptionResult};
 use primitives::{
-    AddressDetails, AddressName, AuthNonce, AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlRequest, FiatQuotes, FiatTransactionData, InAppNotification, NFTAssetData, NFTAssetId, NFTData, PortfolioAssets,
-    PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportContact, SupportMessage, SupportMessageInput, Transaction, TransactionsResponse, WalletConfigurationResult, WalletSubscription,
-    WalletSubscriptionChains, transactions_page_limit,
+    AddressDetails, AddressName, AuthNonce, AuthenticatedRequest, ChainAddress, ChartPeriod, ChartValue, Device, ExploreResponse, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlRequest, FiatQuotes, FiatTransactionData, InAppNotification,
+    MarketMetric, NFTAssetData, NFTAssetId, NFTData, PortfolioAssets, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, Rewards, ScanTransaction, ScanTransactionPayload, SupportContact, SupportMessage, SupportMessageInput,
+    Transaction, TransactionsResponse, WalletConfigurationResult, WalletSubscription, WalletSubscriptionChains, transactions_page_limit,
 };
 use serde::de::DeserializeOwned;
 use zeroize::Zeroizing;
@@ -242,6 +242,14 @@ impl<E: RpcClientError> GemDeviceApiClient<E> {
 
     pub async fn get_portfolio(&self, wallet_id: String, period: ChartPeriod, request: PortfolioAssetsRequest) -> Result<PortfolioAssets, ClientError> {
         self.send(GemDeviceApiTarget::GetPortfolio { wallet_id, period, request }).await
+    }
+
+    pub async fn get_explore(&self) -> Result<ExploreResponse, ClientError> {
+        self.send(GemDeviceApiTarget::GetExplore).await
+    }
+
+    pub async fn get_explore_chart(&self, metric: MarketMetric, period: ChartPeriod) -> Result<Vec<ChartValue>, ClientError> {
+        self.send(GemDeviceApiTarget::GetExploreChart { metric, period }).await
     }
 
     async fn send<R: DeserializeOwned>(&self, target: GemDeviceApiTarget) -> Result<R, ClientError> {

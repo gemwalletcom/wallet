@@ -38,6 +38,7 @@ import enum Gemstone.GemEarnSection
 import enum Gemstone.GemEmptyStateAction
 import enum Gemstone.GemEmptyStateText
 import enum Gemstone.GemErrorText
+import enum Gemstone.GemExploreList
 import enum Gemstone.GemFiatAmountError
 import enum Gemstone.GemFiatButtonAction
 import enum Gemstone.GemFiatTransactionBadge
@@ -84,6 +85,7 @@ import enum Gemstone.GemTransactionsFilterSummary
 import enum Gemstone.GemTransactionStateTone
 import enum Gemstone.GemTransactionTitle
 import enum Gemstone.GemTriggerOrder
+import enum Gemstone.GemValueTone
 import enum Gemstone.GemWalletConnectFailure
 import enum Gemstone.GemWalletImportKind
 import enum Gemstone.GemWalletSecret
@@ -91,6 +93,7 @@ import enum Gemstone.GemWalletSecretKind
 import enum Gemstone.GemWalletSectionKind
 import enum Gemstone.GemWalletSubtitle
 import enum Gemstone.LinkType
+import enum Gemstone.MarketMetric
 import enum Gemstone.PaymentStatus
 import enum Gemstone.PerpetualDirection
 import class Gemstone.PriceChangeCalculator
@@ -1827,6 +1830,39 @@ public extension GemWalletSectionKind {
         switch self {
         case .pinned: Localized.Common.pinned
         case .wallets: nil
+        }
+    }
+}
+
+public extension Gemstone.MarketMetric {
+    var title: String {
+        switch self {
+        case .marketCap: Localized.Asset.marketCap
+        case .fearGreed: Localized.Markets.fearGreed
+        case .volume: Localized.Markets.dailyVolume
+        }
+    }
+}
+
+public extension GemValueTone {
+    var directionTitle: String? {
+        switch self {
+        case .positive: Localized.PriceAlerts.Direction.increasesBy
+        case .negative: Localized.PriceAlerts.Direction.decreasesBy
+        case .plain, .neutral, .warning: nil
+        }
+    }
+}
+
+public extension GemExploreList {
+    var title: String {
+        switch self {
+        case .trending: Localized.Markets.trending
+        case .gainers: Localized.Markets.topGainers
+        case .losers: Localized.Markets.topLosers
+        case .popular: Localized.Assets.popular
+        case .marketCap: Localized.Asset.marketCap
+        case let .named(name): name
         }
     }
 }

@@ -93,7 +93,7 @@ class ChartViewModelTest {
     fun setUp() {
         every { chartService.newSession() } answers {
             GemChartSession(
-                savedPeriod.toGem(), currencyFlow.value.toGem(), rate = GemChartRate.Pending, chart = null, error = null, isLoading = true, isRefreshing = false,
+                metric = null, period = savedPeriod.toGem(), currency = currencyFlow.value.toGem(), rate = GemChartRate.Pending, chart = null, error = null, isLoading = true, isRefreshing = false,
                 zoom = GemChartZoom(
                     scale = 1.0,
                     offset = 0.0,

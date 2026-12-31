@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.gemwallet.android.ui.R
+import com.gemwallet.android.ui.components.buttons.SearchActionButton
 import com.gemwallet.android.ui.components.image.ListItemImageView
 import com.gemwallet.android.ui.icons.AppIcons
 import com.gemwallet.android.ui.style.listItemImage
@@ -25,7 +26,6 @@ import com.gemwallet.android.ui.theme.smallIconSize
 import uniffi.gemstone.GemWalletRow
 
 private const val ScanActionTag = "assetsScanAction"
-private const val SearchActionTag = "search"
 private const val WalletBarTag = "walletBar"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,16 +67,7 @@ internal fun WalletTopBar(walletRow: GemWalletRow?, onShowWallets: () -> Unit, o
             }
         },
         actions = {
-            IconButton(
-                onClick = onSearch,
-                Modifier.testTag(SearchActionTag),
-            ) {
-                Icon(
-                    imageVector = AppIcons.Search,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    contentDescription = stringResource(android.R.string.search_go),
-                )
-            }
+            SearchActionButton(onClick = onSearch)
         },
     )
 }

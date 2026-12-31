@@ -154,7 +154,7 @@ extension NavigationRouter {
         case let .asset(destination, walletId):
             try openTarget(path: Self.assetPath(destination), walletId: walletId)
         case let .chart(asset):
-            navigationState.openWallet(path: [Scenes.Chart(asset: asset.toPrimitives())])
+            navigationState.open(path: [Scenes.Chart(asset: asset.toPrimitives())], in: .wallet)
         case let .receive(asset, account):
             presentAssetInput(type: .receive(.asset), asset: asset.toPrimitives(), account: account.toPrimitives())
         case let .fiat(asset, account, amount, quoteType):
@@ -168,7 +168,7 @@ extension NavigationRouter {
             let from = from.toPrimitives()
             presentAssetInput(type: .swap(from.id, to?.toPrimitives().id), asset: from, account: account.toPrimitives())
         case .perpetuals:
-            navigationState.openWallet(path: [Scenes.Perpetuals()])
+            navigationState.open(path: [Scenes.Perpetuals()], in: .wallet)
         case let .rewards(code):
             navigationState.settings.setPath([Scenes.Rewards(code: code)])
         case .support:
@@ -183,20 +183,20 @@ extension NavigationRouter {
         selectTab(target.tab())
     }
 
-    func openTransactionAction(_ action: GemTransactionHeaderAction, collectiblePath: NavigationPathState) async throws {
+    func openTransactionAction(_ action: GemTransactionHeaderAction) async throws {
         switch action {
         case let .asset(assetId), let .perpetual(assetId):
             try await appendAsset(target: navigationService.openAsset(assetId: assetId))
         case let .swap(fromAssetId, toAssetId):
             try await open(target: navigationService.openSwap(fromAssetId: fromAssetId, toAssetId: toAssetId))
         case let .nft(assetId):
-            try collectiblePath.append(Scenes.Collectible.assetId(NFTAssetId.from(id: assetId)))
+            try navigationState.append(Scenes.Collectible.assetId(NFTAssetId.from(id: assetId)), to: navigationState.assetTab)
         }
     }
 
     private func appendAsset(target: GemNavigationTarget) {
         guard case let .asset(destination, _) = target else { return }
-        navigationState.appendWallet(Self.assetScene(destination))
+        navigationState.append(Self.assetScene(destination), to: navigationState.assetTab)
     }
 
     private static func assetScene(_ destination: GemAssetDestination) -> any Hashable & Codable {
@@ -215,7 +215,7 @@ extension NavigationRouter {
 
     private func openTarget(path: [any Hashable & Codable], walletId: WalletId?) throws {
         guard let walletId else {
-            return navigationState.openWallet(path: path)
+            return navigationState.open(path: path, in: .wallet)
         }
         try openWallet(walletId, path: path)
     }
@@ -309,7 +309,7 @@ extension NavigationRouter {
 
     private func openWallet(_ walletId: WalletId, path: [any Hashable & Codable]) throws {
         guard try walletSessionService.getCurrentWalletId() != walletId else {
-            return navigationState.openWallet(path: path)
+            return navigationState.open(path: path, in: .wallet)
         }
         try walletSessionService.setCurrentWalletId(walletId: walletId)
         navigationState.pendingWalletPath = path
@@ -354,7 +354,7 @@ extension NavigationRouter {
     private func completeSwap(fromAssetId: AssetId) async {
         do {
             guard case let .asset(destination, _) = try await navigationService.openAsset(assetId: fromAssetId) else { return }
-            navigationState.openWallet(path: Self.assetPath(destination))
+            navigationState.open(path: Self.assetPath(destination), in: navigationState.assetTab)
             presenter.dismiss()
         } catch {
             showError(error)

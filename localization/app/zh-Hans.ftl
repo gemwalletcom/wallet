@@ -662,6 +662,14 @@ permissions_image_photo_access_denied_description = 此应用无权访问照片�
 # Markets
 
 markets_daily_volume = 24小时交易量
+markets_fear_greed = 恐惧与贪婪
+markets_top_gainers = 涨幅榜
+markets_top_losers = 跌幅榜
+markets_trending = 热门
+
+# Explore
+
+explore_title = 探索
 
 # Search
 

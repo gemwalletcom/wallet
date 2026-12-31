@@ -154,6 +154,7 @@ remote:
   - Node
   - NodeState
   - Latency
+  - MarketMetric
   - PortfolioType
   - PortfolioChartType
   - PortfolioMarginUsage

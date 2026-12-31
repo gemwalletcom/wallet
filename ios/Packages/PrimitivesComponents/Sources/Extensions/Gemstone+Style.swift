@@ -106,6 +106,14 @@ public extension GemValueTone {
         case .plain, .neutral, .warning: .blue()
         }
     }
+
+    var directionImage: Image? {
+        switch self {
+        case .positive: Images.System.arrowTriangleUp
+        case .negative: Images.System.arrowTriangleDown
+        case .plain, .neutral, .warning: nil
+        }
+    }
 }
 
 public extension GemHeaderButtonKind {

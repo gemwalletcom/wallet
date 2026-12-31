@@ -394,6 +394,7 @@ A haptic is the short vibration that confirms what the user's finger just did, o
 - [Wallet](product/wallet.md) — the wallet screen, balances, search, and the wallets list: switching, pinning, rename, avatar, secrets, delete
 - [Portfolio](product/portfolio.md) — what the wallet was worth over time, and where its balance history comes from
 - [Assets](product/assets.md) — the asset screen with its price chart and market data, manage tokens, recent assets
+- [Explore](product/explore.md) — market figures and short lists of assets in their own tab
 - [Transfer](product/transfer.md) — send, recipient, amount, confirm, and scanned payment codes and links
 - [Transactions](product/transactions.md) — activity, filters, transaction details, pending tracking
 - [Swap](product/swap.md) — quotes, providers, slippage, price impact, approval

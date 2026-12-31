@@ -26,6 +26,7 @@ public final class GemChartServiceMock: GemChartServiceProtocol, @unchecked Send
 
     public func newSession() -> GemChartSession {
         GemChartSession(
+            metric: nil,
             period: .day,
             currency: .usd,
             rate: .known(rate: 1),

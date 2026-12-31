@@ -1,8 +1,18 @@
 use crate::model::{Platform, PriceConversion};
-use primitives::{Chain, Currency, FiatRate};
+use primitives::{Chain, ChartPeriod, Currency, FiatRate};
 
 pub(crate) fn map_fiat_rate(conversion: PriceConversion, currency: &Currency) -> Option<FiatRate> {
     conversion.quote.get(currency.as_ref()).map(|quote| FiatRate { symbol: currency.clone(), rate: quote.price })
+}
+
+pub(crate) fn map_history_interval(period: ChartPeriod) -> (&'static str, usize) {
+    match period {
+        ChartPeriod::Hour => ("5m", 12),
+        ChartPeriod::Day => ("15m", 96),
+        ChartPeriod::Week => ("1h", 168),
+        ChartPeriod::Month => ("6h", 120),
+        ChartPeriod::Year | ChartPeriod::All => ("3d", 121),
+    }
 }
 
 const COINMARKETCAP_PLATFORM_NAMES: &[(Chain, &str)] = &[

@@ -694,6 +694,11 @@ impl GemSearchListRow {
     }
 }
 
+#[uniffi::export]
+pub fn search_list_rows(lists: Vec<primitives::AssetList>) -> Vec<GemSearchListRow> {
+    lists.into_iter().map(GemSearchListRow::new).collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum GemAssetMenuAction {
     Pin { is_pinned: bool },

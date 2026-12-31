@@ -662,6 +662,14 @@ permissions_image_photo_access_denied_description = このアプリには写真�
 # Markets
 
 markets_daily_volume = 24時間取引量
+markets_fear_greed = 恐怖と強欲
+markets_top_gainers = 値上がり上位
+markets_top_losers = 値下がり上位
+markets_trending = トレンド
+
+# Explore
+
+explore_title = 探索
 
 # Search
 

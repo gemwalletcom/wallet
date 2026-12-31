@@ -37,11 +37,7 @@ struct PerpetualsScene: View {
         .navigationTitle(model.navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: model.onSelectSearchButton) {
-                    model.searchImage
-                }
-            }
+            ToolbarSearchItem(action: model.onSelectSearchButton)
         }
         .taskOnce {
             Task {

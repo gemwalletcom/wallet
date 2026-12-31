@@ -1,0 +1,34 @@
+{
+  "data": {
+    "quotes": [
+      {
+        "timestamp": "2026-12-22T19:50:00.000Z",
+        "quote": {
+          "USD": {
+            "timestamp": "2026-12-22T19:50:00.000Z",
+            "total_market_cap": 1675082887250.36,
+            "total_volume_24h": 52608990673.07
+          }
+        }
+      },
+      {
+        "timestamp": "2026-12-22T20:50:00.000Z",
+        "quote": {
+          "USD": {
+            "timestamp": "2026-12-22T20:50:00.000Z",
+            "total_market_cap": 1715225948265.84,
+            "total_volume_24h": 54097817303.39
+          }
+        }
+      }
+    ]
+  },
+  "status": {
+    "timestamp": "2026-12-23T00:48:08.335Z",
+    "error_code": 0,
+    "error_message": null,
+    "elapsed": 27,
+    "credit_count": 1,
+    "notice": null
+  }
+}

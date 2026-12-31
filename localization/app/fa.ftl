@@ -662,6 +662,14 @@ permissions_image_photo_access_denied_description = این برنامه اجاز
 # Markets
 
 markets_daily_volume = حجم ۲۴ ساعته
+markets_fear_greed = ترس و طمع
+markets_top_gainers = بیشترین رشد
+markets_top_losers = بیشترین افت
+markets_trending = پرطرفدار
+
+# Explore
+
+explore_title = کاوش
 
 # Search
 

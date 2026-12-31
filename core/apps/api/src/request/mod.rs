@@ -11,8 +11,8 @@ pub use client_country::ClientCountry;
 pub use client_ip::ClientIp;
 pub use json::Json;
 pub use params::{
-    AddressParam, AssetIdParam, ChainParam, ChartPeriodParam, CurrencyParam, DeviceIdParam, FiatProviderIdParam, FiatQuoteIdParam, FiatQuoteTypeParam, NftAssetIdParam, NftCollectionIdParam, PlatformStoreParam, QueryLimitParam, RedemptionCodeParam, SearchQueryParam,
-    SwapProviderParam, TokenIdParam, TransactionHashParam, TransactionIdParam, WalletIdParam, lenient, timestamp,
+    AddressParam, AssetIdParam, ChainParam, ChartPeriodParam, CurrencyParam, DeviceIdParam, FiatProviderIdParam, FiatQuoteIdParam, FiatQuoteTypeParam, MarketMetricParam, NftAssetIdParam, NftCollectionIdParam, PlatformStoreParam, QueryLimitParam, RedemptionCodeParam,
+    SearchQueryParam, SwapProviderParam, TokenIdParam, TransactionHashParam, TransactionIdParam, WalletIdParam, lenient, timestamp,
 };
 pub use path::Path;
 pub use queries::{ChainQuery, ChartPeriodQuery, CurrencyQuery, FromTimestampQuery};

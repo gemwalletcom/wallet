@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 pub(crate) use primitives::MAX_QUERY_LIMIT;
 use primitives::currency::Currency;
-use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId, WalletId};
+use primitives::{AssetId, Chain, ChartPeriod, DateTime, FiatProviderName, FiatQuoteType, MarketMetric, NFTAssetId, NFTCollectionId, PlatformStore, SwapProvider, TransactionId, WalletId};
 use serde::de::{self, Deserialize, Deserializer};
 
 const MAX_IDENTIFIER_LENGTH: usize = 256;
@@ -64,6 +64,7 @@ string_param!(AssetIdParam, AssetId, "asset_id", |value| identifier(value).and_t
 string_param!(FiatQuoteIdParam, String, "quote id", |value| identifier(value).map(str::to_string));
 string_param!(RedemptionCodeParam, String, "redemption code", |value| identifier(value).map(str::to_string));
 string_param!(ChartPeriodParam, ChartPeriod, "period", |value| ChartPeriod::from_str(value).ok());
+string_param!(MarketMetricParam, MarketMetric, "metric", |value| MarketMetric::from_str(value).ok());
 string_param!(SwapProviderParam, SwapProvider, "provider", |value| SwapProvider::from_str(value).ok());
 string_param!(FiatProviderIdParam, FiatProviderName, "provider", |value| FiatProviderName::from_str(value).ok());
 string_param!(SearchQueryParam, String, "query length", |value| (value.len() <= MAX_SEARCH_QUERY_LENGTH).then(|| value.to_string()));

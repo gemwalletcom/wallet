@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ fun ListItemTitleText(
     style: TextStyle = MaterialTheme.typography.titleMedium,
     maxLines: Int = 1,
     info: InfoSheetEntity? = null,
+    autoSize: TextAutoSize? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -39,6 +41,7 @@ fun ListItemTitleText(
             overflow = if (maxLines == 1) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
             style = style,
             color = color,
+            autoSize = autoSize,
         )
         if (titleBadge != null) {
             Box(

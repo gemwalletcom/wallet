@@ -3,7 +3,6 @@
 import Assets
 import Components
 import struct Gemstone.GemPerpetualMarketItem
-import struct Gemstone.GemSearchListRow
 import struct Gemstone.GemWalletSearchView
 import GemstonePrimitives
 import GemstoneServices
@@ -77,7 +76,7 @@ public struct WalletSearchScene: View {
 
             if state.showsLists {
                 Section(
-                    content: { listItems(for: view.lists) },
+                    content: { SearchListItemsView(rows: view.lists) },
                     header: { SectionHeaderView(title: model.listsTitle) },
                 )
                 .listRowInsets(.assetListRowInsets)
@@ -139,15 +138,6 @@ public struct WalletSearchScene: View {
             contextMenuItems: model.contextMenuItems,
             onSelect: model.onSelectAsset,
         )
-    }
-
-    private func listItems(for rows: [GemSearchListRow]) -> some View {
-        ForEach(rows, id: \.list.id) { row in
-            NavigationLink(value: model.listDestination(for: row)) {
-                ListItemView(model: row.listItem)
-            }
-            .accessibilityIdentifier(row.list.id)
-        }
     }
 
     private func perpetualItems(for items: [GemPerpetualMarketItem]) -> some View {

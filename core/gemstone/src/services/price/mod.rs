@@ -37,11 +37,7 @@ impl GemPriceService {
         if currency == previous {
             return Ok(());
         }
-        let Some(rate) = self.rate(currency.clone()).await? else {
-            return Err(GemServiceError::InvalidInput {
-                msg: format!("unknown currency: {currency}"),
-            });
-        };
+        let rate = self.required_rate(currency.clone()).await?;
         self.store.convert_prices(currency.clone(), rate.rate).await?;
         self.preferences.set_currency(currency)
     }
@@ -78,6 +74,12 @@ impl GemPriceService {
 
     pub async fn rate(&self, currency: Currency) -> Result<Option<FiatRate>, GemServiceError> {
         Ok(rules::rate_or_base(currency.clone(), self.store.get_rate(currency).await?))
+    }
+
+    pub async fn required_rate(&self, currency: Currency) -> Result<FiatRate, GemServiceError> {
+        self.rate(currency.clone()).await?.ok_or_else(|| GemServiceError::InvalidInput {
+            msg: format!("unknown currency: {currency}"),
+        })
     }
 }
 

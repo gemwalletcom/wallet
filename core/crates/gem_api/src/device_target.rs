@@ -2,7 +2,8 @@ use gem_client::{ClientError, build_path_with_query};
 use gem_jsonrpc::HttpMethod;
 use primitives::rewards::RedemptionRequest;
 use primitives::{
-    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrlRequest, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportContact, SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
+    AuthenticatedRequest, ChainAddress, ChartPeriod, Device, FiatQuoteType, FiatQuoteUrlRequest, MarketMetric, NFTAssetId, PortfolioAssetsRequest, PriceAlert, ReferralCode, ReportNft, ScanTransactionPayload, SupportContact,
+    SupportMessageInput, WalletSubscription, WalletSubscriptionChains,
 };
 use serde::Serialize;
 
@@ -122,6 +123,12 @@ pub enum GemDeviceApiTarget {
         period: ChartPeriod,
         request: PortfolioAssetsRequest,
     },
+
+    GetExplore,
+    GetExploreChart {
+        metric: MarketMetric,
+        period: ChartPeriod,
+    },
 }
 
 impl GemDeviceApiTarget {
@@ -144,7 +151,9 @@ impl GemDeviceApiTarget {
             | Self::GetFiatQuotes { .. }
             | Self::GetFiatTransactions { .. }
             | Self::GetNameRecord { .. }
-            | Self::GetAddressDetails(_) => HttpMethod::Get,
+            | Self::GetAddressDetails(_)
+            | Self::GetExplore
+            | Self::GetExploreChart { .. } => HttpMethod::Get,
             Self::UpdateDevice(_) | Self::UpdateSupportContact(_) => HttpMethod::Put,
             Self::DeleteSubscriptions(_) | Self::DeletePriceAlerts(_) => HttpMethod::Delete,
             Self::AddDevice(_)
@@ -206,6 +215,8 @@ impl GemDeviceApiTarget {
             Self::GetNameRecord { name, chain } => format!("/v1/devices/names/{name}?chain={chain}"),
             Self::GetAddressNames(_) => "/v1/devices/address-names".to_string(),
             Self::GetAddressDetails(request) => format!("/v1/devices/addresses/{}/{}", request.chain.as_ref(), request.address),
+            Self::GetExplore => "/v1/devices/explore".to_string(),
+            Self::GetExploreChart { metric, period } => format!("/v1/devices/explore/charts/{}?period={}", metric.as_ref(), period.as_ref()),
             Self::GetPortfolio { period, .. } => format!("/v1/devices/portfolio?period={}", period.as_ref()),
         }
     }
