@@ -14,7 +14,7 @@ use gem_wallet_connect::WCEthereumTransaction;
 use gem_wallet_connect::{EvmTransactionKind, SignDigestType, WalletConnectTransactionType};
 use primitives::{
     AddressName, AssetBasic, BlockExplorerLink, Chain, ChainAddress, EVMChain, SimulationBalanceChange, SimulationInput, SimulationPayloadField, SimulationPayloadFieldKind, SimulationPayloadValue, SimulationResult, SimulationSeverity,
-    SimulationWarning, SimulationWarningType, TransactionType, ValueAccess, VerificationStatus,
+    SimulationWarning, SimulationWarningType, TransactionType, ValueAccess, VerificationStatus, hex,
 };
 
 use crate::address_formatter::name_text;
@@ -123,11 +123,11 @@ impl GemSimulationService {
                 SimulationClient::new(provider).simulate_evm_calldata(chain, calldata, &transaction.to).await.map_err(GemstoneError::from)
             }
         };
-        futures::join!(calldata_task, self.simulate_ethereum_balance_changes(provider, transaction))
+        futures::join!(calldata_task, self.simulate_ethereum_balance_changes(provider, transaction, calldata))
     }
 
-    async fn simulate_ethereum_balance_changes(&self, provider: &EthereumProvider<AlienClient>, transaction: &WCEthereumTransaction) -> Result<SimulationResult, GemstoneError> {
-        let encoded_transaction = serde_json::to_string(&map_transaction_object(transaction)).map_err(|error| error.to_string())?;
+    async fn simulate_ethereum_balance_changes(&self, provider: &EthereumProvider<AlienClient>, transaction: &WCEthereumTransaction, calldata: &[u8]) -> Result<SimulationResult, GemstoneError> {
+        let encoded_transaction = serde_json::to_string(&map_transaction_object(transaction, calldata)).map_err(|error| error.to_string())?;
 
         Ok(provider.simulate_transaction(SimulationInput::new(encoded_transaction)).await?)
     }
@@ -177,7 +177,7 @@ fn contract_call_result(calldata: SimulationResult, balances: SimulationResult) 
     .prepend_warnings(balances.warnings)
 }
 
-fn map_transaction_object(transaction: &WCEthereumTransaction) -> TransactionObject {
+fn map_transaction_object(transaction: &WCEthereumTransaction, calldata: &[u8]) -> TransactionObject {
     TransactionObject {
         from: Some(transaction.from.clone()),
         to: transaction.to.clone(),
@@ -186,7 +186,7 @@ fn map_transaction_object(transaction: &WCEthereumTransaction) -> TransactionObj
         max_fee_per_gas: None,
         max_priority_fee_per_gas: None,
         value: transaction.value.as_ref().map(|value| format!("{value:#x}")),
-        data: transaction.data.clone().unwrap_or_default(),
+        data: hex::encode_with_0x(calldata),
     }
 }
 
@@ -548,10 +548,16 @@ mod tests {
     }
 
     #[test]
-    fn test_map_transaction_object_normalizes_empty_calldata_to_0x() {
-        let transaction_object = map_transaction_object(&mock_wc_ethereum_transaction());
+    fn test_map_transaction_object_sends_calldata_with_0x() {
+        for (data, expected) in [(None, "0x"), (Some("0x"), "0x"), (Some("0xa9059cbb"), "0xa9059cbb"), (Some("0XA9059CBB"), "0xa9059cbb"), (Some("a9059cbb"), "0xa9059cbb")] {
+            let transaction = WCEthereumTransaction {
+                data: data.map(str::to_string),
+                ..mock_wc_ethereum_transaction()
+            };
+            let calldata = simulation::decode_ethereum_calldata(&transaction).unwrap();
 
-        assert_eq!(serde_json::to_value(transaction_object).unwrap()["data"], "0x");
+            assert_eq!(serde_json::to_value(map_transaction_object(&transaction, &calldata)).unwrap()["data"], expected, "{data:?}");
+        }
     }
 
     #[test]
@@ -564,7 +570,7 @@ mod tests {
             ..mock_wc_ethereum_transaction()
         };
 
-        let transaction_object = map_transaction_object(&transaction);
+        let transaction_object = map_transaction_object(&transaction, &[]);
 
         assert_eq!(transaction_object.gas.as_deref(), Some("0x5208"));
         assert_eq!(transaction_object.gas_price, None);
