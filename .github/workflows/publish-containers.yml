@@ -13,6 +13,7 @@ env:
 
 concurrency:
   group: publish-containers-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # One job per image, so each is attested seconds after its push rather than
