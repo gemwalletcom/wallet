@@ -110,7 +110,8 @@ impl GemFiatQuoteService {
 #[cfg(test)]
 mod tests {
     use futures::executor::block_on;
-    use primitives::{Asset, Chain};
+    use gem_wallet_auth::verify_auth_signature;
+    use primitives::{Asset, AuthMessage, Chain, FiatQuoteUrlRequest};
 
     use super::super::GemFiatQuoteRequest;
     use super::super::testkit::FiatQuoteTestkit;
@@ -161,5 +162,14 @@ mod tests {
             "a bought asset has to be visible in the wallet when the provider sends the user back"
         );
         assert_eq!(testkit.wallets.passwords.create_requests.lock().unwrap().last(), Some(&false), "the wallet signs the quote it opens");
+
+        let request = testkit.provider.requested_bodies().iter().find_map(|body| serde_json::from_slice::<FiatQuoteUrlRequest>(body).ok()).unwrap();
+        let wallet = block_on(testkit.service.session.require_current_wallet()).unwrap();
+        let message = AuthMessage {
+            auth_nonce: "quote-1".to_string(),
+            ..AuthMessage::mock(Chain::Ethereum, &wallet.account(Chain::Ethereum).unwrap().address)
+        };
+        assert_eq!(request.quote_id, "quote-1");
+        assert!(verify_auth_signature(&message, &request.signature));
     }
 }

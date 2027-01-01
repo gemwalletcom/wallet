@@ -149,7 +149,7 @@ impl GemKeystore {
         ChainTransactionSigner::new(account.chain).sign_input(input, self.signing_key(&keystore_id, account, password)?)
     }
     pub fn sign_auth(&self, keystore_id: String, account: &Account, message: &AuthMessage, password: Vec<u8>) -> Result<String, GemstoneError> {
-        Ok(gem_auth::sign_auth_message(message, &self.signing_key(&keystore_id, account, password)?)?)
+        Ok(gem_wallet_auth::sign_auth_message(message, &self.signing_key(&keystore_id, account, password)?)?)
     }
 }
 

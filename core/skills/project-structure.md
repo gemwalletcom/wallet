@@ -53,12 +53,15 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `gem_hash/`: Hashing utilities for blockchain operations
 - `gem_fluent/`: Reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator
 - `chain_primitives/`: Primitive types specific to blockchain operations
-- `gem_address/`: Address validation for every chain, shared by the apps' address inputs and the server
+- `gem_address/`: Address validation and the standard spelling of an address for every chain, shared by the apps' address inputs and the server
+- `gem_derivation/`: Public keys, addresses and accounts from a private key for every chain; recovery phrases are its `mnemonic` feature
+- `gem_auth/`: The signature that authenticates a device's requests
+- `gem_wallet_auth/`: The signature that proves a wallet controls its address, on every chain
 - `chain_traits/`: Common traits for blockchain implementations
 
 ### Cross-Chain Operations
 - `swapper/`: Standalone swap/exchange integration crate supporting DEX and CEX swaps across multiple chains
-- `signer/`: Cryptographic signing operations for transactions across multiple blockchain types
+- `signer/`: Signing, verification and key recovery for every key type; it depends on no chain crate
 
 ### Data & Storage
 - `primitives/`: Models shared across crates: what the apps and the server exchange, every type `just generate-models` reads (`Model` derives and `remote_types.yml` entries), and the types storage and domain crates hand to `services`. Code with one owning crate lives in that crate, so an edit to it does not rebuild every crate that depends on `primitives`
@@ -99,7 +102,7 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 ```
 gemstone/          ← generates UniFFI bindings and builds the Android AAR and iOS static libraries
   ├── swapper/     ← DEX/CEX swap integrations (uses gem_* chain crates)
-  ├── signer/      ← transaction signing (uses chain_primitives, gem_hash)
+  ├── signer/      ← transaction signing (uses gem_crypto, gem_hash)
   └── primitives/  ← central types shared by almost everything
 
 gem_* chain crates (gem_evm, gem_solana, ...)

@@ -11,8 +11,9 @@ Gem Keystore v4 stores one encrypted secret file per controlled wallet. Wallet/a
 ## Core Ownership
 
 - `gem_keystore`: BIP-39 helpers, v4 encrypted file format, v3 WalletCore reader, raw secret storage. The `Keystore` trait is the backend-neutral contract (import, decrypt, verify, change password, list, delete); `FileKeystore` is its unix file backend (owner-only files, atomic rename, process-global lock). Sealing and opening a v4 secret lives in `storage/secret.rs`, so a browser backend only has to supply record IO. `open`, `import_v3` and `delete_v3` are file-backend-only.
-- `gem_derivation`: wallet id derivation, account derivation, private-key import validation, chain address creation, account public keys (`Account.extended_public_key`).
+- `gem_derivation`: wallet id derivation, account derivation, private-key import validation, chain address creation, account public keys (`Account.extended_public_key`). Recovery phrases are its `mnemonic` feature, which only `gemstone` turns on.
 - `gem_auth`: shared device-auth header format (Ed25519 build + verify), used by both the client and the backend.
+- `gem_wallet_auth`: the [wallet authentication](DEVICE.md#wallet-authentication) signature of every chain, signed by the client and verified by the backend.
 - `gemstone`: UniFFI boundary over `gem_keystore` and `gem_derivation`, plus keystore-internal signing (`GemKeystore.sign`/`sign_auth`, `MessageSigner.sign_with_keystore`) routed over the per-chain `gem_*` signer crates, and the client device-auth wrappers.
 - `GemWalletService` owns create/import/delete/export orchestration, duplicate detection, wallet-store updates, current-wallet changes, and subscription invalidation. Mobile apps provide the database, file, authentication, and secure-password adapters plus UI.
 

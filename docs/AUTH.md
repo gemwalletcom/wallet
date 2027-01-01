@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## Authentication for an action
 
-iOS asks while the wallet password is read, because the Keychain protects the password itself. Android asks first and reads the password after, except where Core decides by itself that it needs a wallet signature (Buy and Sell): there the read asks, as on iOS, and only when the Keystore refuses it, so not within `10 seconds` of the last confirmation. Rewards asks first, and the read asks again only if that confirmation ran out.
+iOS asks while the wallet password is read, because the Keychain protects the password itself. Android asks first and reads the password after, except in Buy and Sell, where Core signs the quote: there the read asks, as on iOS, and only when the Keystore refuses it, so not within `10 seconds` of the last confirmation. Rewards asks first, and the read asks again only if that confirmation ran out.
 
 ### iOS
 

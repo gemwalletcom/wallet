@@ -42,6 +42,7 @@ gem_aptos = { path = "../crates/gem_aptos", features = ["rpc"] }
 gem_address = { path = "../crates/gem_address" }
 gem_api = { path = "../crates/gem_api" }
 gem_auth = { path = "../crates/gem_auth" }
+gem_wallet_auth = { path = "../crates/gem_wallet_auth" }
 gem_hash = { path = "../crates/gem_hash" }
 gem_jsonrpc = { path = "../crates/gem_jsonrpc", features = ["uniffi"] }
 gem_client = { path = "../crates/gem_client" }
@@ -57,7 +58,7 @@ gem_polkadot = { path = "../crates/gem_polkadot", features = ["rpc", "signer"] }
 gem_wallet_connect = { path = "../crates/gem_wallet_connect" }
 wallet_connect_protocol = { path = "../crates/wallet_connect_protocol" }
 gem_keystore = { path = "../crates/gem_keystore", features = ["v3"] }
-gem_derivation = { path = "../crates/gem_derivation" }
+gem_derivation = { path = "../crates/gem_derivation", features = ["mnemonic"] }
 gem_crypto = { path = "../crates/gem_crypto", features = ["random"] }
 gem_uuid = { path = "../crates/gem_uuid" }
 chain_traits = { path = "../crates/chain_traits" }

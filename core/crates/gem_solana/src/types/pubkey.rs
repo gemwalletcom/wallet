@@ -64,11 +64,16 @@ impl fmt::Display for Pubkey {
 }
 
 impl Pubkey {
+    const MAX_ENCODED_LENGTH: usize = 44;
+
     pub const fn new(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
 
     pub fn from_base58(s: &str) -> SolanaResult<Self> {
+        if s.len() > Self::MAX_ENCODED_LENGTH {
+            return Err(SolanaError::invalid_input("Solana public key is too long"));
+        }
         let bytes = decode_base58(s).map_err(|_| SolanaError::invalid_input(format!("Invalid public key: failed to decode base58: {s}")))?;
 
         if bytes.len() != 32 {

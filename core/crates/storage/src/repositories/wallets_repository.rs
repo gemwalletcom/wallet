@@ -63,6 +63,7 @@ pub trait WalletsRepository {
     fn get_subscriptions_by_wallet_id(&mut self, device_id: i32, wallet_id: i32) -> Result<Vec<ChainAddress>, DatabaseError>;
     fn get_subscriptions_wallet_address_for_chain(&mut self, device_id: i32, wallet_id: i32, chain: Chain) -> Result<WalletAddress, DatabaseError>;
     fn get_devices_by_wallet_id(&mut self, wallet_id: i32) -> Result<Vec<Device>, DatabaseError>;
+    fn get_devices_by_wallet_address(&mut self, wallet_id: i32, address_id: i32) -> Result<Vec<Device>, DatabaseError>;
     fn add_subscriptions(&mut self, device_id: i32, subscriptions: Vec<(i32, Chain, String)>) -> Result<usize, DatabaseError>;
     fn delete_subscriptions(&mut self, device_id: i32, subscriptions: Vec<(i32, Chain, String)>) -> Result<usize, DatabaseError>;
     fn delete_wallet_chains(&mut self, device_id: i32, wallet_id: i32, chains: Vec<Chain>) -> Result<usize, DatabaseError>;
@@ -197,6 +198,17 @@ impl WalletsRepository for DatabaseClient {
         Ok(rows.iter().map(DeviceRow::as_primitive).collect())
     }
 
+    fn get_devices_by_wallet_address(&mut self, wallet_id: i32, address_id: i32) -> Result<Vec<Device>, DatabaseError> {
+        let rows = wallets_subscriptions::table
+            .inner_join(devices::table)
+            .filter(wallets_subscriptions::wallet_id.eq(wallet_id))
+            .filter(wallets_subscriptions::address_id.eq(address_id))
+            .select(DeviceRow::as_select())
+            .distinct()
+            .load(&mut self.connection)?;
+        Ok(rows.iter().map(DeviceRow::as_primitive).collect())
+    }
+
     fn add_wallet_addresses(&mut self, addresses: Vec<String>) -> Result<HashMap<String, i32>, DatabaseError> {
         if addresses.is_empty() {
             return Ok(HashMap::new());
@@ -313,6 +325,26 @@ mod database_integration_tests {
 
                 assert_eq!(client.add_subscriptions(device_id, subscriptions.clone())?, 20_000);
                 assert_eq!(client.add_subscriptions(device_id, subscriptions)?, 0);
+                Ok::<_, DatabaseError>(())
+            })
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_get_devices_by_wallet_address() {
+        Database::mock()
+            .run(|client| {
+                client.add_chains(vec![Chain::Bitcoin])?;
+                let owner = RewardsUser::mock(client, "owner")?;
+                let stranger = RewardsUser::mock(client, "stranger")?;
+                client.add_subscriptions(stranger.device_id, vec![(owner.wallet_id, Chain::Bitcoin, "stranger".to_string())])?;
+                let addresses = client.add_wallet_addresses(vec!["owner".to_string(), "stranger".to_string()])?;
+
+                for address in ["owner", "stranger"] {
+                    let devices = client.get_devices_by_wallet_address(owner.wallet_id, addresses[address])?;
+                    assert_eq!(devices.into_iter().map(|device| device.id).collect::<Vec<_>>(), [address]);
+                }
                 Ok::<_, DatabaseError>(())
             })
             .await

@@ -1,7 +1,7 @@
-use alloy_primitives::{Address, Signature as EthereumSignature};
+use alloy_primitives::Address;
 use gem_crypto::random;
 use primitives::SignerError;
-use secp256k1::ecdsa::{RecoverableSignature, RecoveryId, Signature};
+use secp256k1::ecdsa::{RecoverableSignature, RecoveryId};
 use secp256k1::{Message, PublicKey, SECP256K1, SecretKey};
 use zeroize::Zeroizing;
 
@@ -35,19 +35,22 @@ pub(crate) fn sign_ethereum_digest(digest: &[u8], private_key: &[u8]) -> Result<
 }
 
 pub(crate) fn recover_ethereum_address(digest: &[u8; 32], signature: &[u8]) -> Result<String, SignerError> {
-    let invalid = || SignerError::invalid_input("Invalid Ethereum signature");
-    let signature = EthereumSignature::try_from(signature).map_err(SignerError::from_display)?;
-    let compact = [signature.r().to_be_bytes::<32>(), signature.s().to_be_bytes::<32>()].concat();
-    let standard = Signature::from_compact(&compact).map_err(|_| invalid())?;
+    let public_key = recover_public_key(digest, signature)?;
+    Ok(Address::from_raw_public_key(&public_key.serialize_uncompressed()[1..]).to_checksum(None))
+}
+
+pub(crate) fn recover_public_key(digest: &[u8; 32], signature: &[u8]) -> Result<PublicKey, SignerError> {
+    let invalid = || SignerError::invalid_input("Invalid Secp256k1 signature");
+    let (v, compact) = signature.split_last().ok_or_else(invalid)?;
+    let recovery_id = RecoveryId::from_i32(v.checked_sub(ETHEREUM_RECOVERY_ID_OFFSET).unwrap_or(*v).into()).map_err(|_| invalid())?;
+    let recoverable = RecoverableSignature::from_compact(compact, recovery_id).map_err(|_| invalid())?;
+    let standard = recoverable.to_standard();
     let mut normalized = standard;
     normalized.normalize_s();
     if normalized != standard {
-        return Err(SignerError::invalid_input("Ethereum signature is not low-S"));
+        return Err(SignerError::invalid_input("Secp256k1 signature is not low-S"));
     }
-    let recovery_id = RecoveryId::from_i32(i32::from(signature.v())).map_err(|_| invalid())?;
-    let recoverable = RecoverableSignature::from_compact(&compact, recovery_id).map_err(|_| invalid())?;
-    let public_key = SECP256K1.recover_ecdsa(&Message::from_digest(*digest), &recoverable).map_err(|_| invalid())?;
-    Ok(Address::from_raw_public_key(&public_key.serialize_uncompressed()[1..]).to_checksum(None))
+    SECP256K1.recover_ecdsa(&Message::from_digest(*digest), &recoverable).map_err(|_| invalid())
 }
 
 pub fn public_key_from_private(private_key: &[u8]) -> Result<Vec<u8>, SignerError> {
@@ -155,9 +158,9 @@ mod tests {
         assert_eq!(recover_ethereum_address(&DIGEST, &signature).unwrap(), TEST_PRIVATE_KEY_ETHEREUM_ADDRESS);
 
         signature[RECOVERY_ID_INDEX] = 2;
-        assert!(recover_ethereum_address(&DIGEST, &signature).is_err());
-        assert!(recover_ethereum_address(&DIGEST, &signature[..RECOVERY_ID_INDEX]).is_err());
-        assert_eq!(recover_ethereum_address(&DIGEST, &[0u8; 65]), Err(SignerError::invalid_input("Invalid Ethereum signature")));
+        for invalid in [signature.as_slice(), &signature[..RECOVERY_ID_INDEX], &[0u8; 65], &[]] {
+            assert_eq!(recover_ethereum_address(&DIGEST, invalid), Err(SignerError::invalid_input("Invalid Secp256k1 signature")));
+        }
     }
 
     #[test]
@@ -167,7 +170,7 @@ mod tests {
         let order = U256::from_str_radix(CURVE_ORDER, 16).unwrap();
         let high_s = order - U256::from_be_slice(&rs[32..]);
         let forged = [&rs[..32], high_s.to_be_bytes::<32>().as_slice(), &[recovery_id ^ 1]].concat();
-        assert_eq!(recover_ethereum_address(&DIGEST, &forged), Err(SignerError::invalid_input("Ethereum signature is not low-S")));
+        assert_eq!(recover_ethereum_address(&DIGEST, &forged), Err(SignerError::invalid_input("Secp256k1 signature is not low-S")));
 
         let digest = hex::decode("5eb4f5a33c621f32a8622d5f943b6b102994dfe4e5aebbefe69bb1b2aa0fc93e").unwrap().try_into().unwrap();
         let alloy_high_s = hex::decode("48b55bfa915ac795c431978d8a6a992b628d557da5ff759b307d495a36649353efffd310ac743f371de3b9f7f9cb56c0b28ad43601b4ab949f53faa07bd2c8041b").unwrap();

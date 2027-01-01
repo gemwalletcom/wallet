@@ -40,7 +40,7 @@ pub(crate) trait Repository: Send + Sync {
     async fn set_fiat_assets(&self, provider: FiatProviderName, assets: Vec<FiatAsset>) -> Result<usize, DatabaseError>;
     async fn set_countries(&self, provider: FiatProviderName, countries: Vec<FiatProviderCountry>) -> Result<usize, DatabaseError>;
     async fn update_fiat_transaction(&self, provider: FiatProviderName, update: FiatTransactionUpdate) -> Result<(FiatTransactionRecord, FiatTransactionRecord), DatabaseError>;
-    async fn get_notification_context(&self, asset_id: AssetId, wallet_row_id: i32) -> Result<NotificationContext, DatabaseError>;
+    async fn get_notification_context(&self, asset_id: AssetId, wallet_row_id: i32, address_id: i32) -> Result<NotificationContext, DatabaseError>;
 }
 
 pub(crate) struct PostgresRepository {
@@ -149,13 +149,13 @@ impl Repository for PostgresRepository {
         self.database.run(move |client| client.update_fiat_transaction(provider, update)).await
     }
 
-    async fn get_notification_context(&self, asset_id: AssetId, wallet_row_id: i32) -> Result<NotificationContext, DatabaseError> {
+    async fn get_notification_context(&self, asset_id: AssetId, wallet_row_id: i32, address_id: i32) -> Result<NotificationContext, DatabaseError> {
         self.database
             .run(move |client| {
                 Ok(NotificationContext {
                     asset: client.get_asset(&asset_id)?,
                     wallet_id: client.get_wallet_by_id(wallet_row_id)?.wallet_id,
-                    devices: client.get_devices_by_wallet_id(wallet_row_id)?,
+                    devices: client.get_devices_by_wallet_address(wallet_row_id, address_id)?,
                 })
             })
             .await

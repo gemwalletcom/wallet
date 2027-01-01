@@ -29,7 +29,7 @@ pub use asset_catalog::AssetCatalogCacher;
 pub use chart_candles::ChartCandlesCacher;
 pub use check_schedule::CheckScheduleCacher;
 pub use fee_estimates::FeeEstimatesCacher;
-pub use fiat_quote::CachedFiatQuote;
+pub use fiat_quote::{CachedFiatQuote, FiatQuoteCacher};
 pub use markets::MarketsCacher;
 pub use nft_asset_ids::NftAssetIdsCacher;
 pub use price::{PriceCacher, price_channel};

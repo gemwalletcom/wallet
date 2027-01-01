@@ -1,6 +1,7 @@
 use alloy_primitives::hex;
-use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use ed25519_dalek::{Signer, SigningKey};
 use gem_encoding::{decode_base64, encode_base64};
+use signer::verify_ed25519_signature;
 use zeroize::Zeroizing;
 
 const GEM_AUTH_SCHEME: &str = "Gem ";
@@ -81,16 +82,6 @@ pub fn verify_device_signature(public_key_hex: &str, message: &str, signature: &
         return false;
     };
     verify_ed25519_signature(&pk_bytes, message.as_bytes(), signature)
-}
-
-pub(crate) fn verify_ed25519_signature(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
-    let Ok(verifying_key) = VerifyingKey::try_from(public_key) else {
-        return false;
-    };
-    let Ok(signature) = Signature::from_slice(signature) else {
-        return false;
-    };
-    verifying_key.verify_strict(message, &signature).is_ok()
 }
 
 #[cfg(test)]

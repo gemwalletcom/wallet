@@ -1,21 +1,18 @@
-use gem_cardano::public_key_from_extended_secret;
+use signer::{CardanoExtendedKeyPair, ED25519_PUBLIC_KEY_LENGTH};
 
 use crate::{AccountDerivationError, read_array};
 
-const KEY_LENGTH: usize = 32;
-const STAKE_SECRET_OFFSET: usize = 96;
-
-pub(crate) fn address_from_extended_private_key(private_key: &[u8]) -> Result<String, AccountDerivationError> {
-    let (payment_public_key, stake_public_key) = public_keys_from_extended_private_key(private_key)?;
-    Ok(gem_cardano::address_from_public_keys(payment_public_key, stake_public_key)?)
-}
-
-fn public_keys_from_extended_private_key(private_key: &[u8]) -> Result<([u8; KEY_LENGTH], [u8; KEY_LENGTH]), AccountDerivationError> {
-    if private_key.len() != signer::CARDANO_EXTENDED_PRIVATE_KEY_LENGTH {
-        return Err(AccountDerivationError::invalid_input("invalid Cardano private key length"));
+pub(crate) fn address_from_public_keys(public_keys: &[u8]) -> Result<String, AccountDerivationError> {
+    if public_keys.len() != ED25519_PUBLIC_KEY_LENGTH * 2 {
+        return Err(AccountDerivationError::invalid_input("invalid Cardano public keys length"));
     }
 
-    Ok((public_key_from_extended_secret(read_array(private_key, 0)), public_key_from_extended_secret(read_array(private_key, STAKE_SECRET_OFFSET))))
+    Ok(gem_cardano::address_from_public_keys(read_array(public_keys, 0), read_array(public_keys, ED25519_PUBLIC_KEY_LENGTH))?)
+}
+
+pub(crate) fn public_keys_from_extended_private_key(private_key: &[u8]) -> Result<Vec<u8>, AccountDerivationError> {
+    let key_pair = CardanoExtendedKeyPair::from_private_key(private_key)?;
+    Ok([key_pair.payment_public_key(), key_pair.stake_public_key()].concat())
 }
 
 #[cfg(test)]
@@ -24,7 +21,7 @@ mod tests {
     use primitives::{decode_hex, hex};
 
     #[test]
-    fn test_cardano_address_from_extended_private_key() {
+    fn test_cardano_address_from_public_keys() {
         let private_key = decode_hex(
             "e8c8c5b2df13f3abed4e6b1609c808e08ff959d7e6fc3d849e3f2880550b5744\
              37aa559095324d78459b9bb2da069da32337e1cc5da78f48e1bd084670107f31\
@@ -35,16 +32,12 @@ mod tests {
         )
         .unwrap();
 
+        let public_keys = public_keys_from_extended_private_key(&private_key).unwrap();
+
+        assert_eq!(hex::encode(&public_keys[..ED25519_PUBLIC_KEY_LENGTH]), "fafa7eb4146220db67156a03a5f7a79c666df83eb31abbfbe77c85e06d40da31");
         assert_eq!(
-            address_from_extended_private_key(&private_key).unwrap(),
+            address_from_public_keys(&public_keys).unwrap(),
             "addr1qxxe304qg9py8hyyqu8evfj4wln7dnms943wsugpdzzsxnkvvjljtzuwxvx0pnwelkcruy95ujkq3aw6rl0vvg32x35qc92xkq"
         );
-    }
-
-    #[test]
-    fn test_cardano_public_key_from_extended_secret() {
-        let secret = decode_hex("e8c8c5b2df13f3abed4e6b1609c808e08ff959d7e6fc3d849e3f2880550b5744").unwrap().try_into().unwrap();
-
-        assert_eq!(hex::encode(public_key_from_extended_secret(secret)), "fafa7eb4146220db67156a03a5f7a79c666df83eb31abbfbe77c85e06d40da31");
     }
 }

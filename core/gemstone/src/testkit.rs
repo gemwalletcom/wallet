@@ -28,6 +28,7 @@ pub struct TestAlienProvider {
     by_request_type: Vec<(String, Arc<AlienResponse>)>,
     requested: Mutex<Vec<String>>,
     requested_types: Mutex<Vec<String>>,
+    requested_bodies: Mutex<Vec<Vec<u8>>>,
     signed_wallet_ids: Mutex<Vec<String>>,
     error: Option<AlienError>,
     jsonrpc: Option<MockClient>,
@@ -43,6 +44,7 @@ impl TestAlienProvider {
             by_request_type: Vec::new(),
             requested: Mutex::new(Vec::new()),
             requested_types: Mutex::new(Vec::new()),
+            requested_bodies: Mutex::new(Vec::new()),
             signed_wallet_ids: Mutex::new(Vec::new()),
             error: None,
             jsonrpc: None,
@@ -101,6 +103,10 @@ impl TestAlienProvider {
         self.requested_types.lock().unwrap().clone()
     }
 
+    pub fn requested_bodies(&self) -> Vec<Vec<u8>> {
+        self.requested_bodies.lock().unwrap().clone()
+    }
+
     pub fn signed_wallet_ids(&self) -> Vec<String> {
         self.signed_wallet_ids.lock().unwrap().clone()
     }
@@ -111,6 +117,7 @@ impl AlienProvider for TestAlienProvider {
     async fn request(&self, target: AlienTarget) -> Result<Arc<AlienResponse>, AlienError> {
         let path = target.url.find("/v").map(|index| target.url[index..].to_string()).unwrap_or(target.url);
         self.requested.lock().unwrap().push(path.clone());
+        self.requested_bodies.lock().unwrap().extend(target.body.clone());
         if let Some(signature) = target.headers.as_ref().and_then(|headers| gem_auth::DeviceSignature::from_fields(|name| headers.get(name).map(String::as_str))) {
             self.signed_wallet_ids.lock().unwrap().push(signature.wallet_id.unwrap_or_default());
         }

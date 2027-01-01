@@ -42,12 +42,14 @@ impl From<primitives::SignerError> for AccountDerivationError {
     }
 }
 
+#[cfg(feature = "mnemonic")]
 impl From<gem_keystore::KeystoreError> for AccountDerivationError {
     fn from(error: gem_keystore::KeystoreError) -> Self {
         Self::InvalidInput(error.to_string())
     }
 }
 
+#[cfg(feature = "mnemonic")]
 impl From<gem_crypto::CryptoError> for AccountDerivationError {
     fn from(error: gem_crypto::CryptoError) -> Self {
         match error {

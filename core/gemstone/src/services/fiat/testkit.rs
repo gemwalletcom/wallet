@@ -61,6 +61,7 @@ pub struct FiatQuoteTestkit {
     pub balances: Arc<MemoryBalanceStore>,
     pub recents: Arc<MemoryRecentActivityStore>,
     pub wallets: WalletTestkit,
+    pub provider: Arc<TestAlienProvider>,
 }
 
 impl FiatQuoteTestkit {
@@ -90,10 +91,18 @@ impl FiatQuoteTestkit {
         let balance = Arc::new(GemBalanceService::new(gateway, balances.clone(), assets.clone(), session.clone(), Arc::new(SubscriptionTestkit::new(&[], &[]).service)));
         let fiat = Arc::new(GemFiatService::new(api, assets, Arc::new(MemoryFiatStore::default())));
         Self {
-            service: GemFiatQuoteService::new(fiat, balance, session.clone(), Arc::new(GemRecentActivityService::new(recents.clone(), session)), Arc::new(GemConfigService::mock(provider)), auth),
+            service: GemFiatQuoteService::new(
+                fiat,
+                balance,
+                session.clone(),
+                Arc::new(GemRecentActivityService::new(recents.clone(), session)),
+                Arc::new(GemConfigService::mock(provider.clone())),
+                auth,
+            ),
             balances,
             recents,
             wallets,
+            provider,
         }
     }
 }

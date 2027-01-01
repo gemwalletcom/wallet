@@ -1,13 +1,12 @@
 use gem_hash::blake2::blake2b_224;
 use primitives::hex;
 use primitives::{ChainSigner, SignerError, SignerInput};
+use signer::CardanoExtendedKeyPair;
 
 use crate::{
     address::ShelleyAddress,
     planner::{plan_transfer, transaction_from_plan},
 };
-
-use super::extended_key::CardanoExtendedKeyPair;
 
 pub struct CardanoChainSigner;
 
@@ -15,7 +14,7 @@ impl ChainSigner for CardanoChainSigner {
     fn sign_transfer(&self, input: &SignerInput, private_key: &[u8]) -> Result<String, SignerError> {
         let plan = plan_transfer(&input.input)?;
         let key_pair = CardanoExtendedKeyPair::from_private_key(private_key)?;
-        let public_key = key_pair.public_key();
+        let public_key = key_pair.payment_public_key();
         let sender = ShelleyAddress::parse(&input.sender_address)?;
         let payment_hash = blake2b_224(&public_key);
         if sender.payment_hash() != payment_hash.as_slice() {
@@ -52,7 +51,7 @@ mod tests {
         let signature = key_pair.sign(&transaction_id);
 
         assert_eq!(
-            hex::encode(transaction.signed_bytes(&key_pair.public_key(), &signature)),
+            hex::encode(transaction.signed_bytes(&key_pair.payment_public_key(), &signature)),
             "84a40082825820554f2fd942a23d06835d26bbd78f0106fa94c8a551114a0bef81927f66467af000825820f074134aabbfb13b8aec7cf5465b1e5a862bde5cb88532cc7e64619179b3e76701018182583901558dd902616f5cd01edcc62870cb4748c45403f1228218bee5b628b526f0ca9e7a2c04d548fbd6ce86f358be139fe680652536437d1d6fd51a006acfc0021a000f4240031a032dcd55a100818258206d8a0b425bd2ec9692af39b1c0cf0e51caa07a603550e22f54091e872c7df29058407519e5e7391f8a47f58c8ded1ce532dc80910ef25b108b1092cb58e86a318964956d00af763087fddabf631d00508d1e9c206eaf762176f538042f5c52f6d902f5f6"
         );
         assert_eq!(hex::encode(transaction_id), "92859ce37002afc9185c5a918e6596b90258dd3b59ea686ec625bf1b15a5c101");

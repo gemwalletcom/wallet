@@ -230,6 +230,7 @@ dependencies = [
  "gem_jsonrpc",
  "gem_reqwest",
  "gem_tracing",
+ "gem_wallet_auth",
  "http",
  "http-body-util",
  "http_server",
@@ -2005,9 +2006,6 @@ dependencies = [
  "ed25519-dalek",
  "gem_encoding",
  "gem_hash",
- "primitives",
- "serde",
- "serde_json",
  "signer",
  "zeroize",
 ]
@@ -2067,7 +2065,6 @@ dependencies = [
  "async-trait",
  "bech32",
  "chain_traits",
- "curve25519-dalek",
  "futures",
  "gem_cardano",
  "gem_client",
@@ -2080,8 +2077,8 @@ dependencies = [
  "serde_json",
  "serde_serializers",
  "settings",
+ "signer",
  "tokio",
- "zeroize",
 ]
 
 [[package]]
@@ -2142,6 +2139,7 @@ dependencies = [
  "gem_cardano",
  "gem_cosmos",
  "gem_crypto",
+ "gem_derivation",
  "gem_encoding",
  "gem_evm",
  "gem_hash",
@@ -2602,6 +2600,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "gem_wallet_auth"
+version = "2.114.119"
+dependencies = [
+ "alloy-primitives",
+ "gem_address",
+ "gem_derivation",
+ "primitives",
+ "serde",
+ "serde_json",
+ "signer",
+ "strum",
+]
+
+[[package]]
 name = "gem_wallet_connect"
 version = "2.114.119"
 dependencies = [
@@ -2703,6 +2715,7 @@ dependencies = [
  "gem_ton",
  "gem_tron",
  "gem_uuid",
+ "gem_wallet_auth",
  "gem_wallet_connect",
  "gem_xrp",
  "gem_zcash",
@@ -4718,7 +4731,6 @@ dependencies = [
  "fiat",
  "futures",
  "gem_address",
- "gem_auth",
  "gem_client",
  "gem_crypto",
  "gem_evm",
@@ -4727,6 +4739,7 @@ dependencies = [
  "gem_solana",
  "gem_tracing",
  "gem_uuid",
+ "gem_wallet_auth",
  "in_app_notifications",
  "job_runner",
  "lists",
@@ -4843,9 +4856,11 @@ version = "2.114.119"
 dependencies = [
  "alloy-primitives",
  "bech32",
+ "curve25519-dalek",
  "ed25519-dalek",
  "gem_crypto",
  "gem_encoding",
+ "gem_hash",
  "mysten-mldsa-native-rs",
  "primitives",
  "secp256k1",

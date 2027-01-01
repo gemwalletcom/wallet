@@ -1,5 +1,6 @@
 use chain_primitives::checksum_address;
-use primitives::{Address, Chain, ChainType};
+use gem_ton::Address as TonAddress;
+use primitives::{Address, BITCOINCASH_PREFIX, Chain, ChainType};
 
 pub fn parse_address(address: &str, chain: Chain) -> Option<String> {
     validate_address(address, chain).then(|| checksum_address(address, chain))
@@ -7,9 +8,34 @@ pub fn parse_address(address: &str, chain: Chain) -> Option<String> {
 
 pub fn is_derived_address(address: &str, chain: Chain) -> bool {
     match chain {
-        Chain::Aptos => address.strip_prefix("0x").is_some_and(|hex| !hex.is_empty() && validate_address(&format!("0x{hex:0>64}"), chain)),
+        Chain::Aptos => full_aptos_address(address).is_some_and(|address| validate_address(&address, chain)),
         _ => parse_address(address, chain).as_deref() == Some(address),
     }
+}
+
+pub fn standard_address(address: &str, chain: Chain) -> Option<String> {
+    match chain.chain_type() {
+        ChainType::Aptos => full_aptos_address(address),
+        ChainType::Ton => TonAddress::try_parse(address).map(|address| address.encode_non_bounceable()),
+        ChainType::Bitcoin => Some(address.strip_prefix(BITCOINCASH_PREFIX).unwrap_or(address).to_string()),
+        ChainType::Ethereum
+        | ChainType::HyperCore
+        | ChainType::Solana
+        | ChainType::Cosmos
+        | ChainType::Tron
+        | ChainType::Sui
+        | ChainType::Xrp
+        | ChainType::Near
+        | ChainType::Stellar
+        | ChainType::Algorand
+        | ChainType::Polkadot
+        | ChainType::Cardano => Some(address.to_string()),
+    }
+}
+
+fn full_aptos_address(address: &str) -> Option<String> {
+    let hex = address.strip_prefix("0x").filter(|hex| !hex.is_empty())?;
+    Some(format!("0x{hex:0>64}"))
 }
 
 pub fn validate_address(address: &str, chain: Chain) -> bool {
@@ -18,7 +44,7 @@ pub fn validate_address(address: &str, chain: Chain) -> bool {
         ChainType::Ethereum | ChainType::HyperCore => gem_evm::validate_address(address),
         ChainType::Solana => gem_solana::SolanaAddress::is_valid(address),
         ChainType::Cosmos => gem_cosmos::address::CosmosAddress::is_valid_for_chain(address, chain),
-        ChainType::Ton => gem_ton::Address::is_valid(address),
+        ChainType::Ton => TonAddress::is_valid(address),
         ChainType::Tron => gem_tron::address::TronAddress::is_valid(address),
         ChainType::Aptos => gem_aptos::AccountAddress::is_valid(address),
         ChainType::Sui => gem_sui::address::SuiAddress::is_valid(address),
@@ -36,7 +62,7 @@ pub fn validate_address(address: &str, chain: Chain) -> bool {
 mod tests {
     use gem_derivation::derive_accounts_from_mnemonic;
     use primitives::testkit::ABANDON_PHRASE;
-    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY_SOLANA_ADDRESS};
+    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY_SOLANA_ADDRESS, TEST_TON_SENDER};
     use strum::IntoEnumIterator;
 
     use super::*;
@@ -79,6 +105,27 @@ mod tests {
             (&format!("{short_aptos}00"), Chain::Aptos),
         ] {
             assert!(!is_derived_address(address, chain), "{chain} {address}");
+        }
+    }
+
+    #[test]
+    fn test_standard_address() {
+        let ton = TonAddress::try_parse(TEST_TON_SENDER).unwrap();
+        let bitcoin_cash = "qpzl3jxkzgvfd9flnd26leud5duv795fnv7vuaha70";
+
+        for (address, chain, standard) in [
+            (TEST_EVM_RECIPIENT, Chain::Ethereum, Some(TEST_EVM_RECIPIENT.to_string())),
+            ("0x1", Chain::Aptos, Some(format!("0x{:0>64}", 1))),
+            ("0x", Chain::Aptos, None),
+            (&ton.encode_bounceable(), Chain::Ton, Some(ton.encode_non_bounceable())),
+            (&ton.encode_raw(), Chain::Ton, Some(ton.encode_non_bounceable())),
+            ("invalid", Chain::Ton, None),
+            (&format!("{BITCOINCASH_PREFIX}{bitcoin_cash}"), Chain::BitcoinCash, Some(bitcoin_cash.to_string())),
+        ] {
+            assert_eq!(standard_address(address, chain), standard, "{chain} {address}");
+        }
+        for account in derive_accounts_from_mnemonic(ABANDON_PHRASE, Chain::iter().collect()).unwrap() {
+            assert_eq!(standard_address(&account.address, account.chain), Some(account.address), "{}", account.chain);
         }
     }
 

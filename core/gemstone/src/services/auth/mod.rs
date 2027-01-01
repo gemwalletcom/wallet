@@ -4,7 +4,6 @@ mod testkit;
 
 use std::sync::Arc;
 
-use gem_auth::is_auth_supported;
 use primitives::{Account, AuthMessage, AuthNonce, AuthPayload, Chain, Wallet};
 
 use crate::api::{GemApiError, GemDeviceApiClient};
@@ -48,12 +47,9 @@ impl GemAuthService {
         })
     }
 
-    pub fn get_signature(&self, wallet: &Wallet, chain: Chain, nonce: String) -> Result<Option<String>, GemServiceError> {
-        if !is_auth_supported(chain) {
-            return Ok(None);
-        }
+    pub fn get_signature(&self, wallet: &Wallet, chain: Chain, nonce: String) -> Result<String, GemServiceError> {
         let account = required_account(wallet, chain)?;
-        Ok(Some(self.sign(wallet, &account, nonce)?))
+        self.sign(wallet, &account, nonce)
     }
 
     fn sign(&self, wallet: &Wallet, account: &Account, nonce: String) -> Result<String, GemServiceError> {
@@ -70,7 +66,7 @@ impl GemAuthService {
 #[cfg(test)]
 mod tests {
     use futures::executor::block_on;
-    use gem_auth::verify_auth_signature;
+    use gem_wallet_auth::verify_auth_signature;
 
     use super::*;
     use crate::services::wallet::testkit::{PHRASE, WalletTestkit};
@@ -78,22 +74,16 @@ mod tests {
 
     #[test]
     fn test_get_signature() {
-        let chains = vec![Chain::Ethereum, Chain::HyperCore, Chain::Solana, Chain::Bitcoin];
+        let chains = Chain::all();
         let wallets = WalletTestkit::new();
         let wallet = block_on(wallets.import_chains("Auth", PHRASE, chains.clone()));
         let service = GemAuthService::mock(Arc::new(GemDeviceApiClient::mock(Arc::new(TestAlienProvider::offline()))), &wallets);
-        wallets.passwords.create_requests.lock().unwrap().clear();
 
         for chain in chains {
-            let message = AuthMessage {
-                chain,
-                address: wallet.account(chain).unwrap().address.clone(),
-                auth_nonce: "quote-1".to_string(),
-            };
+            let message = AuthMessage::mock(chain, &wallet.account(chain).unwrap().address);
             let signature = service.get_signature(&wallet, chain, message.auth_nonce.clone()).unwrap();
 
-            assert_eq!(signature.is_some_and(|signature| verify_auth_signature(&message, &signature)), is_auth_supported(chain), "{chain}");
+            assert!(verify_auth_signature(&message, &signature), "{chain}");
         }
-        assert_eq!(*wallets.passwords.create_requests.lock().unwrap(), vec![false; 3], "a chain without a scheme never reads the password");
     }
 }

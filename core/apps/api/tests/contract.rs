@@ -5,10 +5,11 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures::{SinkExt, StreamExt};
-use gem_auth::{AUTHORIZATION_HEADER, build_device_auth_header, device_public_key, sign_auth_message, sign_device_request};
+use gem_auth::{AUTHORIZATION_HEADER, build_device_auth_header, device_public_key, sign_device_request};
 use gem_hash::keccak::keccak256;
+use gem_wallet_auth::sign_auth_message;
 use primitives::hex::{self, encode_with_0x};
-use primitives::testkit::signer_mock::{TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
+use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
 use primitives::{AddressChains, AuthMessage, AuthNonce, Chain, Device, PriceAlert, WalletId, WalletSubscription, WalletSubscriptionChains};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Method, StatusCode};
@@ -566,8 +567,13 @@ fn v1_cases(harness: &Harness) -> Vec<Case> {
             .wallet()
             .json(json!({"assets": [{"assetId": "bitcoin", "value": "100000000"}]}))
             .volatile(),
-        Case::new("v1_fiat_quote_url", Method::POST, "/v1/devices/fiat/quotes/url").wallet().json(json!({"quoteId": "unknown-quote"})),
-        Case::new("v1_fiat_quote_url_no_wallet", Method::POST, "/v1/devices/fiat/quotes/url").device().json(json!({"quoteId": "unknown-quote"})),
+        Case::new("v1_fiat_quote_url", Method::POST, "/v1/devices/fiat/quotes/url")
+            .wallet()
+            .json(json!({"quoteId": "unknown-quote", "signature": "0x"})),
+        Case::new("v1_fiat_quote_url_no_signature", Method::POST, "/v1/devices/fiat/quotes/url").wallet().json(json!({"quoteId": "unknown-quote"})),
+        Case::new("v1_fiat_quote_url_no_wallet", Method::POST, "/v1/devices/fiat/quotes/url")
+            .device()
+            .json(json!({"quoteId": "unknown-quote", "signature": "0x"})),
         Case::new("v1_portfolio_no_wallet", Method::POST, "/v1/devices/portfolio?period=day").device().json(json!({"assets": []})),
     ]
 }
@@ -628,6 +634,11 @@ async fn test_api_contract() {
     let legacy_redeem = harness.legacy_wallet_signed(json!({"id": "unknown-option"})).await;
     let other_chain = harness.wallet_signed(Chain::HyperCore, json!({"code": "x"})).await;
     let reused_nonce = referral.clone();
+    let wrong_signature = {
+        let mut value = harness.wallet_signed(Chain::Ethereum, json!({"code": "x"})).await;
+        value["auth"]["address"] = Value::String(TEST_EVM_RECIPIENT.to_string());
+        value
+    };
     let mismatch = {
         let mut value = harness.wallet_signed(Chain::Ethereum, json!({"code": "x"})).await;
         value["auth"]["deviceId"] = Value::String("0".repeat(64));
@@ -638,6 +649,7 @@ async fn test_api_contract() {
         vec![
             Case::new("v2_referral_create", Method::POST, "/v2/devices/rewards/referrals/create").device().json(referral).volatile(),
             Case::new("v2_referral_create_reused_nonce", Method::POST, "/v2/devices/rewards/referrals/create").device().json(reused_nonce),
+            Case::new("v2_referral_create_wrong_signature", Method::POST, "/v2/devices/rewards/referrals/create").device().json(wrong_signature),
             Case::new("v2_referral_create_other_chain", Method::POST, "/v2/devices/rewards/referrals/create").device().json(other_chain),
             Case::new("v2_referral_device_mismatch", Method::POST, "/v2/devices/rewards/referrals/create").device().json(mismatch),
             Case::new("v2_referral_use_no_user_agent", Method::POST, "/v2/devices/rewards/referrals/use")

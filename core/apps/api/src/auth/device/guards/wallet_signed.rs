@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use axum::extract::{FromRef, FromRequestParts};
-use gem_auth::{verify_auth_signature, verify_legacy_auth_signature};
+use gem_wallet_auth::{verify_auth_signature, verify_legacy_auth_signature};
 use http::request::Parts;
-use primitives::{AuthMessage, AuthenticatedRequest, ChainType};
+use primitives::{AuthMessage, AuthNonce, AuthPayload, AuthenticatedRequest, ChainType};
 use serde::de::DeserializeOwned;
 use services::auth::AuthClient;
 
@@ -34,15 +34,52 @@ where
             .consume_auth_nonce(&body.auth.device_id, &body.auth.nonce)
             .await
             .map_err(|_| ApiError::unauthorized("Invalid nonce"))?;
-        let auth_message = AuthMessage {
-            chain: body.auth.chain,
-            address: body.auth.address.clone(),
-            auth_nonce: auth_nonce.nonce.clone(),
-        };
-        let is_signed = verify_auth_signature(&auth_message, &body.auth.signature) || verify_legacy_auth_signature(body.auth.chain, &body.auth.address, &auth_nonce, &body.auth.signature);
-        if auth_message.chain.chain_type() != ChainType::Ethereum || !is_signed {
+        if !is_wallet_signed(&body.auth, &auth_nonce) {
             return Err(ApiError::unauthorized("Invalid signature"));
         }
         Ok(Self { address: body.auth.address, data: body.data })
+    }
+}
+
+fn is_wallet_signed(auth: &AuthPayload, auth_nonce: &AuthNonce) -> bool {
+    let message = AuthMessage {
+        chain: auth.chain,
+        address: auth.address.clone(),
+        auth_nonce: auth_nonce.nonce.clone(),
+    };
+    auth.chain.chain_type() == ChainType::Ethereum && (verify_auth_signature(&message, &auth.signature) || verify_legacy_auth_signature(auth.chain, &auth.address, auth_nonce, &auth.signature))
+}
+
+#[cfg(test)]
+mod tests {
+    use gem_wallet_auth::sign_auth_message;
+    use primitives::Chain;
+    use primitives::testkit::signer_mock::{TEST_EVM_RECIPIENT, TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, TEST_PRIVATE_KEY_LEGACY_AUTH_SIGNATURE, TEST_PRIVATE_KEY_SOLANA_ADDRESS};
+
+    use super::*;
+
+    #[test]
+    fn test_is_wallet_signed() {
+        let other_nonce = AuthNonce {
+            nonce: "nonce-2".to_string(),
+            ..AuthNonce::mock()
+        };
+
+        for (chain, address, is_signed) in [
+            (Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, true),
+            (Chain::SmartChain, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, true),
+            (Chain::Ethereum, TEST_EVM_RECIPIENT, false),
+            (Chain::HyperCore, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, false),
+            (Chain::Solana, TEST_PRIVATE_KEY_SOLANA_ADDRESS, false),
+        ] {
+            let signature = sign_auth_message(&AuthMessage::mock(chain, address), &TEST_PRIVATE_KEY).unwrap();
+            let auth = AuthPayload::mock(chain, address, &signature);
+            assert_eq!(is_wallet_signed(&auth, &AuthNonce::mock()), is_signed, "{chain} {address}");
+            assert!(!is_wallet_signed(&auth, &other_nonce), "{chain} {address}");
+        }
+
+        let legacy = AuthPayload::mock(Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, TEST_PRIVATE_KEY_LEGACY_AUTH_SIGNATURE);
+        assert!(is_wallet_signed(&legacy, &AuthNonce::mock()));
+        assert!(!is_wallet_signed(&legacy, &other_nonce));
     }
 }

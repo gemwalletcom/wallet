@@ -60,7 +60,7 @@ impl FiatWebhookConsumer {
     }
 
     async fn send_fiat_notification(&self, updated: &FiatTransactionRecord) -> Result<(), Box<dyn Error + Send + Sync>> {
-        let NotificationContext { asset, wallet_id, devices } = self.repository.get_notification_context(updated.asset_id.clone(), updated.wallet_id).await?;
+        let NotificationContext { asset, wallet_id, devices } = self.repository.get_notification_context(updated.asset_id.clone(), updated.wallet_id, updated.address_id).await?;
 
         let Some(crypto_value) = updated.value.as_deref() else {
             return Ok(());
@@ -190,36 +190,74 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
 mod tests {
     use fiat::providers::flashnet::client::FlashnetClient;
     use gem_reqwest::ReqwestClient;
+    use primitives::Device;
+    use streamer::QueueName;
 
     use super::*;
     use crate::testkit::{MemoryFiatRepository, RecordingFiatMetrics, RecordingStreamProducer};
 
     const ORDER_TIMEOUT: Duration = Duration::from_secs(10);
 
+    fn consumer(repository: Arc<MemoryFiatRepository>, stream_producer: Arc<RecordingStreamProducer>, metrics: Arc<RecordingFiatMetrics>) -> FiatWebhookConsumer {
+        let client = ReqwestClient::new(String::new(), gem_reqwest::reqwest_client());
+        let provider = FlashnetClient::new(client, String::new(), String::new(), String::new());
+        FiatWebhookConsumer::new(repository, vec![Box::new(provider)], stream_producer, metrics, ORDER_TIMEOUT)
+    }
+
+    fn order() -> FiatTransaction {
+        FiatTransaction {
+            provider: FiatProviderName::Flashnet,
+            provider_transaction_id: Some("order".to_string()),
+            ..FiatTransaction::mock()
+        }
+    }
+
+    fn webhook(status: FiatTransactionStatus) -> FiatWebhookPayload {
+        let update = FiatTransactionUpdate::mock("order", status, None);
+        FiatWebhookPayload::new(FiatProviderName::Flashnet, serde_json::Value::Null, FiatWebhook::Transaction(update))
+    }
+
     #[tokio::test(start_paused = true)]
     async fn test_consume_waits_for_the_order() {
         let repository = Arc::new(MemoryFiatRepository::default());
         let metrics = Arc::new(RecordingFiatMetrics::default());
-        let client = ReqwestClient::new(String::new(), gem_reqwest::reqwest_client());
-        let provider = FlashnetClient::new(client, String::new(), String::new(), String::new());
-        let consumer = FiatWebhookConsumer::new(repository.clone(), vec![Box::new(provider)], Arc::new(RecordingStreamProducer::new()), metrics.clone(), ORDER_TIMEOUT);
-        let update = FiatTransactionUpdate::mock("order", FiatTransactionStatus::Failed, None);
-        let payload = FiatWebhookPayload::new(FiatProviderName::Flashnet, serde_json::Value::Null, FiatWebhook::Transaction(update));
+        let consumer = consumer(repository.clone(), Arc::new(RecordingStreamProducer::new()), metrics.clone());
+        let payload = webhook(FiatTransactionStatus::Failed);
 
         assert!(consumer.consume(payload.clone()).await.is_err());
 
         let add_order = async {
             tokio::time::sleep(ORDER_TIMEOUT / 2).await;
-            let order = FiatTransaction {
-                provider: FiatProviderName::Flashnet,
-                provider_transaction_id: Some("order".to_string()),
-                ..FiatTransaction::mock()
-            };
-            repository.add_fiat_transaction(order, 1, 2, 3).await.unwrap();
+            repository.add_fiat_transaction(order(), 1, 2, 3).await.unwrap();
         };
         let (result, _) = tokio::join!(consumer.consume(payload), add_order);
 
         assert!(result.unwrap());
         assert_eq!(metrics.statuses(), vec![FiatTransactionStatus::Failed]);
+    }
+
+    #[tokio::test]
+    async fn test_a_purchase_notifies_only_the_devices_with_its_address() {
+        let device = |id: &str| Device { id: id.to_string(), ..Device::mock() };
+        let repository = MemoryFiatRepository::default()
+            .with_device(2, 3, device("owner"))
+            .with_device(2, 4, device("other-address"))
+            .with_device(4, 3, device("other-wallet"));
+        let stream_producer = Arc::new(RecordingStreamProducer::new());
+        repository.add_fiat_transaction(order(), 1, 2, 3).await.unwrap();
+
+        consumer(Arc::new(repository), stream_producer.clone(), Arc::new(RecordingFiatMetrics::default()))
+            .consume(webhook(FiatTransactionStatus::Complete))
+            .await
+            .unwrap();
+
+        let notified = stream_producer
+            .published()
+            .into_iter()
+            .filter(|(queue, _)| *queue == QueueName::NotificationsFiatPurchase)
+            .flat_map(|(_, payload)| serde_json::from_value::<NotificationsPayload>(payload).unwrap().notifications)
+            .map(|notification| notification.device_id)
+            .collect::<Vec<_>>();
+        assert_eq!(notified, ["owner"]);
     }
 }

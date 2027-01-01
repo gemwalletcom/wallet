@@ -129,18 +129,18 @@ The server pings every 30 seconds and closes a connection that leaves two pings 
 
 ## Wallet authentication
 
-Endpoints that act for a wallet also need proof that the user controls its address. The wallet key signs `Gem Wallet authentication: ` followed by the `AuthMessage` `{"chain", "address", "authNonce"}` serialized as JSON, so anyone shown the text sees whom it is for. The server rebuilds the message and checks the signature against the address. The nonce is always a random value the server made for this device, so a signature works for one thing only and expires with it:
+Endpoints that act for a wallet also need proof that the user controls its address. The wallet key signs `Gem Wallet authentication: ` followed by the `AuthMessage` `{"chain", "address", "authNonce"}` serialized as JSON, so anyone shown the text sees whom it is for. The server rebuilds the message, takes the signer's public key from the signature, and derives the address from that key the way the app does; it has to be the wallet's own. Both sides first write the address the way the app derives it today, so a wallet that still holds an older spelling signs the same text: Aptos without leading zeros, TON bounceable, Bitcoin Cash with its prefix. The nonce is always a random value the server made for this device, so a signature works for one request or one quote, and expires with it:
 
 | Endpoint | Nonce | Lives for |
 |---|---|---|
 | Referrals and redemptions | `nonce` from `GET /v1/devices/auth/nonce`, usable once | `5 minutes` |
 | `POST /v1/devices/fiat/quotes/url` | the quote's own id, so the signature approves that quote | as long as the quote |
 
-| Chain type | Signature |
-|---|---|
-| Ethereum, HyperCore | EIP-191 personal sign, accepted only in its low-S form |
-| Solana | Ed25519 over the message, as `signMessage` does; the address is the public key |
-| Every other | none yet: the app sends none, and [`verify_wallet_signature`](../core/crates/services/src/auth/signature.rs) lets the request through |
+| Key type | Chain types | Signature |
+|---|---|---|
+| secp256k1 | Ethereum, HyperCore, Bitcoin, Cosmos, Tron, XRP | EIP-191 personal sign, 65 bytes, accepted only in its low-S form; the public key is recovered from it |
+| Ed25519 | Solana, Sui, Aptos, TON, NEAR, Stellar, Algorand, Polkadot | Ed25519 over the message, then the public key: 96 bytes |
+| Ed25519 extended | Cardano | the payment key's Ed25519 over the message, then the payment and stake public keys: 128 bytes |
 
 Every signature is hex with `0x`. Referrals and redemptions send it beside the payload, and accept Ethereum addresses only. They also still accept the older signature of apps up to 2.114.117, keccak256 of `{"chain", "address", "authNonce": {"nonce", "timestamp"}}` without the text or EIP-191; the fiat URL never does:
 
@@ -161,4 +161,4 @@ Both requests are still device-authenticated: the signed `Content-Digest` binds 
 
 A dapp can ask for the same signature, so [`reject_gem_auth_message`](../core/gemstone/src/services/wallet_connect/rules.rs) refuses a message that starts with that text before the review opens.
 
-A chain type gets its signature in one place, [`signature.rs`](../core/crates/gem_auth/src/signature.rs), which signs on the device and verifies on the server. The app and the server read the same list, so before a chain type is added, the server has to keep letting through released app versions that cannot sign it. App side: [`GemAuthService`](../core/gemstone/src/services/auth/mod.rs). Backend side: [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).
+Every chain can sign. Both endpoints above refuse a request without a valid signature; the older `GET /v1/devices/fiat/quotes/{quote_id}/url` still opens without one ([X530](TODO.md)). One crate, `gem_wallet_auth`, signs on the device ([`sign_auth_message`](../core/crates/gem_wallet_auth/src/lib.rs)) and verifies on the server ([`verify_auth_signature`](../core/crates/gem_wallet_auth/src/lib.rs)); a new chain gets its format from its key type. App side: [`GemAuthService`](../core/gemstone/src/services/auth/mod.rs). Backend side: [wallet-signed body guard](../core/apps/api/src/auth/device/guards/wallet_signed.rs), [nonce management](../core/crates/services/src/auth/client.rs), [auth primitives](../core/crates/primitives/src/auth.rs).

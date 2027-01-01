@@ -47,7 +47,7 @@ impl Services {
         Ok(FiatClient::new(
             self.fiat_repository(),
             self.config(),
-            cacher.clone(),
+            Arc::new(cacher.clone()),
             Arc::new(cacher),
             providers,
             self.ip_address_provider().await?,

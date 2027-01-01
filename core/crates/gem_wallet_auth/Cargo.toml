@@ -1,0 +1,17 @@
+[package]
+name = "gem_wallet_auth"
+edition = { workspace = true }
+version = { workspace = true }
+
+[dependencies]
+alloy-primitives = { workspace = true }
+gem_address = { path = "../gem_address" }
+gem_derivation = { path = "../gem_derivation" }
+primitives = { path = "../primitives" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+signer = { path = "../signer" }
+
+[dev-dependencies]
+gem_derivation = { path = "../gem_derivation", features = ["mnemonic"] }
+strum = { workspace = true }

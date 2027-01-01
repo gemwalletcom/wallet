@@ -38,11 +38,11 @@ pub fn supports_private_key_import(chain: &Chain) -> bool {
     !import_encodings_for_chain(chain).is_empty()
 }
 
-fn scheme_for_chain(chain: &Chain) -> SignatureScheme {
+pub fn scheme_for_chain(chain: &Chain) -> SignatureScheme {
     match chain.chain_type() {
         ChainType::Solana | ChainType::Ton | ChainType::Aptos | ChainType::Sui | ChainType::Near | ChainType::Stellar | ChainType::Algorand | ChainType::Polkadot => SignatureScheme::Ed25519,
         ChainType::Cardano => SignatureScheme::Ed25519CardanoExtended,
-        _ => SignatureScheme::Secp256k1,
+        ChainType::Ethereum | ChainType::HyperCore | ChainType::Bitcoin | ChainType::Cosmos | ChainType::Tron | ChainType::Xrp => SignatureScheme::Secp256k1,
     }
 }
 

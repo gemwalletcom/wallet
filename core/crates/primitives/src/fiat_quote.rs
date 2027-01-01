@@ -47,7 +47,7 @@ pub struct FiatQuotes {
 #[serde(rename_all = "camelCase")]
 pub struct FiatQuoteUrlRequest {
     pub quote_id: String,
-    pub signature: Option<String>,
+    pub signature: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

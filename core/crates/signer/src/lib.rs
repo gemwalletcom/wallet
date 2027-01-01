@@ -1,4 +1,5 @@
 mod address;
+mod cardano;
 mod ed25519;
 mod error;
 #[cfg(feature = "ml_dsa")]
@@ -15,7 +16,8 @@ pub(crate) mod testkit {
 use zeroize::Zeroizing;
 
 pub use crate::address::Base32Address;
-pub use crate::ed25519::{ED25519_KEY_TYPE, ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, Ed25519KeyPair};
+pub use crate::cardano::{CARDANO_EXTENDED_PRIVATE_KEY_LENGTH, CardanoExtendedKeyPair, public_key_from_extended_secret as cardano_extended_public_key};
+pub use crate::ed25519::{ED25519_KEY_TYPE, ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, Ed25519KeyPair, verify_ed25519_signature};
 pub use crate::error::InvalidInput;
 #[cfg(feature = "ml_dsa")]
 pub use crate::ml_dsa::MlDsa65KeyPair;
@@ -25,9 +27,7 @@ pub use crate::secp256k1::{
 };
 
 pub use primitives::SignerError;
-pub use private_key::{decode_private_key, encode_private_key, supports_private_key_import};
-
-pub const CARDANO_EXTENDED_PRIVATE_KEY_LENGTH: usize = 192;
+pub use private_key::{decode_private_key, encode_private_key, scheme_for_chain, supports_private_key_import};
 
 #[derive(Debug, Default)]
 pub struct Signer;
@@ -45,7 +45,7 @@ impl Signer {
         let private_key = Zeroizing::new(private_key.to_vec());
         match scheme {
             SignatureScheme::Ed25519 => Ok(Ed25519KeyPair::from_private_key(private_key.as_slice())?.sign(digest).to_vec()),
-            SignatureScheme::Ed25519CardanoExtended => Err(SignerError::signing_error("Cardano extended key signing is handled by gem_cardano")),
+            SignatureScheme::Ed25519CardanoExtended => Ok(CardanoExtendedKeyPair::from_private_key(private_key.as_slice())?.sign(digest).to_vec()),
             SignatureScheme::Secp256k1 => secp256k1::sign_digest_append_recovery(digest, private_key.as_slice()),
         }
     }
@@ -54,6 +54,10 @@ impl Signer {
     pub fn sign_ethereum_digest(digest: &[u8], private_key: &[u8]) -> Result<Vec<u8>, SignerError> {
         let private_key = Zeroizing::new(private_key.to_vec());
         secp256k1::sign_ethereum_digest(digest, private_key.as_slice())
+    }
+
+    pub fn recover_public_key(digest: &[u8; 32], signature: &[u8]) -> Result<Vec<u8>, SignerError> {
+        Ok(secp256k1::recover_public_key(digest, signature)?.serialize().to_vec())
     }
 
     pub fn recover_ethereum_address(digest: &[u8; 32], signature: &[u8]) -> Result<String, SignerError> {

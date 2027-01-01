@@ -1,7 +1,8 @@
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use primitives::{Asset, AssetId, Chain, DateTime, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatTransaction, FiatTransactionUpdate};
+use primitives::{Asset, AssetId, Chain, DateTime, Device, FiatAsset, FiatProvider, FiatProviderCountry, FiatProviderName, FiatTransaction, FiatTransactionUpdate, WalletId};
 use storage::{AssetFilter, AssetUpdate, DatabaseError, FiatAssetFilter, FiatTransactionRecord, WalletAddress};
 
 use crate::fiat::repository::{NotificationContext, PurchaseContext, QuoteContext, Repository};
@@ -9,6 +10,20 @@ use crate::fiat::repository::{NotificationContext, PurchaseContext, QuoteContext
 #[derive(Default)]
 pub(crate) struct MemoryFiatRepository {
     records: Mutex<Vec<FiatTransactionRecord>>,
+    addresses: HashMap<Chain, WalletAddress>,
+    devices: HashMap<(i32, i32), Vec<Device>>,
+}
+
+impl MemoryFiatRepository {
+    pub(crate) fn with_address(mut self, chain: Chain, address: &str) -> Self {
+        self.addresses.insert(chain, WalletAddress { id: 1, address: address.to_string() });
+        self
+    }
+
+    pub(crate) fn with_device(mut self, wallet_row_id: i32, address_id: i32, device: Device) -> Self {
+        self.devices.entry((wallet_row_id, address_id)).or_default().push(device);
+        self
+    }
 }
 
 #[async_trait]
@@ -37,9 +52,10 @@ impl Repository for MemoryFiatRepository {
         Ok(vec![])
     }
 
-    async fn add_fiat_transaction(&self, transaction: FiatTransaction, _device_id: i32, wallet_id: i32, _address_id: i32) -> Result<usize, DatabaseError> {
+    async fn add_fiat_transaction(&self, transaction: FiatTransaction, _device_id: i32, wallet_id: i32, address_id: i32) -> Result<usize, DatabaseError> {
         self.records.lock().unwrap().push(FiatTransactionRecord {
             wallet_id,
+            address_id,
             asset_id: transaction.asset_id,
             transaction_type: transaction.transaction_type,
             provider: transaction.provider,
@@ -57,7 +73,7 @@ impl Repository for MemoryFiatRepository {
     }
 
     async fn get_subscription_address(&self, _device_id: i32, _wallet_id: i32, chain: Chain) -> Result<WalletAddress, DatabaseError> {
-        Err(DatabaseError::not_found("WalletAddress", chain.as_ref()))
+        self.addresses.get(&chain).cloned().ok_or_else(|| DatabaseError::not_found("WalletAddress", chain.as_ref()))
     }
 
     async fn get_asset_ids(&self, _filters: Vec<AssetFilter>) -> Result<Vec<AssetId>, DatabaseError> {
@@ -99,7 +115,11 @@ impl Repository for MemoryFiatRepository {
         Ok((previous, record.clone()))
     }
 
-    async fn get_notification_context(&self, asset_id: AssetId, _wallet_row_id: i32) -> Result<NotificationContext, DatabaseError> {
-        Err(DatabaseError::not_found("Asset", asset_id.to_string()))
+    async fn get_notification_context(&self, asset_id: AssetId, wallet_row_id: i32, address_id: i32) -> Result<NotificationContext, DatabaseError> {
+        Ok(NotificationContext {
+            asset: Asset::from_chain(asset_id.chain),
+            wallet_id: WalletId::Multicoin(String::new()),
+            devices: self.devices.get(&(wallet_row_id, address_id)).cloned().unwrap_or_default(),
+        })
     }
 }

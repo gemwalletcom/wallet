@@ -1,11 +1,11 @@
-use primitives::{Account, Chain, hex};
+use primitives::{Account, Chain, ChainType, hex};
 use signer::{decode_private_key, supports_private_key_import};
 use zeroize::Zeroizing;
 
 use crate::AccountDerivationError;
 
 use super::{
-    address::{address_from_private_key, address_from_public_key, public_key_from_private_key},
+    address::{address_from_public_key, public_key_from_private_key},
     path::default_derivation_path,
 };
 
@@ -34,15 +34,27 @@ fn decode_supported_private_key(value: &str, chain: Chain) -> Result<Zeroizing<V
 
 pub fn derive_account_from_private_key(private_key: &[u8], chain: Chain) -> Result<Account, AccountDerivationError> {
     let public_key = public_key_from_private_key(private_key, chain)?;
-    let address = match &public_key {
-        Some(public_key) => address_from_public_key(public_key, chain)?,
-        None => address_from_private_key(private_key, chain)?,
+    let extended_public_key = match chain.chain_type() {
+        ChainType::Bitcoin | ChainType::Cardano => None,
+        ChainType::Ethereum
+        | ChainType::HyperCore
+        | ChainType::Solana
+        | ChainType::Cosmos
+        | ChainType::Ton
+        | ChainType::Tron
+        | ChainType::Aptos
+        | ChainType::Sui
+        | ChainType::Xrp
+        | ChainType::Near
+        | ChainType::Stellar
+        | ChainType::Algorand
+        | ChainType::Polkadot => Some(hex::encode(&public_key)),
     };
     Ok(Account {
         chain,
-        address,
+        address: address_from_public_key(&public_key, chain)?,
         derivation_path: default_derivation_path(chain).to_string(),
-        extended_public_key: public_key.map(hex::encode),
+        extended_public_key,
     })
 }
 
@@ -57,6 +69,7 @@ mod tests {
     #[test]
     fn test_private_key_account_derivation_selected_chains() {
         let secp_private_key = decode_hex("30df0ffc2b43717f4653c2a1e827e9dfb3d9364e019cc60092496cd4997d5d6e").unwrap();
+        assert_eq!(derive_account_from_private_key(&secp_private_key, Chain::Bitcoin).unwrap().extended_public_key, None);
         assert_eq!(derive_account_from_private_key(&secp_private_key, Chain::Ethereum).unwrap().address, "0x4ce31c0b2114abe61Ac123E1E6254E961C18D10B");
         assert_eq!(derive_account_from_private_key(&secp_private_key, Chain::HyperCore).unwrap().address, "0x4ce31c0b2114abe61Ac123E1E6254E961C18D10B");
         assert_eq!(derive_account_from_private_key(&secp_private_key, Chain::Tron).unwrap().address, "TGykRV8uNxzjgbAKz9zWaaniwXT4nRcWaf");

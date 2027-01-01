@@ -630,6 +630,15 @@
       }
     }
   },
+  "v1_fiat_quote_url_no_signature": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Invalid JSON"
+      }
+    }
+  },
   "v1_fiat_quote_url_no_wallet": {
     "status": 401,
     "content_type": "application/json",
@@ -1205,6 +1214,15 @@
     "body": {
       "error": {
         "message": "Invalid nonce"
+      }
+    }
+  },
+  "v2_referral_create_wrong_signature": {
+    "status": 401,
+    "content_type": "application/json",
+    "body": {
+      "error": {
+        "message": "Invalid signature"
       }
     }
   },

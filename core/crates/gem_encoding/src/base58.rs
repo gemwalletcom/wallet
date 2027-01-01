@@ -6,6 +6,7 @@ use zeroize::Zeroizing;
 use crate::{EncodingError, EncodingType};
 
 const CHECKSUM_LENGTH: usize = 4;
+const MAX_CHECK_TEXT_LENGTH: usize = 256;
 const BASE: u64 = 58;
 const DIGITS_PER_LIMB: usize = 5;
 const LIMB_BASE: u64 = BASE.pow(DIGITS_PER_LIMB as u32);
@@ -132,6 +133,9 @@ pub fn encode_base58_check(payload: &[u8], alphabet: Base58Alphabet) -> String {
 }
 
 pub fn decode_base58_check(value: &str, alphabet: Base58Alphabet) -> Result<Vec<u8>, EncodingError> {
+    if value.len() > MAX_CHECK_TEXT_LENGTH {
+        return Err(invalid("text is too long"));
+    }
     let mut bytes = alphabet.alphabet().decode(value.as_bytes())?;
     let length = bytes.len().checked_sub(CHECKSUM_LENGTH).ok_or_else(|| invalid("missing checksum"))?;
     if bytes[length..] != checksum(&bytes[..length]) {
@@ -243,5 +247,9 @@ mod tests {
         assert!(decode_base58_check("111", Base58Alphabet::Bitcoin).is_err());
         assert!(decode_base58_check("", Base58Alphabet::Bitcoin).is_err());
         assert!(decode_base58_check("0OIl", Base58Alphabet::Bitcoin).is_err());
+
+        for (length, error) in [(MAX_CHECK_TEXT_LENGTH, "invalid checksum"), (MAX_CHECK_TEXT_LENGTH + 1, "text is too long")] {
+            assert_eq!(decode_base58_check(&"1".repeat(length), Base58Alphabet::Bitcoin).unwrap_err().to_string(), invalid(error).to_string());
+        }
     }
 }

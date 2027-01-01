@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::sync::Arc;
 
-use cacher::{CachedFiatQuote, CacherClient, RateLimitCacher};
+use cacher::{CachedFiatQuote, FiatQuoteCacher, RateLimitCacher};
 use config_keys::{ConfigKey, RateLimitKey};
 use fiat::FiatQuoteRequest;
 use fiat::error::FiatQuoteError;
@@ -11,9 +11,10 @@ use fiat::quotes::{compare_quotes, get_provider_quote, is_country_allowed, is_pr
 use fiat::{FiatDeviceContext, FiatProvider, FiatWebhookRequest, IpAddressProvider};
 use futures::future::join_all;
 use gem_tracing::{error_with_fields, info_with_fields};
+use gem_wallet_auth::verify_auth_signature;
 use primitives::{
-    Asset, AssetId, AuthMessage, Chain, DeviceLocale, FiatAsset, FiatAssetSymbol, FiatAssets, FiatQuote, FiatQuoteError as ProviderQuoteError, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatQuoteUrlRequest, FiatQuotes, FiatTransaction, FiatTransactionData, FiatWebhook,
-    RequestError,
+    Asset, AssetId, AuthMessage, Chain, DeviceLocale, FiatAsset, FiatAssetSymbol, FiatAssets, FiatQuote, FiatQuoteError as ProviderQuoteError, FiatQuoteType, FiatQuoteUrl, FiatQuoteUrlData, FiatQuoteUrlRequest, FiatQuotes, FiatTransaction,
+    FiatTransactionData, FiatWebhook, RequestError,
 };
 use storage::{DatabaseError, WalletAddress};
 use streamer::{FiatWebhookPayload, StreamProducerQueue};
@@ -23,12 +24,11 @@ use super::repository::{QuoteContext, Repository};
 use crate::ConfigCacher;
 use crate::app::client_country;
 use crate::assets::AssetCatalogClient;
-use crate::auth::verify_wallet_signature;
 
 pub struct FiatClient {
     repository: Arc<dyn Repository>,
     config: Arc<ConfigCacher>,
-    quote_cacher: CacherClient,
+    quote_cacher: Arc<dyn FiatQuoteCacher>,
     rate_limiter: Arc<dyn RateLimitCacher>,
     providers: Vec<Box<dyn FiatProvider + Send + Sync>>,
     ip_address_provider: Arc<dyn IpAddressProvider>,
@@ -40,7 +40,7 @@ impl FiatClient {
     pub(crate) fn new(
         repository: Arc<dyn Repository>,
         config: Arc<ConfigCacher>,
-        quote_cacher: CacherClient,
+        quote_cacher: Arc<dyn FiatQuoteCacher>,
         rate_limiter: Arc<dyn RateLimitCacher>,
         providers: Vec<Box<dyn FiatProvider + Send + Sync>>,
         ip_address_provider: Arc<dyn IpAddressProvider>,
@@ -160,8 +160,10 @@ impl FiatClient {
             address: wallet_address.address.clone(),
             auth_nonce: request.quote_id.clone(),
         };
-        verify_wallet_signature(&message, request.signature.as_deref())
-            .inspect_err(|_| info_with_fields!("fiat quote url refused", provider = quote.quote.provider.id.as_ref(), chain = message.chain.as_ref(), quote_id = request.quote_id.as_str()))?;
+        if !verify_auth_signature(&message, &request.signature) {
+            info_with_fields!("fiat quote url refused", provider = quote.quote.provider.id.as_ref(), chain = message.chain.as_ref(), quote_id = request.quote_id.as_str());
+            return Err(RequestError::Forbidden.into());
+        }
         self.quote_url(&request.quote_id, context, locale, quote, wallet_address).await
     }
 
@@ -350,4 +352,63 @@ fn fiat_mapping(asset: &Asset, quote_type: FiatQuoteType, fiat_assets: Vec<FiatA
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use gem_wallet_auth::sign_auth_message;
+    use primitives::FiatProviderName;
+    use primitives::testkit::signer_mock::{TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
+
+    use super::*;
+    use crate::testkit::{CountingIpAddressProvider, MemoryAssetCatalogCacher, MemoryAssetRepository, MemoryConfigRepository, MemoryFiatQuoteCacher, MemoryFiatRepository, MemoryRateLimiter, RecordingStreamProducer};
+
+    #[tokio::test]
+    async fn test_get_signed_quote_url() {
+        let config = Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new())));
+        let quotes = Arc::new(MemoryFiatQuoteCacher::default());
+        let client = FiatClient::new(
+            Arc::new(MemoryFiatRepository::default().with_address(Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS)),
+            config.clone(),
+            quotes.clone(),
+            Arc::new(MemoryRateLimiter::default()),
+            vec![],
+            Arc::new(CountingIpAddressProvider::default()),
+            Arc::new(RecordingStreamProducer::new()),
+            Arc::new(AssetCatalogClient::new(Arc::new(MemoryAssetRepository::new(vec![])), Arc::new(MemoryAssetCatalogCacher::default()), config)),
+        );
+        let context = FiatDeviceContext::mock();
+        let quote = CachedFiatQuote {
+            quote: FiatQuote {
+                asset: Asset::from_chain(Chain::Ethereum),
+                ..FiatQuote::mock(FiatProviderName::MoonPay)
+            },
+            asset_symbol: FiatAssetSymbol { symbol: "ETH".to_string(), network: None },
+            country_code: None,
+            url: Some(FiatQuoteUrl {
+                redirect_url: "https://provider.example/checkout".to_string(),
+                provider_transaction_id: None,
+            }),
+        };
+        quotes.set_quotes(context.device_id, context.wallet_id, &[("quote-1".to_string(), quote)]).await.unwrap();
+        let refused = Err(RequestError::Forbidden.to_string());
+
+        for (chain, address, auth_nonce, expected) in [
+            (Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, "quote-1", Ok("https://provider.example/checkout".to_string())),
+            (Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, "quote-2", refused.clone()),
+            (Chain::SmartChain, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, "quote-1", refused.clone()),
+            (Chain::Ethereum, "", "quote-1", refused),
+        ] {
+            let message = AuthMessage {
+                auth_nonce: auth_nonce.to_string(),
+                ..AuthMessage::mock(chain, address)
+            };
+            let request = FiatQuoteUrlRequest {
+                quote_id: "quote-1".to_string(),
+                signature: sign_auth_message(&message, &TEST_PRIVATE_KEY).unwrap(),
+            };
+            let url = client.get_signed_quote_url(&request, &context, DeviceLocale::EN).await;
+            assert_eq!(url.map(|url| url.redirect_url).map_err(|error| error.to_string()), expected, "{chain} {address} {auth_nonce}");
+        }
+    }
 }

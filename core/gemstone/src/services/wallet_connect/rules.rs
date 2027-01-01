@@ -1,5 +1,5 @@
-use gem_auth::is_gem_auth_message;
 use gem_evm::transaction::decode_calldata;
+use gem_wallet_auth::is_gem_auth_message;
 use std::collections::HashSet;
 
 use crate::application::url_host;
@@ -465,8 +465,8 @@ fn hex_to_bytes(value: &str) -> Result<Vec<u8>, GemServiceError> {
 mod tests {
     use super::*;
     use crate::services::wallet_connect::model::GemWalletConnectRejectionReason;
-    use gem_auth::auth_text;
     use gem_encoding::encode_base58;
+    use gem_wallet_auth::auth_text;
     use gem_wallet_connect::SignDigestType;
     use gem_wallet_connect::WCEthereumTransaction;
     use gem_wallet_connect::WCSuiTransactionData;
@@ -748,14 +748,7 @@ mod tests {
 
     #[test]
     fn test_reject_gem_auth_message() {
-        let auth = |chain, address: &str| {
-            auth_text(&AuthMessage {
-                chain,
-                address: address.to_string(),
-                auth_nonce: "nonce".to_string(),
-            })
-            .unwrap()
-        };
+        let auth = |chain, address| auth_text(&AuthMessage::mock(chain, address)).unwrap();
         let ethereum = auth(Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS);
 
         for (chain, sign_type, data, allowed) in [

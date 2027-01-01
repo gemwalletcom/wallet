@@ -22,5 +22,5 @@ gem_xrp = { path = "../gem_xrp" }
 primitives = { path = "../primitives" }
 
 [dev-dependencies]
-gem_derivation = { path = "../gem_derivation" }
+gem_derivation = { path = "../gem_derivation", features = ["mnemonic"] }
 strum = { workspace = true }

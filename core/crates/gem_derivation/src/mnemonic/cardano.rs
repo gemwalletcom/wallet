@@ -1,6 +1,7 @@
 use gem_crypto::pbkdf::pbkdf2_hmac_sha512;
 use gem_hash::sha2::hmac_sha512;
 use gem_keystore::Mnemonic;
+use signer::cardano_extended_public_key;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::{AccountDerivationError, read_array};
@@ -79,7 +80,7 @@ fn derive_child(node: CardanoNode, index: u32) -> Result<CardanoNode, AccountDer
         data[33..65].copy_from_slice(&node.extension);
     } else {
         data[0] = 2;
-        data[1..33].copy_from_slice(&gem_cardano::public_key_from_extended_secret(node.secret));
+        data[1..33].copy_from_slice(&cardano_extended_public_key(&node.secret));
     }
 
     let z = hmac_sha512(&node.chain_code, data.as_slice());

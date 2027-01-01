@@ -57,7 +57,7 @@ impl GemFiatService {
         self.assets.ensure_asset(asset_id).await
     }
 
-    pub async fn get_quote_url(&self, wallet_id: WalletId, quote_id: String, signature: Option<String>) -> Result<FiatQuoteUrl, GemServiceError> {
+    pub async fn get_quote_url(&self, wallet_id: WalletId, quote_id: String, signature: String) -> Result<FiatQuoteUrl, GemServiceError> {
         Ok(self.api.client.get_fiat_quote_url(wallet_id.id(), FiatQuoteUrlRequest { quote_id, signature }).await.map_err(GemApiError::from)?)
     }
 }

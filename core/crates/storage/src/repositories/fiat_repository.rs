@@ -66,6 +66,7 @@ impl QueryFilter<fiat_transactions::table> for FiatTransactionFilter {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FiatTransactionRecord {
     pub wallet_id: i32,
+    pub address_id: i32,
     pub asset_id: AssetId,
     pub transaction_type: FiatQuoteType,
     pub provider: FiatProviderName,
@@ -80,6 +81,7 @@ impl FiatTransactionRecord {
     fn from_row(row: FiatTransactionRow) -> Self {
         Self {
             wallet_id: row.wallet_id,
+            address_id: row.address_id,
             asset_id: row.asset_id.0,
             transaction_type: row.transaction_type.0,
             provider: row.provider_id.0,

@@ -50,5 +50,6 @@ mod tests {
         assert!(SolanaAddress::parse("invalid").is_err());
         assert!(!SolanaAddress::is_valid("invalid"));
         assert!(!SolanaAddress::is_valid(&format!("{string}1111")));
+        assert_eq!(Pubkey::from_base58(&"1".repeat(45)), Err(SolanaError::invalid_input("Solana public key is too long")));
     }
 }

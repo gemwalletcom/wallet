@@ -11,6 +11,7 @@ pub mod asset_fiat_value_mock;
 pub mod asset_market_mock;
 pub mod asset_metadata_mock;
 pub mod asset_mock;
+pub mod auth_mock;
 pub mod banner_mock;
 pub mod block_explorer_mock;
 pub mod chain_type_mock;

@@ -46,6 +46,7 @@ localizer = { path = "../../crates/localizer" }
 
 security = { path = "../../crates/security" }
 gem_auth = { path = "../../crates/gem_auth" }
+gem_wallet_auth = { path = "../../crates/gem_wallet_auth" }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

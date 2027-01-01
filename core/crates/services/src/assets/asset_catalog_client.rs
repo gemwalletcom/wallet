@@ -63,58 +63,32 @@ impl AssetCatalogClient {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
     use std::time::Duration;
 
-    use async_trait::async_trait;
-    use cacher::AssetCatalogCacher;
     use primitives::fiat_assets::AssetCatalog;
 
     use super::*;
-    use crate::testkit::{MemoryAssetRepository, MemoryConfigRepository};
-
-    #[derive(Default)]
-    struct MemoryCacher {
-        catalog: Mutex<Option<AssetCatalog>>,
-        ttl: Mutex<Option<Duration>>,
-    }
-
-    #[async_trait]
-    impl AssetCatalogCacher for MemoryCacher {
-        async fn asset_catalog(&self) -> Result<Option<AssetCatalog>, Box<dyn Error + Send + Sync>> {
-            Ok(self.catalog.lock().unwrap().clone())
-        }
-
-        async fn set_asset_catalog(&self, catalog: &AssetCatalog, ttl: Duration) -> Result<(), Box<dyn Error + Send + Sync>> {
-            *self.catalog.lock().unwrap() = Some(catalog.clone());
-            *self.ttl.lock().unwrap() = Some(ttl);
-            Ok(())
-        }
-
-        async fn delete_asset_catalog(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
-            *self.catalog.lock().unwrap() = None;
-            Ok(())
-        }
-    }
+    use crate::testkit::{MemoryAssetCatalogCacher, MemoryAssetRepository, MemoryConfigRepository};
 
     #[tokio::test]
     async fn caches_catalog_after_first_database_read() {
         let catalog = AssetCatalog::new(vec!["bitcoin".into()], vec!["ethereum".into()], vec!["solana".into()]);
         let repository = Arc::new(MemoryAssetRepository::new(vec![]).with_catalog(catalog.clone()));
-        let cacher = Arc::new(MemoryCacher::default());
+        let cacher = Arc::new(MemoryAssetCatalogCacher::default());
         let client = AssetCatalogClient::new(repository.clone(), cacher.clone(), Arc::new(ConfigCacher::new(Arc::new(MemoryConfigRepository::new()))));
 
         assert_eq!(client.get().await.unwrap(), catalog);
         assert_eq!(client.get().await.unwrap(), catalog);
         assert_eq!(repository.catalog_swap_limits(), [512]);
-        assert_eq!(*cacher.ttl.lock().unwrap(), Some(Duration::from_secs(15 * 60)));
+        assert_eq!(cacher.ttl(), Some(Duration::from_secs(15 * 60)));
     }
 
     #[tokio::test]
     async fn test_get_reads_swap_limit_from_config() {
         let repository = Arc::new(MemoryAssetRepository::new(vec![]));
         let config = MemoryConfigRepository::new().with_value(ConfigKey::AssetsCatalogSwapLimit.as_ref(), "2");
-        let client = AssetCatalogClient::new(repository.clone(), Arc::new(MemoryCacher::default()), Arc::new(ConfigCacher::new(Arc::new(config))));
+        let client = AssetCatalogClient::new(repository.clone(), Arc::new(MemoryAssetCatalogCacher::default()), Arc::new(ConfigCacher::new(Arc::new(config))));
 
         client.get().await.unwrap();
 
