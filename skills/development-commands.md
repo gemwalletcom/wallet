@@ -7,27 +7,24 @@ Use the root `justfile` to drive common repo workflows.
 ```bash
 just                    # list all commands
 just install            # install shared tools, then iOS and Android dependencies
-just build              # build both iOS and Android
+just setup-git          # initialize the iOS submodules
+just build              # build both apps
+just test               # unit tests of both apps
+just test-integration   # integration tests of both apps
+just lint               # lint both apps
 just clean              # clean iOS, Android, and Rust build caches
 just generate           # regenerate models + bindings for both platforms
 just localize           # update localization for both platforms
 just run-ios            # build, install, and run iOS
 just start-emulator     # start the Android emulator
 just run-android        # build, install, and run Android
-just bump patch         # bump the repo patch version
-just bump minor         # bump the repo minor version
-just bump major         # bump the repo major version
+just maestro-smoke ios  # run the Maestro smoke suite, or android
 ```
+
+[Quality Checks](quality-checks.md#closing-matrix) says when to run the `check-*` recipes, and [Release Process](release-process.md#versioning) covers `just bump`.
 
 ## Platform Entry Points
 
-```bash
-just ios build          # build iOS only
-just ios test           # run iOS unit tests
-just ios test-ui        # run iOS integration/UI tests
-just android build      # build Android only
-just android start-emulator # start the Android emulator
-just android test       # run Android tests
-```
+`just ios <recipe>`, `just android <recipe>`, and `just core <recipe>` run a platform's own recipe from the root, for example `just ios build`; the recipe name alone works inside that folder. `just --list <platform>` lists them.
 
 Load the platform guide before dropping into platform-specific commands or tooling details.

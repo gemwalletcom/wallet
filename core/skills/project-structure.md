@@ -1,133 +1,66 @@
 # Project Structure
 
 Use when you need to find which crate or app owns a capability, or where a new crate belongs.
-Gem Wallet Core is a Rust-based cryptocurrency wallet backend engine supporting 100+ blockchain networks. It is a Cargo workspace with 60+ crates covering transaction processing, asset management, DeFi integrations, swap operations, and cross-platform mobile support.
 
-## Directory Tree
-
-```
-apps/           # Backend services (API, Daemon, Dynode)
-gemstone/       # Cross-platform mobile library (UniFFI → iOS/Android)
-crates/         # Shared libraries and blockchain implementations
-bin/            # Utility binaries
-skills/         # Agent guidance documents (this directory)
-```
-
-## Applications (`apps/`)
-
-- **API Server** (`apps/api/`): REST API with authenticated device WebSocket streaming
-- **Daemon** (`apps/daemon/`): Background services for asset updates, push notifications, transaction indexing
-- **Dynode** (`apps/dynode/`): Dynamic blockchain node proxy with caching, monitoring, and metrics
-
-## Cross-Platform Library (`gemstone/`)
-
-Shared Rust library compiled to iOS Swift Package and Android AAR using UniFFI bindings. Contains blockchain RPC clients, swap integrations, payment URI decoding, and message signing.
-- Uses `swapper` crate via `gemstone::gem_swapper` module for on-device swap integrations
-- Uses `signer` crate for cryptographic signing operations across multiple blockchain types
-- **Always use UniFFI remote types for external models** — see [UniFFI Remote and External Types](https://mozilla.github.io/uniffi-rs/latest/types/remote_ext_types.html)
-
-## Blockchain Support
-
-Individual `gem_*` crates for each blockchain with unified RPC client patterns:
-- **Bitcoin family** (`gem_bitcoin` family crate plus `gem_zcash`): Bitcoin, Bitcoin Cash, Litecoin, Dogecoin, Dash, Zcash
-- **EVM chains** (`gem_evm` family crate plus `gem_optimism`, `gem_mantle`, `gem_bsc`, `everstake`, `gem_monad`, `gem_tempo`): Ethereum, Polygon, Arbitrum, Optimism, Base, Mantle, zkSync, Linea, BSC, Monad, Tempo, and the other chains in `ChainConfig`; see [New Chain Checklist](new-chain-checklist.md) for the crate boundary
-- **EVM indexers** (`alchemy`, `ankr`, `blockscout`): address history and token balance providers composed only by `chain_providers`
-- **Alternative L1s**: Solana (`gem_solana`), Sui (`gem_sui`), TON (`gem_ton`), Aptos (`gem_aptos`), NEAR (`gem_near`), Stellar (`gem_stellar`), Algorand (`gem_algorand`), Tron (`gem_tron`), XRP (`gem_xrp`), Cardano (`gem_cardano`), Polkadot (`gem_polkadot`)
-- **Cosmos ecosystem** (`gem_cosmos`): Cosmos Hub, Osmosis, Celestia, Injective, Sei, Noble
-
-## Utility Binaries (`bin/`)
-
-- **uniffi-bindgen** (`bin/uniffi-bindgen/`): UniFFI bindings generator for iOS and Android
-- **generate** (`bin/generate/`): Code generation utilities
-- **gas-bench** (`bin/gas-bench/`): Compares Core fee rates with Etherscan, Gasflow, Helius and Jito
-- **nodecheck** (`bin/nodecheck/`): Node availability and RPC health checks
-
-## Core Crates
-
-### Blockchain Infrastructure
-- `gem_client/`: Client trait abstraction; implementations: `ReqwestClient` in `gem_reqwest` (backend) and `AlienProvider` (mobile)
-- `gem_reqwest/`: reqwest-backed `ReqwestClient`, `ReqwestGrpcTransport` and `NativeProvider` for server apps, tools and live tests; crates on the app path never depend on it
-- `http_server/`: the hyper accept loop with graceful drain, shutdown signal, JSON error bodies, panic and timeout layers, security headers and per-route HTTP metrics shared by `api`, `daemon` and `dynode`
-- `checker/`: configured HTTP and WebSocket checks with steps, retries and warnings, run by `daemon checker`
-- `gem_jsonrpc/`: Internal JSON-RPC client library (replaces external alloy dependencies)
-- `gem_hash/`: Hashing utilities for blockchain operations
-- `gem_fluent/`: Reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator
-- `chain_primitives/`: Primitive types specific to blockchain operations
-- `gem_address/`: Address validation for every chain, shared by the apps' address inputs and the server
-- `gem_derivation/`: Public keys, addresses and accounts from a private key for every chain; recovery phrases are its `mnemonic` feature
-- `gem_auth/`: The signature that authenticates a device's requests
-- `gem_wallet_auth/`: The signature that proves a wallet controls its address, on every chain
-- `chain_traits/`: Common traits for blockchain implementations
-
-### Cross-Chain Operations
-- `swapper/`: Standalone swap/exchange integration crate supporting DEX and CEX swaps across multiple chains
-- `signer/`: Signing, verification and key recovery for every key type; it depends on no chain crate
-
-### Data & Storage
-- `primitives/`: Models shared across crates: what the apps and the server exchange, every type `just generate-models` reads (`Model` derives and `remote_types.yml` entries), and the types storage and domain crates hand to `services`. Code with one owning crate lives in that crate, so an edit to it does not rebuild every crate that depends on `primitives`
-- `storage/`: Database models, migrations, and data access layer using Diesel ORM
-- `cacher/`: Caching layer for improved performance
-
-### Pricing & Market Data
-- `prices/`: Price provider implementations (CoinGecko, DefiLlama, Jupiter) behind one `PriceProvider` contract, and the price alert rules
-- `coingecko/`, `coinmarketcap/`, `jupiter/`, `dexscreener/`: Provider API clients. The assets repository's `cli` also builds against them through a pinned release tag, so check that consumer before removing a public item that has no caller here
-
-### NFT & Digital Assets
-- `nft/`: NFT models, provider factory, and provider clients (OpenSea, Magic Eden, Alchemy, TON)
-
-### Integrations & Services
-- `services/`: Backend orchestration and the only crate that builds storage, cache, queue, push and search clients ([Architecture § Backend Layers](architecture.md#backend-layers))
-- `fiat/`: Fiat on-ramp/off-ramp providers (MoonPay, Transak, Mercuryo, Paybis, Flashnet)
-- `name_resolver/`: Blockchain naming service integrations (ENS, SNS, etc.)
-- `security/`: Security and fraud detection provider integrations
-- `pusher/`: Gorush push gateway client
-- `gem_hypercore/`: Perpetuals (perps) trading support via Hyperliquid integration
-
-### Utilities & Support
-- `localizer/`: i18n support for 20+ languages using Fluent
-- `serde_serializers/`: Custom Serde serializers/deserializers used across crates
-- `number_formatter/`: Number and currency formatting utilities
-- `job_runner/`: Background job execution framework
-- `search_index/`: Search indexing and query capabilities
-- `streamer/`: Real-time data streaming utilities
-- `gem_tracing/`: Logging and tracing infrastructure
-- `gem_retry/`: The one retry setting and growing delay between attempts
-- `settings/`: Configuration management
-- `links/`: The links the app opens: deep links, WalletConnect links and the `UrlAction` that routes them
-- `sign_in/`: Domain and host parsing for Sign-In with Ethereum and Sign-In with Solana messages and the WalletConnect origin checks
-- `chain_providers/`: Builds each chain's provider and runs node checks
-
-## Key Dependency Relationships
+Core is one Cargo workspace: the shared library behind both apps and the backend services.
 
 ```
-gemstone/          ← generates UniFFI bindings and builds the Android AAR and iOS static libraries
-  ├── swapper/     ← DEX/CEX swap integrations (uses gem_* chain crates)
-  ├── signer/      ← transaction signing (uses gem_crypto, gem_hash)
-  └── primitives/  ← central types shared by almost everything
-
-gem_* chain crates (gem_evm, gem_solana, ...)
-  ├── gem_client/        ← HTTP/RPC abstraction
-  ├── gem_jsonrpc/       ← JSON-RPC protocol layer
-  ├── chain_primitives/  ← blockchain primitive types
-  └── primitives/        ← shared models
-
-apps/ (api, daemon, dynode)
-  ├── services/    ← backend orchestration and infra construction
-  ├── storage/     ← Diesel ORM + PostgreSQL
-  ├── prices/      ← price providers and alert rules
-  ├── gem_reqwest/ ← ReqwestClient for backend HTTP
-  └── primitives/  ← shared models
+apps/           # Backend services
+gemstone/       # Mobile library, exposed to both apps through UniFFI
+crates/         # Shared libraries, chain crates, and provider clients
+bin/            # Command-line tools and code generators
+fuzz/           # Fuzz targets for the critical parsers
+skills/         # Agent guidance (this directory)
 ```
 
-`primitives/` is the root dependency — nearly every crate imports it. Changes there ripple everywhere. `gem_client/` has two implementations: `ReqwestClient` in `gem_reqwest` (backend) and `AlienProvider` (mobile via gemstone).
+## Applications and Tools
 
-## Technology Stack
+- `apps/api/`: REST API with authenticated device WebSocket streaming
+- `apps/daemon/`: background jobs, queue consumers and the transaction parser
+- `apps/dynode/`: node and provider proxy; see its [guide](../apps/dynode/AGENTS.md)
+- `gemstone/`: the iOS static library and the Android JNI library. It holds the services and records the apps render ([Feature architecture](../../docs/ARCHITECTURE.md)) and composes chain crates, `swapper`, `payment` and WalletConnect
+- `bin/generate/`: app models, mappers, mocks and localization; `bin/uniffi-bindgen/` and `bin/uniffi-kotlin-jni/`: the Swift and Kotlin bindings
+- `bin/nodecheck/`: node availability and RPC health checks; `bin/gas-bench/`: Core fee rates against outside gas oracles
 
-- **Framework**: Rust workspace; `api`, `daemon` and `dynode` serve HTTP with axum through the `http_server` crate
-- **Database**: PostgreSQL (primary), Redis (caching)
-- **Message Queue**: RabbitMQ with Lapin
-- **RPC**: Custom `gem_jsonrpc` client library for blockchain interactions
-- **Mobile**: UniFFI for iOS/Android bindings
-- **Serialization**: Serde with custom serializers
-- **Async**: Tokio runtime
-- **Testing**: Built-in Rust testing with integration tests
+## Chain Crates
+
+One `gem_<chain>` crate per chain, built on a family crate where there is one. [New Chain Checklist](new-chain-checklist.md) owns the boundary between them.
+
+- **Bitcoin family**: `gem_bitcoin`, with `gem_zcash` for what diverges
+- **EVM family**: `gem_evm`, with `gem_optimism`, `gem_mantle`, `gem_bsc`, `gem_monad`, `gem_tempo` and `everstake` (Ethereum staking) for what diverges. `alchemy`, `ankr`, `blockscout` and `etherscan` are indexer clients for history and token balances
+- **Cosmos family**: `gem_cosmos`
+- **Hyperliquid**: `gem_hypercore` covers perpetuals, spot and staking on HyperCore
+- `chain_traits/` and `chain_primitives/`: the traits and types every chain crate implements
+- `chain_providers/`: builds each chain's provider and runs node checks for the backend; `node_probes/`: the calls a node check makes
+
+## Shared Crates
+
+- `primitives/`: models shared across crates: what the apps and the server exchange, every type `just generate-models` reads (`Model` derives and `remote_types.yml` entries), and the types storage and domain crates hand to `services`. Nearly every crate depends on it, so code with one owning crate lives in that crate: an edit there does not rebuild the rest
+- `gem_client/`: the `Client` trait, implemented by `ReqwestClient` in `gem_reqwest` for server apps, tools and live tests and by `AlienProvider` in gemstone for the apps. A crate on the app path never depends on `gem_reqwest` ([why](development-commands.md#code-quality))
+- `gem_jsonrpc/`: JSON-RPC client and types
+- `signer/`: signing, verification and key recovery for every key type; it depends on no chain crate
+- `gem_derivation/`: public keys, addresses and accounts from a private key for every chain; recovery phrases are its `mnemonic` feature
+- `gem_keystore/`: the encrypted keystore files
+- `gem_address/`: address validation for every chain, shared by the apps' address inputs and the server
+- `gem_auth/`: the signature that authenticates a device's requests; `gem_wallet_auth/`: the signature that proves a wallet controls its address, on every chain
+- `wallet_connect_protocol/`: the WalletConnect relay, envelope and session protocol; `gem_wallet_connect/`: the requests and responses inside it
+- `sign_in/`: domain and host parsing for Sign-In with Ethereum and Solana messages and the WalletConnect origin checks
+- `links/`: the links the app opens: deep links, WalletConnect links and the `UrlAction` that routes them; `payment/`: payment links and requests, WalletConnect Pay included
+- `simulation/`: token approvals and contract calls decoded into what the user reviews
+- `gem_fluent/`: reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator
+- `gem_hash/`, `gem_encoding/`, `gem_crypto/`, `number_formatter/`, `serde_serializers/`: shared hashing, encoding, cryptography, number formatting and serde helpers
+- `gem_tracing/`: logging; `gem_retry/`: the one retry setting and growing delay between attempts; `http_server/`: the HTTP accept loop, error bodies, limits and metrics every backend app shares
+
+## Domain Crates
+
+- `swapper/`: swap providers, DEX and cross-chain, for the apps and the backend
+- `fiat/`, `nft/`, `prices/`, `name_resolver/`, `security/`, `defi/`, `yielder/`: provider integrations, one directory per provider; [Core Features and Providers](../../docs/FEATURES.md) lists what each serves
+- `coingecko/`, `coinmarketcap/`, `jupiter/`: provider API clients. The assets repository's `cli` builds against some of our crates through a pinned release tag, so check that consumer before removing a public item that has no caller here
+- `rewards/`, `support/`, `in_app_notifications/`, `push_notification/`, `lists/`: rules and models for their `services` module
+- `localizer/`: the user-facing strings Core produces
+
+## Backend Crates
+
+`services/` is the backend orchestration, and the only crate that builds the `storage`, `cacher`, `streamer`, `search_index` and `pusher` clients ([Backend Layers](architecture.md#backend-layers)). `settings/` reads `Settings.yaml`, `config_keys/` names the values operators tune at run time, `job_runner/` schedules jobs, and `checker/` runs the configured HTTP and WebSocket checks for `daemon checker`.
+
+Storage is PostgreSQL through Diesel, with Redis for caching, RabbitMQ for queues and Meilisearch for search. The apps serve HTTP with axum on Tokio.

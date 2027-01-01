@@ -1,35 +1,43 @@
 # Development Commands
 
-Use Gradle for Android builds and tests, with `just` wrappers for the repo’s common workflows.
+Use the `just` recipes for the common workflows and Gradle tasks for one module. Run both from `android/`, or prefix a recipe with `just android` from the repo root. Release builds are in [Release](release-and-verification.md).
 
-## Setup and Shared Tasks
-
-```bash
-just
-just install
-just generate
-just generate-models
-just localize
-```
-
-For local environment prerequisites, read `setup.md`.
-
-## Build Commands
+## Build and Run
 
 ```bash
-just build
+just build                  # debug APK of the google channel
+just start-emulator         # create and boot the emulator; stop-emulator shuts it down
+just run                    # build, install and launch on the emulator, then stream its log
+just run-device             # the same on a connected phone
 just clean
-just run
-just start-emulator
-just build-test
-just test
-just test-integration
-./gradlew assembleGoogleDebug
 ```
 
-For release builds, read `release-and-verification.md`.
+From the repo root, `just start-emulator`, then `just run-android` is the everyday flow.
 
-From the repo root, use `just start-emulator`, then `just run-android` as the default Android run flow.
+For presentation-only Compose work, build the owning module instead of the app:
+
+```bash
+./gradlew :features:assets:presents:assembleDebug
+./gradlew :ui:assembleDebug
+```
+
+Use `just build` when the change touches app composition, navigation wiring, flavor-specific code, generated bindings, or code that cannot be validated by a module build.
+
+## Test and Lint
+
+```bash
+./gradlew :features:assets:viewmodels:testDebugUnitTest   # one library module while iterating
+./gradlew :app:testGoogleDebugUnitTest                    # the app module only
+just test                                                 # every module's unit tests, before a commit
+just test-integration                                     # tests in integration packages, on Robolectric
+just build-test                                           # compile the device tests
+./gradlew :app:connectedGoogleDebugAndroidTest            # the app's device tests on a running emulator
+just lint                                                 # Android lint
+```
+
+Run the narrowest relevant task while iterating, then finish with the appropriate broader validation. `just test` uses `--continue`, so one run reports every failing module. `./gradlew testGoogleDebugUnitTest` on its own runs the app module only: library modules have no flavored test task, so their tests are silently skipped and the build still succeeds.
+
+Every Gradle test task builds the host Core library first and takes it as an input, so a native-only change reruns the tests and an unchanged library keeps previous results.
 
 ## Dependency Lock
 
@@ -40,46 +48,10 @@ just lock-check
 
 `app/gradle.lockfile` pins every version `:app` resolves, which includes everything the library modules ship, and `buildscript-gradle.lockfile` pins the build plugins. A build that resolves a version outside the lock fails, as does a configuration the lock does not list. After changing a dependency, a plugin or a build variant, run `just lock` and commit both files with the change; `just lock-check` regenerates both files and fails when they differ from the committed ones. Library modules keep no lockfile of their own.
 
-## Compose Iteration
-
-For presentation-only Compose work, build the owning module first and avoid repeating full app builds for each visual adjustment:
-
-```bash
-./gradlew :features:assets:presents:assembleDebug
-./gradlew :features:settings:presents:assembleDebug
-./gradlew :ui:assembleDebug
-```
-
-For ViewModel or display-model behavior, pair the module build with the narrowest matching unit test:
-
-```bash
-./gradlew :features:assets:viewmodels:testDebugUnitTest
-./gradlew :features:wallet:presents:testDebugUnitTest
-```
-
-Use `./gradlew assembleGoogleDebug` when the change touches app composition, navigation wiring, flavor-specific code, generated bindings, or code that cannot be validated by a module build.
-
-## Test Commands
-
-```bash
-./gradlew :features:assets:viewmodels:testDebugUnitTest # one library module while iterating
-./gradlew :app:testGoogleDebugUnitTest                 # the app module
-just test                                              # every module, before a commit
-./gradlew assembleGoogleDebugAndroidTest               # compile instrumented tests
-just test-integration                                  # tests in integration packages, on Robolectric
-./gradlew :app:connectedGoogleDebugAndroidTest          # the app's device-only tests on a running emulator
-```
-
-`just test` runs every module's unit tests with `--continue`, so one run reports every failing module. It skips tests in `integration` packages, which `just test-integration` runs. Every Gradle JVM test task depends on `:gemstone:buildGemstoneHost` and fingerprints the host library the JNI bindings load, including module-scoped tests. Cargo checks its own incremental state on each invocation; the host library is a Gradle test input, so native-only changes invalidate previous test results. Unchanged native output keeps bindings and tests reusable. Android JNI packaging likewise lets Cargo check its own toolchain and compiler flags rather than duplicating its fingerprint rules in Gradle.
-
 ## Core Changes
 
-The Gradle build regenerates the Kotlin bindings and the native libraries on its own whenever Core sources change, so there is no separate generation step for app builds. A local debug build compiles Core for `arm64-v8a` only, which covers the Apple Silicon emulator and current devices; release builds compile `arm64-v8a` and `armeabi-v7a`. Set `GEMSTONE_ANDROID_ABIS` (for example `GEMSTONE_ANDROID_ABIS=arm64-v8a,armeabi-v7a`) to install a debug build on a 32-bit device.
+The Gradle build regenerates the Kotlin bindings and the native libraries on its own whenever Core sources change, so there is no separate generation step for app builds. Generated models are separate: run `just generate-models`.
 
-## Command Rules
+A local debug build compiles Core for `arm64-v8a` only, which covers the Apple Silicon emulator and current devices; a release build compiles the ABIs its channel lists in `gradle/channels.gradle.kts`. Set `GEMSTONE_ANDROID_ABIS` (for example `GEMSTONE_ANDROID_ABIS=arm64-v8a,armeabi-v7a`) to install a debug build on a 32-bit device.
 
-- Use Gradle commands for Android build and test execution
-- Prefer the local `just` wrappers for the standard debug build, Android test build, and connected-test flows
-- Run the narrowest relevant task while iterating, then finish with the appropriate broader validation
-- Use `just` for generation, localization, and repo bootstrap workflows
-- Keep release workflows separate from normal app iteration
+`just localize` regenerates the string resources ([Localization](../../skills/localization.md)).

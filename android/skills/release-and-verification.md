@@ -9,7 +9,7 @@ reproducible/docker.sh google       # Google Play AAB
 reproducible/docker.sh universal    # universal APK; any other channel name builds that channel's APK
 ```
 
-Every release file is built this way, from the checked-out commit and unsigned; the release pipeline signs it afterwards. The Gradle build has no release signing config, so `:app:assemble<Channel>Release` and `:app:bundleGoogleRelease` return unsigned files wherever they run. To try a release build on a device, sign it with `apksigner` and the debug keystore.
+Every release file is built this way, from the checked-out commit. The Gradle build has no release signing config, so `:app:assemble<Channel>Release` and `:app:bundleGoogleRelease` return unsigned files wherever they run. To try a release build on a device, sign it with `apksigner` and the debug keystore.
 
 `reproducible/build.sh` sets `BUILD_MODE=release`, which makes the `:gemstone` module build the Rust library with `--release` for the ABIs the channel lists in `gradle/channels.gradle.kts`, and passes `-PuseLegacyPackaging=true` for an APK but not for the AAB. The container starts from the commit alone, so a release file never reuses a debug Rust build.
 

@@ -1,18 +1,10 @@
 # Testing
 
 Use when adding, changing, or running iOS tests, or registering a new test target.
+
 ## Execution Rules
 
-- Always run tests through the iOS `justfile`
-- Default commands:
-  - `just test-package <Package>` as shorthand for `just test <Package>Tests`
-  - `just check-test <Package>` for host-compatible packages without Gemstone linkage
-  - `just test`
-  - `just test <TARGET>` for app-hosted tests and app-plan registration checks
-  - `just build-for-testing` followed by `just test-without-building` for repeated test-debug loops
-  - `just test-integration` or `just test-ui` for the iOS integration suite
-- Run the narrowest relevant target while iterating, then finish with the appropriate broader validation
-- Commands above run from `ios/`; from the repo root use `just ios <recipe>`. Read the owning `Package.swift` for package and test-target names. Confirm a nonzero test count and the expected suite in the output
+Run tests through the iOS `justfile`, never raw `xcodebuild`. [Development Commands](development-commands.md#choosing-a-command) says which recipe to use: run the narrowest relevant target while iterating, then finish with the appropriate broader validation, and confirm a nonzero test count and the expected suite in the output.
 
 Performance benchmarks are opt-in: `TEST_RUNNER_BENCHMARKS=1 just test-package GemstoneServices` forwards `BENCHMARKS=1` to the simulator test process. Normal tests retain keystore correctness coverage and skip the repeated KDF timing benchmark; do not reduce cryptographic parameters to speed tests up.
 

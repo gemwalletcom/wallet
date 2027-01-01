@@ -19,7 +19,10 @@ def documents():
     yield from sorted(ROOT.glob("docs/features/*.md"))
     yield from sorted(ROOT.glob("docs/product/*.md"))
     yield from sorted(ROOT.glob("skills/*.md"))
+    yield from sorted(ROOT.glob("*/skills/*.md"))
+    yield from sorted(ROOT.glob(".agents/skills/*/*.md"))
     yield from sorted(ROOT.glob("*/AGENTS.md"))
+    yield from sorted(ROOT.glob("core/apps/*/AGENTS.md"))
     yield ROOT / "AGENTS.md"
 
 

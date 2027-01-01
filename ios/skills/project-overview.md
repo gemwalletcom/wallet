@@ -1,16 +1,15 @@
 # Project Overview
 
 Use when you need the iOS module layout, navigation model, or where a new feature package belongs.
-Gem Wallet iOS is a modular SwiftUI application backed by the shared Rust core.
 
 ## Structure
 
-The app is organized into four main areas:
+The app is a modular SwiftUI application on the shared Rust core. Paths are relative to `ios/`:
 
-1. `Features/` — Independent UI feature modules
-2. `Packages/` — Shared primitives, components, store, localization, and utilities
-3. `Gem/` — App target and platform integration
-4. `../core/` — Shared Rust source at the monorepo root, exposed through FFI
+- `Features/` — feature-specific UI, view models, tests, and test kits
+- `Packages/` — shared primitives, components, formatting, localization, storage, and service layers
+- `Gem/` — app composition, navigation wiring, and platform integration
+- `core/` at the repo root — shared product rules and blockchain behavior; the app consumes its generated bindings
 
 A feature package is one product area, named as its Android module ([Cross-Platform Awareness rule 7](../../skills/cross-platform-awareness.md)). Feature packages use the directories they need; this layout is not a scaffolding checklist:
 
@@ -20,10 +19,9 @@ Features/[FeatureName]/
 ├── Sources/
 │   ├── Scenes/
 │   ├── ViewModels/
-│   ├── Protocols/
-│   ├── Types/
 │   ├── Views/
-│   └── Services/
+│   ├── Types/
+│   └── Navigation/
 ├── Tests/
 └── TestKit/
 ```
@@ -34,13 +32,6 @@ Features/[FeatureName]/
 - Construct screen dependencies in the factory and follow [Architecture § 8](../../docs/ARCHITECTURE.md#8-services-are-injected-never-constructed-at-a-call-site) for environment scope
 - Use generated Core service protocols; do not add forwarding app services or protocols solely for testability
 - Treat each feature or package as an independent Swift Package Manager module when possible
-
-## Layer Responsibilities
-
-- `Features/` holds feature-specific UI, view models, services, tests, and test kits
-- `Packages/` holds shared primitives, components, formatting, localization, storage, and service layers
-- `Gem/` handles app composition, navigation wiring, and platform integration
-- `../core/` owns shared product rules and blockchain behavior; apps consume its generated bindings
 
 ## Navigation
 

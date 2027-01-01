@@ -1,33 +1,26 @@
 # Testing
 
+Use when adding, changing, or running Android tests, or a mock they share.
+
 ## Execution Rules
 
-- Run tests through Gradle or the Android `justfile`
-- Default commands:
-  - `just test` — unit tests for every module (`testGoogleDebugUnitTest` for `:app` plus `testDebugUnitTest` for library modules) with `--continue`, so every failing module is reported; Gradle builds and fingerprints the host Gemstone library the JNI bindings load, including when running a single module
-  - `just test-integration` — every module's tests in `integration` packages, on Robolectric (no emulator); `just test` skips them
-  - `./gradlew :app:connectedGoogleDebugAndroidTest` — the app's device-only tests (requires emulator)
-  - `./gradlew :app:testGoogleDebugUnitTest` — app module only
-  - `./gradlew :<module>:testDebugUnitTest` — one feature or shared module
-  - `./gradlew testGoogleDebugUnitTest` on its own runs the app module only: library modules have no flavored test task, so their tests are silently skipped and the build still succeeds. Use `just test` to cover both.
-- Run the narrowest relevant target while iterating, then finish with broader validation
-- For the app's device-only tests, start the emulator from the repo root first with `just start-emulator`, then run them from `android/`
+Run tests through Gradle or the Android `justfile`. [Development Commands](development-commands.md#test-and-lint) says which task to use: run the narrowest relevant target while iterating, then finish with broader validation. For the device tests, start the emulator first with `just start-emulator`.
 
 ## Test Structure
 
 ### Unit Tests (`src/test/kotlin/`)
 
 - Test business logic, data aggregation, formatting, and calculations
-- Use JUnit 4 with standard assertions
+- Use JUnit 4 with standard assertions and direct construction
 - Keep test names short and descriptive
 - One behavior per test, small number of assertions
 - Keep setup minimal: prefer shared testkit defaults and override only the inputs that the assertion actually depends on
 
 #### Coroutines
 
-- A view-model test sets Main through `MainDispatcherRule` from `:gemcore` testFixtures with its own `TestDispatcher`, and hands that same dispatcher to the view model, which takes it by injection (see [code-style.md](code-style.md)). Its `@After` cancels `viewModelScope` before the rule resets Main, so nothing survives into the next test
+- A view-model test sets Main through `MainDispatcherRule` from `:gemcore` testFixtures with its own `TestDispatcher`, and hands that same dispatcher to the view model, which takes it by injection ([Dispatchers in view models](code-style.md#dispatchers-in-view-models)). Its `@After` cancels `viewModelScope` before the rule resets Main, so nothing survives into the next test
 - Keep `runTest`'s default timeout. A test's first call into Core loads the native library, which a CI runner can take well over ten seconds to do, so a tighter global timeout fails healthy tests there
-- Drive the queued work with `advanceUntilIdle()`, then assert on `.value`. `coVerify(timeout = …)`, `verify(timeout = …)`, `Thread.sleep`, and poll loops never advance the test scheduler — they only hide a race that a slower CI runner loses later (issue #1271)
+- Drive the queued work with `advanceUntilIdle()`, then assert on `.value`. `coVerify(timeout = …)`, `verify(timeout = …)`, `Thread.sleep`, and poll loops never advance the test scheduler — they only hide a race that a slower CI runner loses later
 
 ### Integration Tests (`src/test/kotlin/…/integration/`)
 

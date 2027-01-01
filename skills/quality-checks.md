@@ -21,7 +21,7 @@ Use narrow checks while iterating, then the closing matrix for the changed area'
 | iOS presentation-only SwiftUI | `cd ios && just build-package <PACKAGE>`<br>[Proof](#proof-of-done) |
 | iOS ViewModel, navigation, app wiring, or behavioral UI change | `cd ios && just build`<br>`cd ios && just test <TARGET>` or `cd ios && just test`<br>[Proof](#proof-of-done) |
 | Android presentation-only Compose or resource change | `cd android && ./gradlew :<module>:assembleDebug`<br>[Proof](#proof-of-done) |
-| Android ViewModel, navigation, app wiring, or behavioral UI change | `cd android && ./gradlew assembleGoogleDebug` or build the affected app/module variant<br>`cd android && ./gradlew :<module>:testDebugUnitTest` or `cd android && ./gradlew test`<br>[Proof](#proof-of-done) |
+| Android ViewModel, navigation, app wiring, or behavioral UI change | `cd android && ./gradlew assembleGoogleDebug` or build the affected app/module variant<br>`cd android && ./gradlew :<module>:testDebugUnitTest` or `cd android && just test`<br>[Proof](#proof-of-done) |
 | Core-only Rust change with no mobile API impact | `cd core && just test <CRATE>`<br>`cd core && cargo clippy -p <crate> --all-features -- -D warnings`<br>`cd core && just lint` (same command and extra lint flags as CI) |
 | Core change that affects mobile bindings or shared models | Core-only checks above<br>`just generate`<br>`just ios build`<br>`just android build` |
 | Shared localization input change | `just localize`<br>Rebuild the affected app(s) if the generated strings are consumed by the change |

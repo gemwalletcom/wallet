@@ -1,42 +1,24 @@
 # Setup
 
-Use this skill for iOS environment setup, bootstrap work, and local tooling prerequisites.
+Use when preparing a machine or a fresh checkout for iOS work.
 
 ## Prerequisites
 
-1. macOS
-2. Xcode
-3. `just`
-4. Homebrew for local tool installation
-
-Apple Silicon is the supported environment for Gemstone builds. Intel Macs are not supported.
+macOS on Apple Silicon (Gemstone does not build on Intel Macs), the latest stable Xcode, `just`, and Homebrew.
 
 ## Initial Setup
 
+From the repo root:
+
 ```bash
-just setup-git
+just setup-git                  # the GRDB submodule
 just core install-rust
-cd ios
-just install
-just spm-resolve
+just ios install                # iOS Rust targets, SwiftFormat, xcbeautify, and the generated Gemstone sources and library
+just ios spm-resolve
 ```
 
-`just install` installs iOS targets, SwiftFormat, and xcbeautify, using the shared Rust toolchain installed above. It also creates the local Gemstone UniFFI Swift/header sources and iOS Rust static libraries that SwiftPM and Xcode need.
+Run them before opening a fresh checkout in Xcode: SwiftPM cannot resolve the packages until the Gemstone sources exist. The root `just install` installs the shared tools once and then both platforms' dependencies; `just ios install` assumes the shared tools are already there.
 
-From the repo root, `just install` installs shared tools once and then both platforms' dependencies. `just ios install` installs only iOS-specific dependencies and assumes shared tools are already installed.
+Then `just generate-stone` and `just run-ios` from the repo root is the everyday flow; [Core Integration](core-integration.md) explains what is generated.
 
-After checkout, the default repo-root workflow is `just generate-stone`, then `just run-ios`. The optional `GemStone` Xcode scheme runs the same generation before the normal app build for people who prefer staying in Xcode.
-
-## Useful Setup Commands
-
-```bash
-just spm-resolve-all
-just generate
-just generate-stone
-```
-
-## Notes
-
-- Use the repo root `just setup-git` if submodules are missing or out of date
-- Run `just install` before opening a fresh checkout in Xcode so the local Gemstone UniFFI sources exist
-- Xcode latest stable is expected; Apple framework documentation ships inside Xcode at `/Applications/Xcode.app/Contents/PlugIns/IDEIntelligenceChat.framework/Versions/A/Resources/AdditionalDocumentation`
+Apple framework documentation ships inside Xcode at `/Applications/Xcode.app/Contents/PlugIns/IDEIntelligenceChat.framework/Versions/A/Resources/AdditionalDocumentation`.
