@@ -65,8 +65,7 @@ impl SwapTxResponse {
         let refund = self.refund_egress.as_ref().and_then(|refund| refund.egress.swap_refund(&from_asset.id, &refund.amount));
         let to_value = match status {
             SwapStatus::Completed => self.swap_egress.as_ref()?.amount.clone(),
-            SwapStatus::Refunded | SwapStatus::Failed if refund.is_some() => self.fill_or_kill_params.as_ref()?.minimum_output(&from_value, from_asset, to_asset)?,
-            _ => return None,
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending | SwapStatus::Failed | SwapStatus::Refunded => self.fill_or_kill_params.as_ref()?.minimum_output(&from_value, from_asset, to_asset)?,
         };
         Some(
             TransactionSwapMetadata::new(from_asset.id.clone(), from_value, to_asset.id.clone(), to_value, SwapperProvider::Chainflip)
@@ -382,5 +381,18 @@ pub mod test {
             ..swap_response(include_str!("./test/swap_eth_to_btc.json"))
         };
         assert_eq!(map_swap_result(&failed), SwapResult::from(SwapStatus::Failed));
+    }
+
+    #[test]
+    fn test_map_swap_result_without_payout() {
+        let btc_to_usdt = swap(asset_value(Chain::Bitcoin.as_asset_id(), 710000), asset_value(ETHEREUM_USDT.id.clone(), 345240307));
+        for (state, status) in [("SWAPPING", SwapStatus::Pending), ("FAILED", SwapStatus::Failed)] {
+            let response = SwapTxResponse {
+                state: state.to_string(),
+                refund_egress: None,
+                ..swap_response(include_str!("./test/swap_btc_to_usdt_refunded.json"))
+            };
+            assert_eq!(map_swap_result(&response), swap_result(status, btc_to_usdt.clone()), "{state}");
+        }
     }
 }

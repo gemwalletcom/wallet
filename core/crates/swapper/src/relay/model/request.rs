@@ -113,13 +113,16 @@ pub struct RelayRouteSides {
 
 impl RelayRoute {
     pub fn currency_in(&self) -> Option<&RelayCurrencyDetail> {
-        self.actual.as_ref()?.origin.as_ref()?.input_currency.as_ref()
+        self.sides().find_map(|sides| sides.origin.as_ref()?.input_currency.as_ref())
     }
 
     pub fn currency_out(&self) -> Option<&RelayCurrencyDetail> {
-        let actual = self.actual.as_ref()?;
-        let quoted_destination = self.quoted.as_ref().and_then(|quoted| quoted.destination.as_ref());
-        actual.destination.as_ref().or(quoted_destination).or(actual.origin.as_ref())?.output_currency.as_ref()
+        let destination = self.sides().find_map(|sides| sides.destination.as_ref()?.output_currency.as_ref());
+        destination.or_else(|| self.sides().find_map(|sides| sides.origin.as_ref()?.output_currency.as_ref()))
+    }
+
+    fn sides(&self) -> impl Iterator<Item = &RelayRouteSides> {
+        [&self.actual, &self.quoted].into_iter().flatten()
     }
 }
 

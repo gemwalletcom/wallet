@@ -203,9 +203,14 @@ where
         let Some(response) = response else {
             return Ok(SwapResult::awaiting_deposit());
         };
+        let status = Self::map_status(&response.status);
         let payout_hash = response.dst_tx.as_ref().and_then(|transaction| transaction.tx_hash.clone());
-        let metadata = response.action_response.zip(response.dst_tx.and_then(|transaction| transaction.payment_token)).and_then(|(status, amount_out)| {
-            let referral_fee = status.application_fee.filter(|_| response.org.as_ref().and_then(|org| org.app_id.as_deref()) == Some(APP_ID)).and_then(|fee| {
+        let metadata = response.action_response.and_then(|action| {
+            let amount_out = match status {
+                SwapStatus::Completed => response.dst_tx?.payment_token?,
+                SwapStatus::AwaitingDeposit | SwapStatus::Pending | SwapStatus::Failed | SwapStatus::Refunded => action.amount_out?,
+            };
+            let referral_fee = action.application_fee.filter(|_| response.org.as_ref().and_then(|org| org.app_id.as_deref()) == Some(APP_ID)).and_then(|fee| {
                 Some(TransactionAssetValue {
                     asset_id: AssetId::from_chain(fee.native_chain()?.chain),
                     value: fee.amount,
@@ -213,8 +218,8 @@ where
             });
             Some(
                 TransactionSwapMetadata::new(
-                    AssetId::from_chain(status.amount_in.native_chain()?.chain),
-                    status.amount_in.amount,
+                    AssetId::from_chain(action.amount_in.native_chain()?.chain),
+                    action.amount_in.amount,
                     AssetId::from_chain(amount_out.native_chain()?.chain),
                     amount_out.amount,
                     SwapperProvider::SwapsXyz,
@@ -222,11 +227,7 @@ where
                 .with_referral_fee(referral_fee),
             )
         });
-        Ok(SwapResult {
-            metadata,
-            ..SwapResult::from(Self::map_status(&response.status))
-        }
-        .with_payout(payout_hash))
+        Ok(SwapResult { metadata, ..SwapResult::from(status) }.with_payout(payout_hash))
     }
 }
 
@@ -410,6 +411,20 @@ mod tests {
         let provider = SwapsXyz::with_client(SwapsXyzClient::new(upstream, MockClient::new()), TonClient::new(MockClient::new()));
         let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Cosmos, "source-hash")).await.unwrap();
         assert_eq!(result, SwapResult::from(SwapStatus::Completed));
+    }
+
+    #[tokio::test]
+    async fn test_swap_result_without_payout_uses_quoted_amount() {
+        for (name, status) in [("submitted", SwapStatus::Pending), ("refunded", SwapStatus::Refunded)] {
+            let mut response: serde_json::Value = serde_json::from_slice(include_bytes!("testdata/status_cosmos_to_ton.json")).unwrap();
+            response["status"] = name.into();
+            response["dstTx"] = serde_json::Value::Null;
+            let upstream = MockClient::new().with_get(move |_| Ok(serde_json::to_vec(&response).unwrap()));
+            let provider = SwapsXyz::with_client(SwapsXyzClient::new(upstream, MockClient::new()), TonClient::new(MockClient::new()));
+            let result = provider.get_swap_result(&SwapResultRequest::new(Chain::Cosmos, "source-hash")).await.unwrap();
+            assert_eq!(result.status, status);
+            assert_eq!(result.metadata.unwrap().to, TransactionAssetValue::new(Chain::Ton.as_asset_id(), BigUint::from(36_654_187_220_u64)));
+        }
     }
 
     #[tokio::test]

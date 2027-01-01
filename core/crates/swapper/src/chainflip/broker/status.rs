@@ -119,8 +119,7 @@ impl BrokerSwapStatus {
         let refund = self.refund_egress.as_ref().and_then(|refund| refund.egress.swap_refund(&from_asset.id, &refund.amount_native));
         let to_value = match status {
             SwapStatus::Completed => self.swap_egress.as_ref()?.amount_native.clone(),
-            SwapStatus::Refunded | SwapStatus::Failed if refund.is_some() => self.fill_or_kill_params.as_ref()?.minimum_output(&from_value, from_asset, to_asset)?,
-            _ => return None,
+            SwapStatus::AwaitingDeposit | SwapStatus::Pending | SwapStatus::Failed | SwapStatus::Refunded => self.fill_or_kill_params.as_ref()?.minimum_output(&from_value, from_asset, to_asset)?,
         };
         Some(
             TransactionSwapMetadata::new(from_asset.id.clone(), from_value, to_asset.id.clone(), to_value, SwapperProvider::Chainflip)
@@ -220,6 +219,25 @@ mod tests {
             SwapResult {
                 metadata: Some(TransactionSwapMetadata::new(Chain::Polkadot.as_asset_id(), 100000000000u64.into(), ETHEREUM_USDC.id.clone(), 6696324u64.into(), SwapperProvider::Chainflip).with_refund(refund.clone())),
                 ..SwapResult::from(SwapStatus::Refunded)
+            }
+        );
+
+        let pending = BrokerSwapStatus {
+            state: "swapping".to_string(),
+            refund_egress: None,
+            ..status(include_str!("./test/status_dot_to_usdc_refunded.json"))
+        };
+        assert_eq!(
+            pending.swap_result(&AssetsResponse::mock()),
+            SwapResult {
+                metadata: Some(TransactionSwapMetadata::new(
+                    Chain::Polkadot.as_asset_id(),
+                    100000000000u64.into(),
+                    ETHEREUM_USDC.id.clone(),
+                    6696324u64.into(),
+                    SwapperProvider::Chainflip
+                )),
+                ..SwapResult::pending()
             }
         );
 

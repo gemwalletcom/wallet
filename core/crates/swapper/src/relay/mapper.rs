@@ -327,6 +327,21 @@ mod tests {
     }
 
     #[test]
+    fn test_map_swap_result_pending() {
+        let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_eth_usdc_referral_fee.json")).unwrap();
+        let mut request = response.requests[0].clone();
+        request.status = RelayStatus::Pending;
+        request.data.as_mut().unwrap().route.as_mut().unwrap().actual = None;
+        let result = map_swap_result(&request);
+        let metadata = result.metadata.unwrap();
+
+        assert_eq!(result.status, SwapStatus::Pending);
+        assert_eq!(metadata.from, TransactionAssetValue::new(ETHEREUM_USDC_ASSET_ID.clone(), BigUint::from(350_000_000u64)));
+        assert_eq!(metadata.to.asset_id.chain, Chain::AvalancheC);
+        assert_eq!(metadata.to.value, BigUint::from(30_311_692_286_485_894_522u128), "the quote, as nothing is paid yet");
+    }
+
+    #[test]
     fn test_map_bitcoin_swap_result() {
         let response: RelayRequestsResponse = serde_json::from_str(include_str!("testdata/request_btc_to_robinhood.json")).unwrap();
         assert_eq!(

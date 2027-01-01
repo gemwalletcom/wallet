@@ -111,10 +111,9 @@ impl StatusProvider {
 fn in_transit_swap_update(result: SwapResult, stored: TransactionSwapMetadata) -> TransactionUpdate {
     let state = result.status.transaction_state().unwrap_or(TransactionState::InTransit);
     let eta_in_seconds = if state.is_completed() { 0 } else { result.eta_in_seconds.unwrap_or_default() };
-    let metadata = if state.is_completed() && result.metadata.is_some() {
-        result.merged_metadata(state, Some(stored))
-    } else {
-        result.metadata
+    let metadata = match result.metadata {
+        Some(_) if state.is_completed() => result.merged_metadata(state, Some(stored)),
+        _ => None,
     };
     let changes = metadata
         .map(|metadata| TransactionChange::Metadata(TransactionMetadata::Swap(Box::new(metadata))))
@@ -255,7 +254,8 @@ mod tests {
             ..stored.clone()
         };
         for (status, metadata, eta_in_seconds, state, saved, eta) in [
-            (SwapStatus::Completed, Some(reported.clone()), Some(120), TransactionState::Confirmed, Some(reported), 0),
+            (SwapStatus::Completed, Some(reported.clone()), Some(120), TransactionState::Confirmed, Some(reported.clone()), 0),
+            (SwapStatus::Pending, Some(reported), Some(120), TransactionState::InTransit, None, 120),
             (SwapStatus::Refunded, None, Some(120), TransactionState::Refunded, None, 0),
             (SwapStatus::Pending, None, Some(120), TransactionState::InTransit, None, 120),
             (SwapStatus::Pending, None, None, TransactionState::InTransit, None, 0),

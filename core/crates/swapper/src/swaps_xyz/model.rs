@@ -143,6 +143,7 @@ pub struct StatusTransaction {
 #[serde(rename_all = "camelCase")]
 pub struct StatusActionResponse {
     pub amount_in: TokenAmount,
+    pub amount_out: Option<TokenAmount>,
     pub application_fee: Option<TokenAmount>,
 }
 

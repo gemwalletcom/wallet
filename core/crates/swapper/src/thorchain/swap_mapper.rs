@@ -22,10 +22,13 @@ fn map_metadata(response: &TransactionStatus, status: &SwapStatus) -> Option<Tra
     let transaction = response.tx.as_ref()?;
     let memo = ThorchainMemo::parse(&transaction.memo);
     let from = transaction.coins.first()?.asset_value()?;
+    let payout = || response.destination_coin()?.asset_value();
+    let minimum = || memo.as_ref()?.minimum_output();
     let to = match status {
-        SwapStatus::Refunded => memo.as_ref()?.minimum_output()?,
-        _ => response.destination_coin()?.asset_value()?,
-    };
+        SwapStatus::Completed => payout(),
+        SwapStatus::AwaitingDeposit | SwapStatus::Pending | SwapStatus::Failed => payout().or_else(minimum),
+        SwapStatus::Refunded => minimum(),
+    }?;
     let referral_fee = memo.and_then(|memo| map_referral_fee(response, status, &memo, &from));
     let refund = response.refund_coin().filter(|_| status.transaction_state().is_some()).and_then(TransactionCoin::asset_value);
 
@@ -186,6 +189,27 @@ mod tests {
                 "{message}"
             );
         }
+    }
+
+    #[test]
+    fn test_map_swap_result_without_payout() {
+        let mut response = status(include_str!("testdata/tx_status_btc_to_tron_usdt_refund.json"));
+        response.out_txs = None;
+
+        assert_eq!(
+            map_swap_result(&response),
+            SwapResult {
+                metadata: Some(TransactionSwapMetadata::new(
+                    Chain::Bitcoin.as_asset_id(),
+                    20000000u64.into(),
+                    TRON_USDT_ASSET_ID.clone(),
+                    9690000000u64.into(),
+                    SwapperProvider::Thorchain
+                )),
+                ..SwapResult::pending()
+            },
+            "the memo names the destination"
+        );
     }
 
     #[test]
