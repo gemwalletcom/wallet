@@ -1,0 +1,1 @@
+# No settings, but the file must exist: the Kotlin bindings make Cargo watch it, and Cargo rebuilds Gemstone every time while it is missing
