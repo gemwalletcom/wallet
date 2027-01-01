@@ -33,7 +33,8 @@ impl ProviderMock {
     }
 
     pub fn mock_json_rpc_result(result: &str) -> Self {
-        Self::new(format!(r#"{{"id":1,"jsonrpc":"2.0","result":"{result}"}}"#))
+        let result = result.to_string();
+        mock_batch_provider(move |request| json!({"jsonrpc": "2.0", "id": request["id"], "result": result})).0
     }
 
     pub fn mock_tron_constant_result(result: &str) -> Self {

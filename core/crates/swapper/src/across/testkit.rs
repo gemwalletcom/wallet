@@ -13,6 +13,8 @@ use primitives::{
 };
 
 pub const TEST_FILL_DEADLINE: u32 = 1_700_000_000 + DEFAULT_FILL_TIMEOUT;
+#[cfg(all(test, feature = "swap_integration_tests"))]
+pub const TEST_ETHEREUM_USDC_WALLET: &str = "0x000000000004444c5dc75cB358380D2e3dE08A90";
 
 pub fn mock_v3_relay_data() -> V3RelayData {
     V3RelayData {

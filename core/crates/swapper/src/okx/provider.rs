@@ -105,6 +105,7 @@ mod tests {
         AssetId, Chain,
         asset_constants::{ETHEREUM_USDC_ASSET_ID, ETHEREUM_USDC_TOKEN_ID},
         contract_constants::SOLANA_OKX_DEX_V2_PROGRAM_ID,
+        hex::encode_with_0x,
         testkit::signer_mock::{TEST_EVM_SENDER, TEST_SOLANA_SENDER},
     };
 
@@ -236,7 +237,7 @@ mod tests {
             }
             other => panic!("unexpected path: {other}"),
         });
-        let provider = OkxProvider::mock(client, include_str!("../../testdata/okx/evm_zero_allowance.json"));
+        let provider = OkxProvider::mock(client, &encode_with_0x(&[0u8; 32]));
         let mut request = mock_quote(SwapperQuoteAsset::from(ETHEREUM_USDC_ASSET_ID.clone()), SwapperQuoteAsset::from(AssetId::from_chain(Chain::Ethereum)));
         request.wallet_address = TEST_EVM_SENDER.to_string();
 

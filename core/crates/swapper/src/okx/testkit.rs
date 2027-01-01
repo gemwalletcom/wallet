@@ -29,7 +29,7 @@ pub(super) const TEST_EVM_WALLET: &str = "0x1085c5f70F7F7591D97da281A64688385455
 
 impl OkxProvider<MockClient> {
     pub fn mock(client: MockClient, rpc_result: &str) -> Self {
-        Self::new_with_client(client, Arc::new(ProviderMock::new(rpc_result.to_string())))
+        Self::new_with_client(client, Arc::new(ProviderMock::mock_json_rpc_result(rpc_result)))
     }
 }
 

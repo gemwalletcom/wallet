@@ -137,6 +137,7 @@ A stablecoin is one on the official list, USDT, USDC, USDS, USDe, USD1, USDG and
 | The user has picked a provider | the choice survives refreshes, and a better quote does not replace it | the user's choice wins |
 | The user picked a provider and changes the amount, and other providers answer first | You Receive keeps its spinner until the picked provider answers; if it has no quote, the best one shows | Swap never offers another provider's quote in place of the picked one |
 | Preparing the chosen quote fails after Swap is tapped | an error alert with the provider's message; the quote, Details and Swap stay, so tapping Swap prepares it again, and the next refresh replaces the quote | the quote itself succeeded; Try Again is only for a failed quote, and a failure caused by the quote's age does not repeat |
+| The user swaps an EVM token that refuses to leave the wallet, such as a scam token with a made-up balance | Swap shows Not supported asset. and Confirm does not open | the swap would fail on the network and still cost its fee |
 
 ### Slippage and price impact
 

@@ -620,7 +620,7 @@ mod tests {
     #[cfg(all(test, feature = "swap_integration_tests"))]
     mod swap_integration_tests {
         use super::*;
-        use crate::{Options, QuoteDataInput, QuoteRequest, SwapperError};
+        use crate::{Options, QuoteDataInput, QuoteRequest, SwapperError, across::testkit::TEST_ETHEREUM_USDC_WALLET};
         use gem_reqwest::NativeProvider;
         use primitives::{AssetId, Chain, swap::SwapStatus};
         use std::{sync::Arc, time::SystemTime};
@@ -718,7 +718,7 @@ mod tests {
             let swap_provider = Across::new(network_provider.clone());
             let options = Options { slippage: 100.into(), use_max_amount: false };
 
-            let wallet = "0x9b1fe00135e0ff09389bfaeff0c8f299ec818d4a";
+            let wallet = TEST_ETHEREUM_USDC_WALLET;
             let from_asset: AssetId = ETHEREUM_USDC_ASSET_ID.clone();
             let to_asset: AssetId = MONAD_USDC_ASSET_ID.clone();
             let request = QuoteRequest {
@@ -748,7 +748,7 @@ mod tests {
         async fn test_across_quote_ethereum_usdc_to_avalanche_usdc() -> Result<(), SwapperError> {
             let network_provider = Arc::new(NativeProvider::default());
             let swap_provider = Across::new(network_provider);
-            let wallet = "0x9b1fe00135e0ff09389bfaeff0c8f299ec818d4a";
+            let wallet = TEST_ETHEREUM_USDC_WALLET;
             let request = QuoteRequest {
                 from_asset: ETHEREUM_USDC_ASSET_ID.clone().into(),
                 to_asset: AVALANCHE_USDC_ASSET_ID.clone().into(),
@@ -798,13 +798,13 @@ mod tests {
                 to_asset: BASE_USDC_ASSET_ID.clone().into(),
                 wallet_address: wallet.into(),
                 destination_address: wallet.into(),
-                value: BigUint::from(5_000_000_000_000_000_000u64),
+                value: BigUint::from(4_000_000_000_000_000_000u64),
                 options: Options::default(),
             };
 
             let quote = swap_provider.get_quote(&request).await?;
             println!("<== quote: {:?}", quote);
-            assert!(quote.to_value > BigUint::from(4_900_000u64) && quote.to_value < BigUint::from(5_000_000u64));
+            assert!(quote.to_value > BigUint::from(3_900_000u64) && quote.to_value < BigUint::from(4_000_000u64));
 
             let quote_data = swap_provider.get_quote_data(&quote, QuoteDataInput::None).await?;
             println!("<== quote_data: {:?}", quote_data);

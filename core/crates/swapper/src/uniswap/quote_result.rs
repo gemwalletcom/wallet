@@ -1,5 +1,6 @@
 use crate::{
     ProviderData, ProviderType, Quote, QuoteRequest, RpcClient, SwapperError,
+    error::is_reverted,
     fees::{on_chain_referral_fees, subtract_bps},
     route_cache::OutpricedCache,
     uniswap::swap_route::{PoolPath, build_swap_route},
@@ -9,11 +10,9 @@ use gem_evm::jsonrpc::EthereumRpc;
 use gem_evm::u256::u256_to_biguint;
 use gem_jsonrpc::{
     client::JsonRpcClient,
-    types::{JsonRpcErrorResponse, JsonRpcResponse, JsonRpcResult, JsonRpcResults},
+    types::{JsonRpcResponse, JsonRpcResult, JsonRpcResults},
 };
 use primitives::Chain;
-
-const EXECUTION_REVERTED: &str = "execution reverted";
 
 pub type OutpricedPaths = OutpricedCache<PoolPath, (Chain, Address)>;
 
@@ -94,10 +93,6 @@ pub fn best_path_quote(outpriced: &OutpricedPaths, (from, to): (&(Chain, Address
         .ok_or(SwapperError::NoQuoteAvailable)
 }
 
-pub(super) fn is_reverted(response: &JsonRpcErrorResponse) -> bool {
-    response.error.message.starts_with(EXECUTION_REVERTED)
-}
-
 pub(super) fn path_outcomes<F>(paths: Vec<PoolPath>, results: &[JsonRpcResult<String>], decoder: &F) -> Vec<(PoolPath, Option<QuoteEstimate>)>
 where
     F: Fn(&JsonRpcResponse<String>) -> Result<QuoteEstimate, SwapperError>,
@@ -119,6 +114,7 @@ mod tests {
     use crate::{
         Options, SwapperProvider,
         alien::mock::{Posts, mock_batch_provider},
+        error::EXECUTION_REVERTED,
         testkit::mock_quote,
         uniswap::{routed_asset::Protocol, swap_route::RouteData},
     };

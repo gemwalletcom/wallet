@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use gem_client::ClientError;
-use gem_jsonrpc::types::JsonRpcError;
+use gem_jsonrpc::types::{JsonRpcError, JsonRpcErrorResponse};
 use num_bigint::BigInt;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -9,6 +9,7 @@ use crate::alien::AlienError;
 
 pub const INVALID_AMOUNT: &str = "Invalid amount";
 pub const INVALID_ADDRESS: &str = "Invalid address";
+pub(crate) const EXECUTION_REVERTED: &str = "execution reverted";
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "snake_case", tag = "type", content = "message")]
@@ -81,6 +82,10 @@ impl SwapperError {
         let min_amount = min_amounts.into_iter().collect::<Option<Vec<BigInt>>>().and_then(|amounts| amounts.into_iter().min()).map(|amount| amount.to_string());
         SwapperError::InputAmountError { min_amount }
     }
+}
+
+pub(crate) fn is_reverted(response: &JsonRpcErrorResponse) -> bool {
+    response.error.message.starts_with(EXECUTION_REVERTED)
 }
 
 pub trait ProviderErrorResponse: DeserializeOwned {

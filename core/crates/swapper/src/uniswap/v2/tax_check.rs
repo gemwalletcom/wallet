@@ -14,7 +14,10 @@ use gem_evm::{
 use gem_jsonrpc::types::JsonRpcResult;
 
 use super::pair::PairReserves;
-use crate::uniswap::{deadline::get_sig_deadline, quote_result::is_reverted, swap_route::RouterPath};
+use crate::{
+    error::is_reverted,
+    uniswap::{deadline::get_sig_deadline, swap_route::RouterPath},
+};
 
 const CHECK_RESERVE_DIVISOR: u64 = 1_000;
 const CHECK_MIN_UNITS: u64 = 1_000_000;
