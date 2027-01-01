@@ -43,7 +43,7 @@ concurrency:
 
 env:
   MAESTRO_CLI_NO_ANALYTICS: 1
-  SIMULATOR_OS: "27.0"
+  SIMULATOR_OS: "27.2"
 
 jobs:
   ios:

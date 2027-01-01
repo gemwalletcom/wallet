@@ -35,11 +35,12 @@ env:
   CARGO_TERM_COLOR: always
   SCCACHE_GHA_ENABLED: "true"
   RUSTC_WRAPPER: "sccache"
-  SIMULATOR_OS: "27.0"
+  SIMULATOR_OS: "27.2"
 
 jobs:
   unit_test:
     runs-on: xcode-27
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
