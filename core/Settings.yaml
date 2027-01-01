@@ -37,6 +37,9 @@ parser:
 daemon:
   service: ""
   bind: "127.0.0.1:8000"
+  retry:
+    delay: 1m
+    timeout: 1h
   shutdown:
     timeout: 15s
   signer:

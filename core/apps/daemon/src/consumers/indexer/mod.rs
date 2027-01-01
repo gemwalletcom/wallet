@@ -1,7 +1,6 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use futures::future;
 use nft::NFTChain;
 use primitives::{AssetId, BalanceHistorySource, Chain, PriceId};
 use services::Services;
@@ -13,7 +12,7 @@ use streamer::{
 };
 
 use crate::consumers::runner::ChainConsumerRunner;
-use crate::consumers::{consumer_config, consumer_user_agent, reader_config, reader_for_queue, run_queue, stream_connection, stream_retry};
+use crate::consumers::{consumer_config, consumer_user_agent, join_consumers, reader_config, reader_for_queue, run_queue, stream_connection};
 use crate::model::{IndexerConsumer, IndexerService};
 
 pub async fn run_consumer_indexer(
@@ -34,14 +33,14 @@ pub async fn run_consumer_indexer(
         None => service.consumers().to_vec(),
     };
 
-    let handles: Vec<_> = selected
+    let consumers = selected
         .into_iter()
         .map(|kind| {
             let services = services.clone();
             let shutdown = shutdown.clone();
             let reporter = reporter.clone();
             let metrics = metrics.clone();
-            tokio::spawn(async move {
+            async move {
                 match kind {
                     FetchBlocks => run_fetch_blocks(services, shutdown, reporter).await,
                     FetchAssets => run_fetch_assets(services, shutdown, reporter, metrics).await,
@@ -58,14 +57,11 @@ pub async fn run_consumer_indexer(
                     FetchAddressTransactions => run_fetch_transaction_associations(services, shutdown, reporter).await,
                     FetchTransactions => run_fetch_transactions(services, shutdown, reporter).await,
                 }
-            })
+            }
         })
         .collect();
 
-    for handle in future::join_all(handles).await {
-        handle??;
-    }
-    Ok(())
+    join_consumers(consumers).await
 }
 
 async fn run_fetch_asset_associations(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -90,7 +86,7 @@ async fn run_fetch_assets(services: Services, shutdown: ShutdownReceiver, report
     let name = queue.to_string();
     let connection = stream_connection(&settings.rabbitmq, name.clone(), &shutdown).await?;
     let reader = StreamReader::from_connection(&connection, reader_config(&settings.rabbitmq, name.clone())).await?;
-    let stream_producer = StreamProducer::from_connection(&connection, stream_retry(&settings.rabbitmq.retry), settings.rabbitmq.maxbytes, shutdown.clone()).await?;
+    let stream_producer = StreamProducer::from_connection(&connection, settings.rabbitmq.retry.clone(), settings.rabbitmq.maxbytes, shutdown.clone()).await?;
     let consumer = services.fetch_assets_consumer(&consumer_user_agent(&name), stream_producer, metrics).await?;
     run_consumer::<FetchAssetsPayload, _, usize>(&name, reader, queue, None, consumer, consumer_config(&settings.consumer), shutdown, reporter).await
 }

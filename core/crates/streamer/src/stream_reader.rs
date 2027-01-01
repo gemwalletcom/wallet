@@ -2,12 +2,13 @@ use std::error::Error;
 use std::future::Future;
 
 use futures::StreamExt;
+use gem_retry::Retry;
 use gem_tracing::{error_with_fields, info_with_fields};
 use lapin::{Channel, options::*, types::FieldTable};
 use serde::de::DeserializeOwned;
 
 use crate::connection::connect;
-use crate::{QueueName, Retry, ShutdownReceiver, StreamConnection, with_retry};
+use crate::{QueueName, ShutdownReceiver, StreamConnection, with_retry};
 
 #[derive(Clone)]
 pub struct StreamReaderConfig {

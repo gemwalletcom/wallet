@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::time::Duration;
 
+use gem_retry::{Backoff, Retry};
 use reqwest::{StatusCode, retry};
 use tokio::time::sleep;
 
@@ -21,23 +22,13 @@ where
     Fut: Future<Output = Result<T, E>>,
     P: Fn(&E) -> bool,
 {
-    let mut attempt = 0;
+    let mut backoff = Backoff::new(Retry::new(Duration::from_secs(2), Duration::from_mins(30)));
 
     loop {
         match operation().await {
             Ok(result) => return Ok(result),
-            Err(error) => {
-                if attempt < max_retries && should_retry(&error) {
-                    attempt += 1;
-                    let delay = Duration::from_secs(2_u64.saturating_pow(attempt).min(1800));
-
-                    sleep(delay).await;
-
-                    continue;
-                }
-
-                return Err(error);
-            }
+            Err(error) if backoff.failures() < max_retries && should_retry(&error) => sleep(backoff.failed(Duration::ZERO)).await,
+            Err(error) => return Err(error),
         }
     }
 }

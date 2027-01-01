@@ -3,13 +3,15 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gem_retry::{Backoff, Retry};
 use gem_tracing::info_with_fields;
+use job_runner::sleep_or_shutdown;
 use lapin::{BasicProperties, Channel, Confirmation, ErrorKind, ExchangeKind, options::*, types::FieldTable};
 use primitives::unix_seconds;
 use tokio::sync::Mutex;
 
 use crate::connection::connect;
-use crate::{ExchangeName, QueueName, Retry, ShutdownReceiver, StreamConnection, with_retry};
+use crate::{ExchangeName, QueueName, ShutdownReceiver, StreamConnection, with_retry};
 
 const ROUTING_KEY_EXCHANGE_SUFFIX: &str = "_exchange";
 const NOT_FOUND: u16 = 404;
@@ -106,8 +108,7 @@ impl StreamProducer {
         F: FnMut(Channel) -> Fut,
         Fut: Future<Output = Result<T, Box<dyn Error + Send + Sync>>>,
     {
-        let mut delay = self.retry.delay;
-        let mut attempt = 0;
+        let mut backoff = Backoff::new(self.retry.clone());
 
         loop {
             let channel = self.channel().await?;
@@ -117,21 +118,18 @@ impl StreamProducer {
                     if *self.shutdown.borrow() || error.downcast_ref().and_then(reply_code) == Some(PRECONDITION_FAILED) {
                         return Err(error);
                     }
-                    attempt += 1;
+                    let delay = backoff.failed(Duration::ZERO);
                     info_with_fields!(
                         "rabbitmq producer retry",
                         connection = self.connection_name.as_str(),
-                        attempt = attempt,
+                        attempt = backoff.failures(),
                         delay_secs = delay.as_secs(),
                         error = error.to_string()
                     );
                     let _ = self.reconnect().await;
-                    let mut shutdown = self.shutdown.clone();
-                    tokio::select! {
-                        _ = tokio::time::sleep(delay) => {}
-                        _ = shutdown.changed() => return Err(error),
+                    if sleep_or_shutdown(delay, &self.shutdown).await {
+                        return Err(error);
                     }
-                    delay = next_delay(delay, &self.retry);
                 }
             }
         }
@@ -267,10 +265,6 @@ fn reply_code(error: &lapin::Error) -> Option<u16> {
         ErrorKind::ProtocolError(error) => Some(error.get_id()),
         _ => None,
     }
-}
-
-fn next_delay(delay: Duration, retry: &Retry) -> Duration {
-    (delay * 2).min(retry.timeout)
 }
 
 fn confirmed_publish(confirmation: Confirmation) -> Result<bool, Box<dyn Error + Send + Sync>> {

@@ -1,13 +1,8 @@
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use async_trait::async_trait;
 
 use crate::JobError;
-
-pub enum RunDecision {
-    Run(JobContext),
-    Wait(Duration),
-}
 
 #[derive(Debug, Clone)]
 pub struct JobContext {
@@ -16,7 +11,6 @@ pub struct JobContext {
 
 #[async_trait]
 pub trait JobSchedule: Send + Sync {
-    async fn last_success_at(&self, job_name: &str) -> Option<u64>;
-    async fn evaluate(&self, job_name: &str, interval: Duration, now: SystemTime) -> Result<RunDecision, JobError>;
+    async fn last_success_at(&self, job_name: &str) -> Result<Option<u64>, JobError>;
     async fn mark_success(&self, job_name: &str, timestamp: SystemTime) -> Result<(), JobError>;
 }

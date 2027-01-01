@@ -2,6 +2,7 @@ use std::{collections::HashMap, env, path::PathBuf, time::Duration};
 
 use config::{Config, ConfigError, Environment, File};
 use gem_client::RemoteProviderConfig;
+use gem_retry::Retry;
 use serde::Deserialize;
 use serde_serializers::duration;
 use url::{ParseError, Url};
@@ -102,14 +103,6 @@ pub struct Redis {
 pub struct Postgres {
     pub url: String,
     pub pool: u32,
-}
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct Retry {
-    #[serde(deserialize_with = "duration::deserialize")]
-    pub delay: Duration,
-    #[serde(deserialize_with = "duration::deserialize")]
-    pub timeout: Duration,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -354,6 +347,7 @@ pub struct Parser {
 pub struct Daemon {
     pub service: String,
     pub bind: String,
+    pub retry: Retry,
     pub shutdown: Timeout,
     pub signer: SecretKeySettings,
 }

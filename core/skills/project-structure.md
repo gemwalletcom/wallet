@@ -88,6 +88,7 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `search_index/`: Search indexing and query capabilities
 - `streamer/`: Real-time data streaming utilities
 - `gem_tracing/`: Logging and tracing infrastructure
+- `gem_retry/`: The one retry setting and growing delay between attempts
 - `settings/`: Configuration management
 - `links/`: The links the app opens: deep links, WalletConnect links and the `UrlAction` that routes them
 - `sign_in/`: Domain and host parsing for Sign-In with Ethereum and Sign-In with Solana messages and the WalletConnect origin checks

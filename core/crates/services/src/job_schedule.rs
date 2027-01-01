@@ -1,10 +1,10 @@
 use std::error::Error;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use cacher::CacherClient;
-use job_runner::{JobContext, JobError, JobSchedule, RunDecision};
+use job_runner::{JobError, JobSchedule};
 
 use crate::Services;
 
@@ -25,22 +25,8 @@ impl CacherJobTracker {
 
 #[async_trait]
 impl JobSchedule for CacherJobTracker {
-    async fn last_success_at(&self, job_name: &str) -> Option<u64> {
-        self.statuses.last_success(&self.job_key(job_name)).await.ok().flatten()
-    }
-
-    async fn evaluate(&self, job_name: &str, interval: Duration, now: SystemTime) -> Result<RunDecision, JobError> {
-        let last_success_at = self.last_success_at(job_name).await;
-        let context = JobContext { last_success_at };
-
-        if let Some(last_success) = last_success_at {
-            let last_success_time = UNIX_EPOCH + Duration::from_secs(last_success);
-            let elapsed = now.duration_since(last_success_time).unwrap_or_default();
-            if elapsed < interval {
-                return Ok(RunDecision::Wait(interval - elapsed));
-            }
-        }
-        Ok(RunDecision::Run(context))
+    async fn last_success_at(&self, job_name: &str) -> Result<Option<u64>, JobError> {
+        self.statuses.last_success(&self.job_key(job_name)).await
     }
 
     async fn mark_success(&self, job_name: &str, timestamp: SystemTime) -> Result<(), JobError> {

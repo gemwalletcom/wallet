@@ -18,6 +18,7 @@ nft = { path = "../../crates/nft" }
 http_server = { path = "../../crates/http_server" }
 gem_auth = { path = "../../crates/gem_auth" }
 gem_reqwest = { path = "../../crates/gem_reqwest" }
+gem_retry = { path = "../../crates/gem_retry" }
 gem_tracing = { path = "../../crates/gem_tracing" }
 settings = { path = "../../crates/settings" }
 prices = { path = "../../crates/prices" }

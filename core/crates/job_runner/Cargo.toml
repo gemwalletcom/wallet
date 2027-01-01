@@ -7,4 +7,8 @@ edition = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }
 async-trait = { workspace = true }
 
+gem_retry = { path = "../gem_retry" }
 gem_tracing = { path = "../gem_tracing" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

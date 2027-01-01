@@ -2,12 +2,15 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use gem_retry::{Backoff, Retry};
 use gem_tracing::{DurationMs, error_with_fields, info_with_fields};
 pub mod schedule;
-pub use schedule::{JobContext, JobSchedule, RunDecision};
+#[cfg(any(test, debug_assertions))]
+pub mod testkit;
+pub use schedule::{JobContext, JobSchedule};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::{Duration, Instant};
@@ -29,7 +32,14 @@ pub async fn sleep_or_shutdown(duration: Duration, shutdown: &ShutdownReceiver) 
     }
 }
 
-pub async fn run_job<Name, F, Fut, R>(name: Name, interval: Duration, reporter: Arc<dyn JobStatusReporter>, shutdown: ShutdownReceiver, schedule: Arc<dyn JobSchedule>, job_fn: F)
+fn time_until_due(last_success_at: Option<u64>, interval: Duration, now: SystemTime) -> Duration {
+    match last_success_at {
+        Some(timestamp) => interval.saturating_sub(now.duration_since(UNIX_EPOCH + Duration::from_secs(timestamp)).unwrap_or_default()),
+        None => Duration::ZERO,
+    }
+}
+
+pub async fn run_job<Name, F, Fut, R>(name: Name, interval: Duration, retry: Retry, reporter: Arc<dyn JobStatusReporter>, shutdown: ShutdownReceiver, schedule: Arc<dyn JobSchedule>, job_fn: F)
 where
     Name: Into<String> + Send + 'static,
     F: Fn(JobContext) -> Fut + Send + Sync + 'static,
@@ -37,57 +47,66 @@ where
     R: Debug + Send + Sync + 'static,
 {
     let job_name = name.into();
-    reporter.restore(&job_name, interval, schedule.last_success_at(&job_name).await).await;
+    let retry = Retry::new(retry.delay.min(interval), retry.timeout.min(interval));
+    let mut backoff = Backoff::new(retry.clone());
 
     loop {
         if *shutdown.borrow() {
             break;
         }
 
-        let decision = schedule.evaluate(job_name.as_str(), interval, SystemTime::now()).await;
-        let context = match decision {
-            Ok(RunDecision::Run(context)) => context,
-            Ok(RunDecision::Wait(wait)) if wait > Duration::ZERO => {
-                info_with_fields!("job wait", job = job_name.as_str(), wait = DurationMs(wait));
-                if sleep_or_shutdown(wait, &shutdown).await {
+        let last_success_at = match schedule.last_success_at(&job_name).await {
+            Ok(last_success_at) => last_success_at,
+            Err(error) => {
+                error_with_fields!("job schedule read failed", &*error, job = job_name.as_str());
+                if sleep_or_shutdown(backoff.failed(Duration::ZERO), &shutdown).await {
                     break;
                 }
                 continue;
             }
-            Ok(RunDecision::Wait(_)) => continue,
-            Err(error) => {
-                error_with_fields!("job schedule evaluation failed", &*error, job = job_name.as_str());
-                continue;
-            }
         };
+        reporter.restore(&job_name, interval, last_success_at).await;
+
+        let wait = time_until_due(last_success_at, interval, SystemTime::now());
+        if wait > Duration::ZERO {
+            info_with_fields!("job wait", job = job_name.as_str(), wait = DurationMs(wait));
+            if sleep_or_shutdown(wait, &shutdown).await {
+                break;
+            }
+            continue;
+        }
 
         let now = Instant::now();
         info_with_fields!("job start", job = job_name.as_str(), interval = DurationMs(interval));
 
-        let result = job_fn(context).await;
+        let result = job_fn(JobContext { last_success_at }).await;
         let duration = now.elapsed();
 
-        match result {
+        let delay = match result {
             Ok(value) => {
                 info_with_fields!("job complete", job = job_name.as_str(), duration = DurationMs(duration), result = format!("{:?}", value));
                 if let Err(error) = schedule.mark_success(job_name.as_str(), SystemTime::now()).await {
                     error_with_fields!("job schedule update failed", &*error, job = job_name.as_str());
                 }
                 reporter.report(&job_name, interval, duration, true).await;
+                backoff = Backoff::new(retry.clone());
+                interval
             }
             Err(error) => {
                 error_with_fields!("job failed", &*error, job = job_name.as_str(), duration = DurationMs(duration));
                 reporter.report(&job_name, interval, duration, false).await;
+                backoff.failed(Duration::ZERO)
             }
-        }
+        };
 
-        if *shutdown.borrow() || sleep_or_shutdown(interval, &shutdown).await {
+        if *shutdown.borrow() || sleep_or_shutdown(delay, &shutdown).await {
             break;
         }
     }
 }
 
 pub struct JobPlan {
+    retry: Retry,
     reporter: Arc<dyn JobStatusReporter>,
     shutdown: ShutdownReceiver,
     schedule: Arc<dyn JobSchedule>,
@@ -95,8 +114,9 @@ pub struct JobPlan {
 }
 
 impl JobPlan {
-    pub fn new(reporter: Arc<dyn JobStatusReporter>, shutdown: ShutdownReceiver, schedule: Arc<dyn JobSchedule>) -> Self {
+    pub fn new(retry: Retry, reporter: Arc<dyn JobStatusReporter>, shutdown: ShutdownReceiver, schedule: Arc<dyn JobSchedule>) -> Self {
         Self {
+            retry,
             reporter,
             shutdown,
             schedule,
@@ -114,12 +134,13 @@ impl JobPlan {
         let job_name = name.into();
         let finished = Arc::new(AtomicBool::new(false));
         let finished_clone = finished.clone();
+        let retry = self.retry.clone();
         let reporter = self.reporter.clone();
         let shutdown = self.shutdown.clone();
         let schedule = self.schedule.clone();
         let job_name_for_handle = job_name.clone();
         let handle = tokio::spawn(async move {
-            run_job(job_name_for_handle, interval, reporter, shutdown, schedule, job_fn).await;
+            run_job(job_name_for_handle, interval, retry, reporter, shutdown, schedule, job_fn).await;
             finished_clone.store(true, Ordering::Relaxed);
         });
         self.handles.push(JobHandle::new(job_name, handle, finished));
@@ -157,8 +178,48 @@ impl JobHandle {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::testkit::{MemoryJobReporter, MemoryJobSchedule};
     use gem_tracing::human_duration;
-    use std::time::Duration;
+    use std::sync::Mutex;
+
+    #[tokio::test(start_paused = true)]
+    async fn test_run_job() {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let half_day = Duration::from_secs(43_200);
+        let minute = Duration::from_secs(60);
+
+        for (schedule, interval, failures, runs, restored) in [
+            (MemoryJobSchedule::mock(None, 0), half_day, 0, vec![0], None),
+            (MemoryJobSchedule::mock(None, 1), half_day, 2, vec![60, 180, 420], None),
+            (MemoryJobSchedule::mock(Some(now), 3), half_day, 0, vec![], Some(now)),
+            (MemoryJobSchedule::mock(Some(now - 43_200), 0), half_day, 0, vec![0], Some(now - 43_200)),
+            (MemoryJobSchedule::mock(None, 0), minute / 4, 3, vec![0, 15, 30, 45], None),
+        ] {
+            let schedule = Arc::new(schedule);
+            let reporter = Arc::new(MemoryJobReporter::default());
+            let started = Instant::now();
+            let attempts = Arc::new(Mutex::new(Vec::new()));
+            let (stop, shutdown) = watch::channel(false);
+            let job = {
+                let attempts = attempts.clone();
+                move |_: JobContext| {
+                    let mut attempts = attempts.lock().unwrap();
+                    attempts.push(started.elapsed().as_secs());
+                    let result = if attempts.len() > failures { Ok(()) } else { Err(JobError::from("busy")) };
+                    async move { result }
+                }
+            };
+
+            tokio::join!(run_job("job", interval, Retry::new(minute, half_day), reporter.clone(), shutdown, schedule, job), async {
+                tokio::time::sleep(interval * 5).await;
+                stop.send(true).unwrap();
+            });
+
+            assert_eq!(*attempts.lock().unwrap(), runs);
+            assert_eq!(reporter.restored.lock().unwrap().first(), Some(&restored));
+        }
+    }
 
     #[test]
     fn duration_zero() {

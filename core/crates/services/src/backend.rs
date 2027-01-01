@@ -6,7 +6,7 @@ use chain_providers::ChainProviders;
 use primitives::Chain;
 use settings::Settings;
 use storage::{Database, DatabaseError};
-use streamer::{Retry, ShutdownReceiver, StreamProducer, StreamProducerConfig};
+use streamer::{ShutdownReceiver, StreamProducer, StreamProducerConfig};
 use tokio::sync::OnceCell;
 
 use crate::ConfigCacher;
@@ -63,7 +63,7 @@ impl Services {
 
     pub async fn stream_producer(&self, name: &str, shutdown: ShutdownReceiver) -> Result<StreamProducer, Box<dyn Error + Send + Sync>> {
         let rabbitmq = &self.settings.rabbitmq;
-        let config = StreamProducerConfig::new(rabbitmq.url.clone(), Retry::new(rabbitmq.retry.delay, rabbitmq.retry.timeout), rabbitmq.maxbytes);
+        let config = StreamProducerConfig::new(rabbitmq.url.clone(), rabbitmq.retry.clone(), rabbitmq.maxbytes);
         StreamProducer::new(&config, name, shutdown).await
     }
 

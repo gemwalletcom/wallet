@@ -1305,6 +1305,7 @@ dependencies = [
  "futures",
  "gem_auth",
  "gem_reqwest",
+ "gem_retry",
  "gem_tracing",
  "http",
  "http-body-util",
@@ -2407,12 +2408,21 @@ dependencies = [
  "futures",
  "gem_client",
  "gem_jsonrpc",
+ "gem_retry",
  "primitives",
  "reqwest",
  "serde",
  "serde_json",
  "strum",
  "tokio",
+]
+
+[[package]]
+name = "gem_retry"
+version = "2.114.118"
+dependencies = [
+ "serde",
+ "serde_serializers",
 ]
 
 [[package]]
@@ -3317,6 +3327,7 @@ name = "job_runner"
 version = "2.114.118"
 dependencies = [
  "async-trait",
+ "gem_retry",
  "gem_tracing",
  "tokio",
 ]
@@ -4745,6 +4756,7 @@ version = "2.114.118"
 dependencies = [
  "config",
  "gem_client",
+ "gem_retry",
  "serde",
  "serde_serializers",
  "url",
@@ -4964,7 +4976,9 @@ version = "2.114.118"
 dependencies = [
  "async-trait",
  "futures",
+ "gem_retry",
  "gem_tracing",
+ "job_runner",
  "lapin",
  "primitives",
  "push_notification",

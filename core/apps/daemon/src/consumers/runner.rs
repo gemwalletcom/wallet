@@ -3,15 +3,17 @@ use std::fmt::{Debug, Display};
 use std::sync::Arc;
 use std::time::Instant;
 
+use gem_retry::Backoff;
 use gem_tracing::{error_with_fields, info_with_fields};
 use primitives::Chain;
 use serde::de::DeserializeOwned;
 use services::Services;
 use settings::Settings;
 use streamer::consumer::MessageConsumer;
-use streamer::{Backoff, ConsumerConfig, ConsumerStatusReporter, ShutdownReceiver, StreamConnection, StreamProducer, StreamReader, run_consumer};
+use streamer::{ConsumerConfig, ConsumerStatusReporter, ShutdownReceiver, StreamConnection, StreamProducer, StreamReader, run_consumer};
+use tokio::task::JoinSet;
 
-use crate::consumers::{consumer_config, reader_config, stream_connection, stream_retry};
+use crate::consumers::{consumer_config, join_consumers, reader_config, stream_connection};
 
 #[derive(Clone)]
 pub struct ChainConsumerRunner {
@@ -46,7 +48,7 @@ impl ChainConsumerRunner {
     }
 
     pub async fn stream_producer(&self) -> Result<StreamProducer, Box<dyn Error + Send + Sync>> {
-        StreamProducer::from_connection(&self.connection, stream_retry(&self.settings.rabbitmq.retry), self.settings.rabbitmq.maxbytes, self.shutdown.clone()).await
+        StreamProducer::from_connection(&self.connection, self.settings.rabbitmq.retry.clone(), self.settings.rabbitmq.maxbytes, self.shutdown.clone()).await
     }
 
     pub fn name(&self, chain: Chain) -> String {
@@ -78,17 +80,17 @@ impl ChainConsumerRunner {
         Fut: std::future::Future<Output = Result<(), Box<dyn Error + Send + Sync>>> + Send + 'static,
     {
         info_with_fields!("running consumer", consumer = self.queue.to_string(), chains = chains.len());
-        let retry = stream_retry(&self.settings.consumer.restart);
+        let retry = self.settings.consumer.restart.clone();
         let retries = self.config.retries;
         let queue = self.queue.to_string();
 
-        let mut set = tokio::task::JoinSet::new();
+        let mut consumers = JoinSet::new();
         for chain in chains {
             let runner = self.clone();
             let f = f.clone();
             let queue = queue.clone();
             let mut backoff = Backoff::new(retry.clone());
-            set.spawn(async move {
+            consumers.spawn(async move {
                 loop {
                     let started = Instant::now();
                     match f(runner.clone(), chain).await {
@@ -108,13 +110,6 @@ impl ChainConsumerRunner {
             });
         }
 
-        while let Some(joined) = set.join_next().await {
-            match joined {
-                Ok(Ok(())) => {}
-                Ok(Err(err)) => return Err(err),
-                Err(join_err) => return Err(Box::new(join_err)),
-            }
-        }
-        Ok(())
+        join_consumers(consumers).await
     }
 }

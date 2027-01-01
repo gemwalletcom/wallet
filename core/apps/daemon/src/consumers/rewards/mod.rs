@@ -5,19 +5,17 @@ use primitives::rewards::RedemptionStatus;
 use services::Services;
 use settings::Settings;
 use streamer::{ConsumerStatusReporter, QueueName, RewardsNotificationPayload, RewardsRedemptionPayload, ShutdownReceiver};
+use tokio::task::JoinSet;
 
-use crate::consumers::run_queue;
+use crate::consumers::{join_consumers, run_queue};
 
 pub async fn run_consumer_rewards(settings: Settings, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {
     let services = Services::new(Arc::new(settings))?;
 
-    futures::future::try_join_all(vec![
-        tokio::spawn(run_rewards_events(services.clone(), shutdown.clone(), reporter.clone())),
-        tokio::spawn(run_rewards_redemptions(services.clone(), shutdown.clone(), reporter.clone())),
-    ])
-    .await?;
-
-    Ok(())
+    let mut consumers = JoinSet::new();
+    consumers.spawn(run_rewards_events(services.clone(), shutdown.clone(), reporter.clone()));
+    consumers.spawn(run_rewards_redemptions(services.clone(), shutdown.clone(), reporter.clone()));
+    join_consumers(consumers).await
 }
 
 async fn run_rewards_events(services: Services, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>> {

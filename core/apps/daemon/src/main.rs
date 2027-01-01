@@ -21,6 +21,7 @@ use crate::shutdown::ShutdownReceiver;
 use crate::worker::context::WorkerContext;
 use crate::worker::runtime::WorkerRuntime;
 use checker::{Checker, HttpCheckClient, load_config};
+use gem_retry::Backoff;
 use gem_tracing::{error_with_fields, info_with_fields};
 use job_runner::JobHandle;
 use services::Services;
@@ -28,7 +29,7 @@ use services::fiat::FiatMetrics;
 use services::notifications::PushMetrics;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use streamer::{Backoff, ConsumerStatusReporter};
+use streamer::ConsumerStatusReporter;
 
 #[tokio::main]
 pub async fn main() {
@@ -137,36 +138,25 @@ async fn run_worker_services(settings: settings::Settings, workers: &[WorkerServ
 
     let signal_handle = shutdown::spawn_signal_handler(shutdown_sender);
 
-    let worker_jobs: Vec<_> = futures::future::join_all(schedules.into_iter().map(|(svc, schedule)| {
+    let worker_jobs = futures::future::try_join_all(schedules.into_iter().map(|(svc, schedule)| {
         let reporter = Arc::new(JobReporter::new(job_metrics.clone()));
-        let runtime = WorkerRuntime::new(reporter, schedule);
+        let runtime = WorkerRuntime::new(settings.daemon.retry.clone(), reporter, schedule);
         let context = WorkerContext::new(services.clone(), runtime, options.job.clone(), transaction_metrics.clone(), price_alert_metrics.clone(), perpetual_metrics.clone());
         let shutdown = shutdown.clone();
         async move {
-            match svc.run_jobs(context, shutdown).await {
-                Ok(handles) => Some((svc, handles)),
-                Err(error) => {
-                    error_with_fields!("worker init failed", &*error, worker = svc.as_ref());
-                    None
-                }
-            }
+            svc.run_jobs(context, shutdown)
+                .await
+                .map(|handles| (svc, handles))
+                .inspect_err(|error| error_with_fields!("worker init failed", &**error, worker = svc.as_ref()))
         }
     }))
-    .await
-    .into_iter()
-    .flatten()
-    .collect();
+    .await?;
 
     let job_count: usize = worker_jobs.iter().map(|(_, jobs)| jobs.len()).sum();
     health_state.set_ready();
     info_with_fields!("workers ready", workers = worker_jobs.len(), jobs = job_count);
 
     signal_handle.await.ok();
-
-    if worker_jobs.is_empty() {
-        info_with_fields!("no workers started", status = "ok");
-        return Ok(());
-    }
 
     let status_tracks = collect_status_tracks(&worker_jobs);
     log_pending_workers(&status_tracks, "waiting for worker shutdown");
@@ -247,7 +237,7 @@ async fn run_consumer_services(settings: settings::Settings, services: &[Consume
             let options = options.clone();
             let health_state = health_state.clone();
             tokio::spawn(async move {
-                let mut backoff = Backoff::new(consumers::stream_retry(&settings.consumer.restart));
+                let mut backoff = Backoff::new(settings.consumer.restart.clone());
                 loop {
                     if *shutdown.borrow() {
                         break;

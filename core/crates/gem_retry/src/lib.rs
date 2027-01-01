@@ -1,6 +1,21 @@
 use std::time::Duration;
 
-use crate::Retry;
+use serde::Deserialize;
+use serde_serializers::duration;
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct Retry {
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub delay: Duration,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub timeout: Duration,
+}
+
+impl Retry {
+    pub fn new(delay: Duration, timeout: Duration) -> Self {
+        Self { delay, timeout }
+    }
+}
 
 pub struct Backoff {
     retry: Retry,

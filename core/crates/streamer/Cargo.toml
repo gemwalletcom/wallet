@@ -13,6 +13,11 @@ strum = { workspace = true }
 
 lapin = { workspace = true }
 
+gem_retry = { path = "../gem_retry" }
 gem_tracing = { path = "../gem_tracing" }
+job_runner = { path = "../job_runner" }
 primitives = { path = "../primitives" }
 push_notification = { path = "../push_notification" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

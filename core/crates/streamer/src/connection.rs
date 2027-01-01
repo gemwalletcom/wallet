@@ -1,10 +1,11 @@
 use std::error::Error;
 use std::sync::Arc;
 
+use gem_retry::Retry;
 use lapin::uri::{AMQPScheme, AMQPUri};
 use lapin::{Channel, Connection, ConnectionProperties};
 
-use crate::{Retry, ShutdownReceiver, with_retry};
+use crate::{ShutdownReceiver, with_retry};
 
 #[derive(Clone)]
 pub struct StreamConnection {

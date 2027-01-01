@@ -15,7 +15,8 @@ use serde::de::DeserializeOwned;
 use services::Services;
 use settings::Settings;
 use streamer::consumer::MessageConsumer;
-use streamer::{ConsumerConfig, ConsumerStatusReporter, QueueName, Retry, ShutdownReceiver, StreamConnection, StreamReader, StreamReaderConfig, run_consumer};
+use streamer::{ConsumerConfig, ConsumerStatusReporter, QueueName, ShutdownReceiver, StreamConnection, StreamReader, StreamReaderConfig, run_consumer};
+use tokio::task::JoinSet;
 
 pub use fiat::run_consumer_fiat;
 pub use indexer::run_consumer_indexer;
@@ -36,16 +37,12 @@ pub(crate) fn consumer_config(consumer: &settings::Consumer) -> ConsumerConfig {
     }
 }
 
-pub(crate) fn stream_retry(retry: &settings::Retry) -> Retry {
-    Retry::new(retry.delay, retry.timeout)
-}
-
 pub(crate) fn reader_config(rabbitmq: &settings::RabbitMQ, name: String) -> StreamReaderConfig {
-    StreamReaderConfig::new(rabbitmq.url.clone(), name, rabbitmq.prefetch, stream_retry(&rabbitmq.retry))
+    StreamReaderConfig::new(rabbitmq.url.clone(), name, rabbitmq.prefetch, rabbitmq.retry.clone())
 }
 
 pub(crate) async fn stream_connection(rabbitmq: &settings::RabbitMQ, name: String, shutdown: &ShutdownReceiver) -> Result<StreamConnection, Box<dyn Error + Send + Sync>> {
-    let connection = StreamConnection::new(&rabbitmq.url, name, &stream_retry(&rabbitmq.retry), shutdown).await?.ok_or("shutdown during connect")?;
+    let connection = StreamConnection::new(&rabbitmq.url, name, &rabbitmq.retry, shutdown).await?.ok_or("shutdown during connect")?;
     Ok(connection)
 }
 
@@ -54,6 +51,13 @@ pub(crate) async fn reader_for_queue(settings: &Settings, queue: &QueueName, shu
     let config = reader_config(&settings.rabbitmq, name.clone());
     let reader = StreamReader::new(config, shutdown).await?.ok_or("shutdown during connect")?;
     Ok((name, reader))
+}
+
+pub(crate) async fn join_consumers(mut consumers: JoinSet<Result<(), Box<dyn Error + Send + Sync>>>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    while let Some(consumer) = consumers.join_next().await {
+        consumer??;
+    }
+    Ok(())
 }
 
 pub(crate) async fn run_queue<P, C, R>(services: &Services, queue: QueueName, consumer: C, shutdown: ShutdownReceiver, reporter: Arc<dyn ConsumerStatusReporter>) -> Result<(), Box<dyn Error + Send + Sync>>
