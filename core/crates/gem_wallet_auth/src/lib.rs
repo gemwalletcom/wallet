@@ -1,5 +1,4 @@
 use alloy_primitives::{eip191_hash_message, hex, keccak256};
-use gem_address::standard_address;
 use gem_derivation::{address_from_public_key, public_key_from_private_key};
 use primitives::hex::encode_with_0x;
 use primitives::{AuthMessage, AuthNonce, Chain};
@@ -12,12 +11,8 @@ pub fn is_gem_auth_message(message: &[u8]) -> bool {
     message.starts_with(AUTH_PREFIX.as_bytes())
 }
 
-pub fn auth_text(message: &AuthMessage) -> Result<String, SignerError> {
-    let message = AuthMessage {
-        address: standard_address(&message.address, message.chain).ok_or_else(|| SignerError::invalid_input("invalid wallet address"))?,
-        ..message.clone()
-    };
-    Ok(format!("{AUTH_PREFIX}{}", serde_json::to_string(&message)?))
+pub fn auth_text(message: &AuthMessage) -> Result<String, serde_json::Error> {
+    Ok(format!("{AUTH_PREFIX}{}", serde_json::to_string(message)?))
 }
 
 pub fn sign_auth_message(message: &AuthMessage, private_key: &[u8]) -> Result<String, SignerError> {
@@ -39,7 +34,7 @@ pub fn verify_auth_signature(message: &AuthMessage, signature: &str) -> bool {
     };
     signer_public_key(message.chain, &text, &signature)
         .and_then(|public_key| address_from_public_key(&public_key, message.chain).ok())
-        .is_some_and(|address| standard_address(&message.address, message.chain) == Some(address))
+        .is_some_and(|address| address == message.address)
 }
 
 fn signer_public_key(chain: Chain, text: &str, signature: &[u8]) -> Option<Vec<u8>> {
@@ -159,17 +154,6 @@ mod tests {
                 let forged = [&forged[..signed_by_stranger], &owner[signed_by_stranger - ED25519_SIGNATURE_LENGTH..]].concat();
                 assert!(!verify_auth_signature(&message, &encode_with_0x(&forged)), "{chain} {signed_by_stranger}");
             }
-        }
-    }
-
-    #[test]
-    fn test_an_address_kept_in_an_older_spelling_is_verified() {
-        let private_key = [[0; 31].as_slice(), &[0x22]].concat();
-        let older = AuthMessage::mock(Chain::Aptos, "0xdc4a9af7d0b8e5811bf326bf49c44f8685d4ee5b4fd3606e06987c5056f61bb");
-        let current = AuthMessage::mock(Chain::Aptos, "0x0dc4a9af7d0b8e5811bf326bf49c44f8685d4ee5b4fd3606e06987c5056f61bb");
-
-        for (signed, stored) in [(&older, &older), (&older, &current), (&current, &older)] {
-            assert!(verify_auth_signature(stored, &sign_auth_message(signed, &private_key).unwrap()), "{} {}", signed.address, stored.address);
         }
     }
 

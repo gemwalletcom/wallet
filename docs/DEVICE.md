@@ -129,7 +129,7 @@ The server pings every 30 seconds and closes a connection that leaves two pings 
 
 ## Wallet authentication
 
-Endpoints that act for a wallet also need proof that the user controls its address. The wallet key signs `Gem Wallet authentication: ` followed by the `AuthMessage` `{"chain", "address", "authNonce"}` serialized as JSON, so anyone shown the text sees whom it is for. The server rebuilds the message, takes the signer's public key from the signature, and derives the address from that key the way the app does; it has to be the wallet's own. Both sides first write the address the way the app derives it today, so a wallet that still holds an older spelling signs the same text: Aptos without leading zeros, TON bounceable, Bitcoin Cash with its prefix. The nonce is always a random value the server made for this device, so a signature works for one request or one quote, and expires with it:
+Endpoints that act for a wallet also need proof that the user controls its address. The wallet key signs `Gem Wallet authentication: ` followed by the `AuthMessage` `{"chain", "address", "authNonce"}` serialized as JSON, so anyone shown the text sees whom it is for. The server rebuilds the message, takes the signer's public key from the signature, and derives the address from that key the way the app does; it has to be exactly the address the wallet registered. One saved in an older form is refused: Aptos without leading zeros, TON bounceable, Bitcoin Cash with its prefix. The nonce is always a random value the server made for this device, so a signature works for one request or one quote, and expires with it:
 
 | Endpoint | Nonce | Lives for |
 |---|---|---|

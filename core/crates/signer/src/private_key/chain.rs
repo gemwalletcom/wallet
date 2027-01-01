@@ -2,7 +2,8 @@ use primitives::{Chain, ChainType};
 use zeroize::Zeroizing;
 
 use super::encoding::KeyEncoding;
-use crate::{CARDANO_EXTENDED_PRIVATE_KEY_LENGTH, Ed25519KeyPair, SignatureScheme, SignerError};
+use crate::cardano::CARDANO_EXTENDED_PRIVATE_KEY_LENGTH;
+use crate::{Ed25519KeyPair, SignatureScheme, SignerError};
 
 #[derive(Debug, Clone, Copy)]
 enum KeyLayout {

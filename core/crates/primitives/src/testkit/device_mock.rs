@@ -18,6 +18,10 @@ impl Device {
         }
     }
 
+    pub fn mock_with_id(id: &str) -> Self {
+        Self { id: id.to_string(), ..Self::mock() }
+    }
+
     pub fn mock_with(is_push_enabled: bool, token: String, is_price_alerts_enabled: Option<bool>) -> Self {
         Self {
             is_push_enabled,

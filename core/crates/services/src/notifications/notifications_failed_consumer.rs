@@ -41,7 +41,7 @@ mod tests {
     use crate::testkit::MemoryNotificationsRepository;
 
     fn failure(device_id: &str, error: &str) -> FailedNotification {
-        let device = Device { id: device_id.to_string(), ..Device::mock() };
+        let device = Device::mock_with_id(device_id);
         let data = PushNotification {
             notification_type: PushNotificationTypes::Test,
             data: None,

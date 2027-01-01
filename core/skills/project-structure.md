@@ -53,7 +53,7 @@ Individual `gem_*` crates for each blockchain with unified RPC client patterns:
 - `gem_hash/`: Hashing utilities for blockchain operations
 - `gem_fluent/`: Reader for the Fluent subset our `.ftl` files use, shared by `localizer` and the app string generator
 - `chain_primitives/`: Primitive types specific to blockchain operations
-- `gem_address/`: Address validation and the standard spelling of an address for every chain, shared by the apps' address inputs and the server
+- `gem_address/`: Address validation for every chain, shared by the apps' address inputs and the server
 - `gem_derivation/`: Public keys, addresses and accounts from a private key for every chain; recovery phrases are its `mnemonic` feature
 - `gem_auth/`: The signature that authenticates a device's requests
 - `gem_wallet_auth/`: The signature that proves a wallet controls its address, on every chain

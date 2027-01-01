@@ -16,7 +16,7 @@ pub(crate) mod testkit {
 use zeroize::Zeroizing;
 
 pub use crate::address::Base32Address;
-pub use crate::cardano::{CARDANO_EXTENDED_PRIVATE_KEY_LENGTH, CardanoExtendedKeyPair, public_key_from_extended_secret as cardano_extended_public_key};
+pub use crate::cardano::{CardanoExtendedKeyPair, public_key_from_extended_secret as cardano_extended_public_key};
 pub use crate::ed25519::{ED25519_KEY_TYPE, ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, Ed25519KeyPair, verify_ed25519_signature};
 pub use crate::error::InvalidInput;
 #[cfg(feature = "ml_dsa")]

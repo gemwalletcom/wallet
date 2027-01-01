@@ -5,7 +5,6 @@ version = { workspace = true }
 
 [dependencies]
 alloy-primitives = { workspace = true }
-gem_address = { path = "../gem_address" }
 gem_derivation = { path = "../gem_derivation" }
 primitives = { path = "../primitives" }
 serde = { workspace = true }

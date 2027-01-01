@@ -12,6 +12,7 @@ mod fee_estimates_repository;
 mod fiat_metrics;
 mod fiat_quote_cacher;
 mod fiat_repository;
+mod fiat_webhook_consumer_mock;
 mod ip_address_provider;
 mod notifications_repository;
 pub mod perpetual_position_classifier_config_mock;

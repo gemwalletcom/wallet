@@ -5,7 +5,7 @@ use zeroize::Zeroizing;
 
 use crate::{ED25519_PUBLIC_KEY_LENGTH, ED25519_SIGNATURE_LENGTH};
 
-pub const CARDANO_EXTENDED_PRIVATE_KEY_LENGTH: usize = 192;
+pub(crate) const CARDANO_EXTENDED_PRIVATE_KEY_LENGTH: usize = 192;
 const KEY_LENGTH: usize = 32;
 const PAYMENT_EXTENSION_OFFSET: usize = 32;
 const STAKE_SECRET_OFFSET: usize = 96;

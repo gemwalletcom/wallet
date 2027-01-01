@@ -188,8 +188,6 @@ impl MessageConsumer<FiatWebhookPayload, bool> for FiatWebhookConsumer {
 
 #[cfg(test)]
 mod tests {
-    use fiat::providers::flashnet::client::FlashnetClient;
-    use gem_reqwest::ReqwestClient;
     use primitives::Device;
     use streamer::QueueName;
 
@@ -198,37 +196,19 @@ mod tests {
 
     const ORDER_TIMEOUT: Duration = Duration::from_secs(10);
 
-    fn consumer(repository: Arc<MemoryFiatRepository>, stream_producer: Arc<RecordingStreamProducer>, metrics: Arc<RecordingFiatMetrics>) -> FiatWebhookConsumer {
-        let client = ReqwestClient::new(String::new(), gem_reqwest::reqwest_client());
-        let provider = FlashnetClient::new(client, String::new(), String::new(), String::new());
-        FiatWebhookConsumer::new(repository, vec![Box::new(provider)], stream_producer, metrics, ORDER_TIMEOUT)
-    }
-
-    fn order() -> FiatTransaction {
-        FiatTransaction {
-            provider: FiatProviderName::Flashnet,
-            provider_transaction_id: Some("order".to_string()),
-            ..FiatTransaction::mock()
-        }
-    }
-
-    fn webhook(status: FiatTransactionStatus) -> FiatWebhookPayload {
-        let update = FiatTransactionUpdate::mock("order", status, None);
-        FiatWebhookPayload::new(FiatProviderName::Flashnet, serde_json::Value::Null, FiatWebhook::Transaction(update))
-    }
-
     #[tokio::test(start_paused = true)]
     async fn test_consume_waits_for_the_order() {
         let repository = Arc::new(MemoryFiatRepository::default());
         let metrics = Arc::new(RecordingFiatMetrics::default());
-        let consumer = consumer(repository.clone(), Arc::new(RecordingStreamProducer::new()), metrics.clone());
-        let payload = webhook(FiatTransactionStatus::Failed);
+        let consumer = FiatWebhookConsumer::mock(repository.clone(), Arc::new(RecordingStreamProducer::new()), metrics.clone(), ORDER_TIMEOUT);
+        let update = FiatTransactionUpdate::mock("tx_123", FiatTransactionStatus::Failed, None);
+        let payload = FiatWebhookPayload::new(FiatProviderName::MoonPay, serde_json::Value::Null, FiatWebhook::Transaction(update));
 
         assert!(consumer.consume(payload.clone()).await.is_err());
 
         let add_order = async {
             tokio::time::sleep(ORDER_TIMEOUT / 2).await;
-            repository.add_fiat_transaction(order(), 1, 2, 3).await.unwrap();
+            repository.add_fiat_transaction(FiatTransaction::mock(), 1, 2, 3).await.unwrap();
         };
         let (result, _) = tokio::join!(consumer.consume(payload), add_order);
 
@@ -238,16 +218,16 @@ mod tests {
 
     #[tokio::test]
     async fn test_a_purchase_notifies_only_the_devices_with_its_address() {
-        let device = |id: &str| Device { id: id.to_string(), ..Device::mock() };
         let repository = MemoryFiatRepository::default()
-            .with_device(2, 3, device("owner"))
-            .with_device(2, 4, device("other-address"))
-            .with_device(4, 3, device("other-wallet"));
+            .with_device(2, 3, Device::mock_with_id("owner"))
+            .with_device(2, 4, Device::mock_with_id("other-address"))
+            .with_device(4, 3, Device::mock_with_id("other-wallet"));
         let stream_producer = Arc::new(RecordingStreamProducer::new());
-        repository.add_fiat_transaction(order(), 1, 2, 3).await.unwrap();
+        let update = FiatTransactionUpdate::mock("tx_123", FiatTransactionStatus::Complete, None);
+        repository.add_fiat_transaction(FiatTransaction::mock(), 1, 2, 3).await.unwrap();
 
-        consumer(Arc::new(repository), stream_producer.clone(), Arc::new(RecordingFiatMetrics::default()))
-            .consume(webhook(FiatTransactionStatus::Complete))
+        FiatWebhookConsumer::mock(Arc::new(repository), stream_producer.clone(), Arc::new(RecordingFiatMetrics::default()), ORDER_TIMEOUT)
+            .consume(FiatWebhookPayload::new(FiatProviderName::MoonPay, serde_json::Value::Null, FiatWebhook::Transaction(update)))
             .await
             .unwrap();
 

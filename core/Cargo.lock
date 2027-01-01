@@ -2604,7 +2604,6 @@ name = "gem_wallet_auth"
 version = "2.114.119"
 dependencies = [
  "alloy-primitives",
- "gem_address",
  "gem_derivation",
  "primitives",
  "serde",

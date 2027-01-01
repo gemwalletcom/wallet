@@ -162,8 +162,8 @@ mod database_integration_tests {
         let versions = Database::mock()
             .run(|client| {
                 client.set_fiat_rates(FiatRateProvider::Coingecko, vec![FiatRate { symbol: Currency::USD, rate: 1.0 }])?;
-                client.add_device(Device { id: "dormant".to_string(), ..Device::mock() })?;
-                client.add_device(Device { id: "active".to_string(), ..Device::mock() })?;
+                client.add_device(Device::mock_with_id("dormant"))?;
+                client.add_device(Device::mock_with_id("active"))?;
                 {
                     use crate::schema::devices::dsl::*;
                     diesel::update(devices.filter(identifier.eq("dormant")))
