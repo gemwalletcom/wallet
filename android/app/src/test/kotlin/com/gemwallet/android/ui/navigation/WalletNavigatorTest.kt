@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.gemwallet.android.domains.confirm.ConfirmTransferInput
 import com.gemwallet.android.domains.swap.SwapItemType
 import com.gemwallet.android.domains.wallet.PrivateKeyExportInput
 import com.gemwallet.android.domains.wallet.WalletSecretInput
@@ -23,6 +24,7 @@ import com.gemwallet.android.model.Session
 import com.gemwallet.android.testkit.mockAccount
 import com.gemwallet.android.testkit.mockAsset
 import com.gemwallet.android.testkit.mockAssetId
+import com.gemwallet.android.testkit.mockGemTransferData
 import com.gemwallet.android.testkit.mockSession
 import com.gemwallet.android.testkit.mockTransactionId
 import com.gemwallet.android.testkit.mockWallet
@@ -93,6 +95,7 @@ import uniffi.gemstone.GemWalletImportKind
 import uniffi.gemstone.GemWalletSecretKind
 import uniffi.gemstone.UrlAction
 import uniffi.gemstone.WalletConnectLink
+import java.math.BigInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WalletNavigatorTest {
@@ -528,6 +531,20 @@ class WalletNavigatorTest {
         assertEquals(listOf(WalletRootRoute, PriceAlertsRoute, confirm), navigator.backStack.toList())
         assertEquals(selectedAssetId, navigator.assetSelection(confirm))
         assertNull(navigator.assetSelection(PriceAlertsRoute))
+    }
+
+    @Test
+    fun openConfirmTransfer_keepsTheConfirmAlreadyOpen() {
+        val swap = SwapPairRoute(from = null, to = null)
+        val navigator = navigatorWith(WalletRootRoute, swap)
+
+        navigator.openConfirmTransfer(ConfirmTransferInput(mockGemTransferData(value = BigInteger.ONE)))
+        val opened = navigator.backStack.toList()
+        navigator.openConfirmTransfer(ConfirmTransferInput(mockGemTransferData(value = BigInteger.TWO)))
+
+        assertEquals(listOf(WalletRootRoute, swap), opened.dropLast(1))
+        assertTrue(opened.last() is ConfirmTransferRoute)
+        assertEquals(opened, navigator.backStack.toList())
     }
 
     @Test

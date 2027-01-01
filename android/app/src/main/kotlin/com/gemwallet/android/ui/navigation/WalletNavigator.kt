@@ -359,6 +359,7 @@ class WalletNavigator(
     }
     fun openFiatTransactions() = push(FiatTransactionsRoute)
     fun openConfirmTransfer(input: ConfirmTransferInput) {
+        if (backStack.lastOrNull() is ConfirmTransferRoute) return
         val pack = input.pack() ?: return
         push(ConfirmTransferRoute(pack))
     }
