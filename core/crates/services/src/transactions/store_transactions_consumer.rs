@@ -46,8 +46,9 @@ impl MessageConsumer<TransactionsPayload, usize> for StoreTransactionsConsumer {
     async fn consume(&self, payload: TransactionsPayload) -> Result<usize, Box<dyn Error + Send + Sync>> {
         let referral_transactions = payload.transactions.iter().filter(|transaction| referral_processing_queue(transaction).is_some()).cloned().collect();
         let notification_type = payload.notification_type.clone();
+        let is_notify_devices = payload.should_notify_devices();
         let count = self.store_subscribed_transactions(&self.config, payload).await?;
-        self.store_referral_transactions(&self.config, referral_transactions, &notification_type).await?;
+        self.store_referral_transactions(&self.config, referral_transactions, &notification_type, is_notify_devices).await?;
         Ok(count)
     }
 }
@@ -81,7 +82,7 @@ impl StoreTransactionsConsumer {
         let assets_addresses = Self::assets_addresses(&subscribed_transactions, &assets);
 
         let transaction_count = transactions_map.len();
-        let inserted_transaction_ids = self.upsert_transactions(transactions_map.values().cloned().collect(), config.batch_size).await?;
+        let inserted_transaction_ids = self.upsert_transactions(transactions_map.values().cloned().collect(), config.batch_size, is_notify_devices).await?;
         let publishable_transactions = transactions_map
             .values()
             .filter(|transaction| should_publish_transaction(&payload.notification_type, inserted_transaction_ids.contains(&transaction.id)))
@@ -102,7 +103,13 @@ impl StoreTransactionsConsumer {
         Ok(transaction_count)
     }
 
-    async fn store_referral_transactions(&self, config: &StoreTransactionsConsumerConfig, transactions: Vec<Transaction>, notification_type: &TransactionNotificationType) -> Result<(), Box<dyn Error + Send + Sync>> {
+    async fn store_referral_transactions(
+        &self,
+        config: &StoreTransactionsConsumerConfig,
+        transactions: Vec<Transaction>,
+        notification_type: &TransactionNotificationType,
+        is_notify_devices: bool,
+    ) -> Result<(), Box<dyn Error + Send + Sync>> {
         if transactions.is_empty() {
             return Ok(());
         }
@@ -118,7 +125,7 @@ impl StoreTransactionsConsumer {
 
         let transactions = transactions.into_iter().filter(|transaction| transaction.asset_ids().iter().all(|id| existing_ids.contains(id))).collect::<Vec<_>>();
         let referrals = transactions.iter().filter_map(|transaction| Some((referral_processing_queue(transaction)?, transaction.id.clone()))).collect::<Vec<_>>();
-        self.upsert_transactions(transactions, config.batch_size).await?;
+        self.upsert_transactions(transactions, config.batch_size, is_notify_devices).await?;
         for (queue, transaction_id) in referrals {
             self.stream_producer.publish_referral_transaction(queue, transaction_id).await?;
         }
@@ -336,9 +343,9 @@ impl StoreTransactionsConsumer {
         Ok(nft_asset_ids.into_iter().filter(|id| !existing_ids.contains(id)).collect())
     }
 
-    async fn upsert_transactions(&self, transactions: Vec<Transaction>, batch_size: usize) -> Result<HashSet<TransactionId>, Box<dyn Error + Send + Sync>> {
+    async fn upsert_transactions(&self, transactions: Vec<Transaction>, batch_size: usize, is_notify_devices: bool) -> Result<HashSet<TransactionId>, Box<dyn Error + Send + Sync>> {
         let inserted_transaction_ids = self.repository.set_transactions(transactions.clone(), batch_size).await?;
-        for transaction in transactions.iter().filter(|transaction| inserted_transaction_ids.contains(&transaction.id)) {
+        for transaction in transactions.iter().filter(|transaction| is_notify_devices && inserted_transaction_ids.contains(&transaction.id)) {
             self.metrics.record_stored(transaction);
             log_stored(transaction);
         }
@@ -461,6 +468,10 @@ mod tests {
     async fn test_upsert_transactions() {
         let existing = Transaction::mock();
         let new = Transaction::mock_swap();
+        let history = Transaction {
+            id: TransactionId::new(Chain::Ethereum, "history".to_string()),
+            ..Transaction::mock()
+        };
         let metrics = Arc::new(RecordingTransactionStoreMetrics::default());
         let consumer = StoreTransactionsConsumer {
             repository: Arc::new(MemoryTransactionsRepository::new(vec![existing.clone()], vec![])),
@@ -474,9 +485,11 @@ mod tests {
             metrics: metrics.clone(),
         };
 
-        let inserted_transaction_ids = consumer.upsert_transactions(vec![existing, new.clone()], 10).await.unwrap();
+        let inserted_transaction_ids = consumer.upsert_transactions(vec![existing, new.clone()], 10, true).await.unwrap();
+        let inserted_history_ids = consumer.upsert_transactions(vec![history.clone()], 10, false).await.unwrap();
 
         assert_eq!(inserted_transaction_ids, HashSet::from([new.id.clone()]));
+        assert_eq!(inserted_history_ids, HashSet::from([history.id]));
         assert_eq!(metrics.stored(), vec![new]);
     }
 
