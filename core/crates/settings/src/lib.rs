@@ -350,6 +350,7 @@ pub struct Daemon {
     pub retry: Retry,
     pub shutdown: Timeout,
     pub signer: SecretKeySettings,
+    pub wallet: SecretKeySettings,
 }
 
 #[derive(Debug, Deserialize, Clone)]

@@ -53,8 +53,11 @@ checks:
       - name: Accept
         method: POST
         url: https://example.com/quotes/${id}/accept
+        sign:
+          auth: { chain: ethereum, nonce: "${id}" }
         body:
           quote: ${quote}
+          signature: ${signature}
         expect:
           status: [200, 201]
 

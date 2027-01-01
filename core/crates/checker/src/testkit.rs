@@ -6,6 +6,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use gem_client::{ClientError, Response};
+use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
 use reqwest::Request;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -13,6 +14,7 @@ use tokio::sync::Semaphore;
 
 use crate::check::{Attempt, Check, CheckRun, Failure, FailureReason, Retry, StepRun, Urgency};
 use crate::client::CheckClient;
+use crate::keys::CheckerKeys;
 use crate::loader::LogConfig;
 use crate::runner::{CheckReporter, Checker};
 use crate::step::Step;
@@ -56,12 +58,21 @@ pub fn mock_response(status: impl Into<Option<u16>>, body: &Value) -> Response {
     }
 }
 
+impl CheckerKeys {
+    pub fn mock() -> Self {
+        Self {
+            device: vec![1; 32],
+            wallet: TEST_PRIVATE_KEY.to_vec(),
+        }
+    }
+}
+
 impl Checker {
     pub fn mock(client: Arc<MockCheckClient>) -> Self {
         Self {
             client,
             reporter: Arc::new(MockCheckReporter),
-            private_key: vec![1; 32],
+            keys: CheckerKeys::mock(),
             limit: Semaphore::new(1),
             log: LogConfig { length: 100 },
         }

@@ -20,7 +20,7 @@ use crate::reporters::job::JobReporter;
 use crate::shutdown::ShutdownReceiver;
 use crate::worker::context::WorkerContext;
 use crate::worker::runtime::WorkerRuntime;
-use checker::{Checker, HttpCheckClient, load_config};
+use checker::{Checker, CheckerKeys, HttpCheckClient, load_config};
 use gem_retry::Backoff;
 use gem_tracing::{error_with_fields, info_with_fields};
 use job_runner::JobHandle;
@@ -89,6 +89,7 @@ async fn run_device_signer(settings: settings::Settings) -> Result<(), Box<dyn s
 
 async fn run_checker(settings: settings::Settings) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let config = load_config()?;
+    let keys = CheckerKeys::new(&settings.daemon.signer.key.secret, &settings.daemon.wallet.key.secret)?;
     let metrics = Arc::new(CheckerMetrics::new());
     let (shutdown_sender, shutdown) = shutdown::channel();
     let (health_state, server) = health::spawn_server(metrics.clone(), bind_address(&settings), serve_config(&settings, settings.daemon.shutdown.timeout), shutdown.clone());
@@ -96,7 +97,7 @@ async fn run_checker(settings: settings::Settings) -> Result<(), Box<dyn std::er
     health_state.set_ready();
     info_with_fields!("checker start", checks = config.checks.len());
     let reporter = Arc::new(CheckerReporter::new(metrics));
-    Checker::run(config, &settings.daemon.signer.key.secret, Arc::new(HttpCheckClient::new()?), reporter, shutdown).await?;
+    Checker::run(config, keys, Arc::new(HttpCheckClient::new()?), reporter, shutdown).await;
     server.await?;
     Ok(())
 }

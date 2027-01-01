@@ -15,8 +15,10 @@ tokio-tungstenite = { workspace = true }
 
 gem_auth = { path = "../gem_auth" }
 gem_client = { path = "../gem_client" }
+gem_derivation = { path = "../gem_derivation" }
 gem_reqwest = { path = "../gem_reqwest" }
 gem_tracing = { path = "../gem_tracing" }
+gem_wallet_auth = { path = "../gem_wallet_auth" }
 job_runner = { path = "../job_runner" }
 number_formatter = { path = "../number_formatter" }
 primitives = { path = "../primitives" }

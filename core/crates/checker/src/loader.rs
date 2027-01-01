@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use serde_serializers::duration;
 
 use crate::check::{Check, Retry, Urgency};
-use crate::step::Step;
+use crate::step::{SIGNATURE, Step};
 use crate::variables::{Variables, expand, expand_text};
 
 type Fields = Map<String, Value>;
@@ -159,7 +159,9 @@ fn steps(check: &CheckConfig, label: &str, get: &dyn Fn(&str) -> Option<Value>) 
     let mut recorded = HashSet::new();
     let mut steps = Vec::new();
     for request in requests {
-        let mut request = expand(Value::Object(request), &|name| get(name).or_else(|| saved.contains(name).then(|| placeholder(name)))).map_err(|error| ConfigError::Message(format!("{label}: {error}")))?;
+        let is_signed = request.get("sign").is_some_and(|sign| sign.get("auth").is_some());
+        let is_known = |name: &str| saved.contains(name) || (is_signed && name == SIGNATURE);
+        let mut request = expand(Value::Object(request), &|name| get(name).or_else(|| is_known(name).then(|| placeholder(name)))).map_err(|error| ConfigError::Message(format!("{label}: {error}")))?;
         request.sort_all_objects();
         let step: Step = parse(request, label)?;
         if let Some(name) = step.record.keys().find(|name| !recorded.insert((*name).clone())) {
@@ -195,6 +197,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::keys::CheckerKeys;
 
     #[test]
     fn test_load_file() {
@@ -220,12 +223,12 @@ mod tests {
         assert_eq!(config.checks[1].labels, BTreeMap::from([("chain".to_string(), "base".to_string())]));
         assert_eq!(config.checks[2].labels, BTreeMap::new());
 
-        let request = config.checks[1].steps[0].request(&Variables::new(), &[]).unwrap();
+        let request = config.checks[1].steps[0].request(&Variables::new(), &CheckerKeys::mock()).unwrap();
         assert_eq!(request.url().as_str(), "https://example.com/base");
         assert_eq!(request.headers()["content-type"], "application/json");
 
         let saved = Variables::from([("id".to_string(), json!("q1")), ("quote".to_string(), json!({ "amount": 5 }))]);
-        let request = config.checks[2].steps[2].request(&saved, &[1; 32]).unwrap();
+        let request = config.checks[2].steps[2].request(&saved, &CheckerKeys::mock()).unwrap();
         assert_eq!(request.url().as_str(), "https://example.com/quotes/q1/accept");
         assert_eq!(request.headers()["authorization"], "Bearer secret");
 
@@ -235,7 +238,7 @@ mod tests {
                 "Every 1h",
                 "Status: GET https://example.com/status\nExpects /status \"open\", latency at most 5s\nAccepts closed with status [503], /message text with \"closed\"",
                 "Quote: GET https://example.com/quotes?amount=100\nExpects /errors [], /quotes a value, /quotes/0/fee at most 5, latency at most 5s",
-                "Accept: POST https://example.com/quotes/${id}/accept\n{\n  \"quote\": \"${quote}\"\n}\nExpects status [200, 201], latency at most 5s",
+                "Accept: POST https://example.com/quotes/${id}/accept\n{\n  \"quote\": \"${quote}\",\n  \"signature\": \"${signature}\"\n}\nExpects status [200, 201], latency at most 5s",
             ]
             .join("\n\n")
         );
@@ -256,6 +259,7 @@ mod tests {
                 "Example, Order: two values are named rate",
             ),
             (json!({ "headers": { "X-Quote": "${quote}" } }), "Example, Order: missing variable: quote"),
+            (json!({ "sign": {}, "body": "${signature}" }), "Example, Order: missing variable: signature"),
         ] {
             let check = json!({ "name": "Order", "urgency": "high", "interval": "1m", "retry": { "attempts": 1, "delay": "1s" }, "url": "https://example.com" });
             let config = GroupConfig {

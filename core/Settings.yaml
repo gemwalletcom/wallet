@@ -45,6 +45,9 @@ daemon:
   signer:
     key:
       secret: ""
+  wallet:
+    key:
+      secret: ""
 consumer:
   error:
     timeout: 0s

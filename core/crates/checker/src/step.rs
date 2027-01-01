@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use gem_auth::sign_device_request;
 use gem_client::{DEFAULT_REQUEST_TIMEOUT, Response};
-use primitives::unix_timestamp;
+use gem_derivation::derive_account_from_private_key;
+use gem_wallet_auth::sign_auth_message;
+use primitives::{AuthMessage, Chain, unix_timestamp};
 use reqwest::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use reqwest::{Method, Request, Url};
 use serde::de::Error as DeserializeError;
@@ -16,8 +18,11 @@ use serde_serializers::duration;
 use crate::check::Failure;
 use crate::client::is_websocket;
 use crate::expectation::{Expectations, find};
+use crate::keys::CheckerKeys;
 use crate::record::{Record, Values};
 use crate::variables::{Variables, expand, expand_text};
+
+pub(crate) const SIGNATURE: &str = "signature";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,6 +60,25 @@ pub(crate) struct Accepted {
 struct Sign {
     wallet: Option<String>,
     method: Option<String>,
+    auth: Option<Auth>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Auth {
+    chain: Chain,
+    nonce: String,
+}
+
+impl Auth {
+    fn sign(&self, saved: &Variables, private_key: &[u8]) -> Result<String, Box<dyn Error + Send + Sync>> {
+        let message = AuthMessage {
+            chain: self.chain,
+            address: derive_account_from_private_key(private_key, self.chain)?.address,
+            auth_nonce: expand_text(&self.nonce, &|name| saved.get(name).cloned())?,
+        };
+        Ok(sign_auth_message(&message, private_key)?)
+    }
 }
 
 fn default_timeout() -> Duration {
@@ -86,8 +110,10 @@ impl Display for Step {
 }
 
 impl Step {
-    pub(crate) fn request(&self, saved: &Variables, private_key: &[u8]) -> Result<Request, Box<dyn Error + Send + Sync>> {
-        let get = |name: &str| saved.get(name).cloned();
+    pub(crate) fn request(&self, saved: &Variables, keys: &CheckerKeys) -> Result<Request, Box<dyn Error + Send + Sync>> {
+        let auth = self.sign.as_ref().and_then(|sign| sign.auth.as_ref());
+        let signature = auth.map(|auth| auth.sign(saved, &keys.wallet)).transpose()?.map(Value::String);
+        let get = |name: &str| if name == SIGNATURE { signature.clone() } else { saved.get(name).cloned() };
         let url = expand_text(&self.url, &get)?.parse::<Url>()?;
         let mut request = Request::new(self.method.clone(), url);
         *request.timeout_mut() = Some(self.timeout);
@@ -108,7 +134,7 @@ impl Step {
             let target = url.query().map_or_else(|| url.path().to_string(), |query| format!("{}?{query}", url.path()));
             let method = sign.method.as_deref().unwrap_or(self.method.as_str());
             let signed_body = if is_websocket(url) { &[] } else { body.as_slice() };
-            for (name, value) in sign_device_request(private_key, method, &target, sign.wallet.as_deref(), signed_body, unix_timestamp())? {
+            for (name, value) in sign_device_request(&keys.device, method, &target, sign.wallet.as_deref(), signed_body, unix_timestamp())? {
                 request.headers_mut().insert(name.parse::<HeaderName>()?, value.parse()?);
             }
         }

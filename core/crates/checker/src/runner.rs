@@ -4,7 +4,6 @@ use std::time::SystemTime;
 use futures::StreamExt;
 use gem_tracing::error_with_fields;
 use job_runner::{ShutdownReceiver, sleep_or_shutdown};
-use primitives::{HexError, decode_hex};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, timeout_at};
@@ -12,6 +11,7 @@ use tokio::time::{Instant, sleep, timeout_at};
 use crate::check::{Attempt, Check, CheckRun, CheckState, Failure, FailureReason, StepRun};
 use crate::client::CheckClient;
 use crate::history::{self, Histories, History};
+use crate::keys::CheckerKeys;
 use crate::loader::{CheckerConfig, LogConfig};
 use crate::step::{Accepted, Step};
 use crate::variables::Variables;
@@ -23,17 +23,17 @@ pub trait CheckReporter: Send + Sync {
 pub struct Checker {
     pub(crate) client: Arc<dyn CheckClient>,
     pub(crate) reporter: Arc<dyn CheckReporter>,
-    pub(crate) private_key: Vec<u8>,
+    pub(crate) keys: CheckerKeys,
     pub(crate) limit: Semaphore,
     pub(crate) log: LogConfig,
 }
 
 impl Checker {
-    pub async fn run(config: CheckerConfig, private_key: &str, client: Arc<dyn CheckClient>, reporter: Arc<dyn CheckReporter>, shutdown: ShutdownReceiver) -> Result<(), HexError> {
+    pub async fn run(config: CheckerConfig, keys: CheckerKeys, client: Arc<dyn CheckClient>, reporter: Arc<dyn CheckReporter>, shutdown: ShutdownReceiver) {
         let checker = Arc::new(Self {
             client,
             reporter,
-            private_key: decode_hex(private_key)?,
+            keys,
             limit: Semaphore::new(config.concurrency),
             log: config.log,
         });
@@ -59,7 +59,6 @@ impl Checker {
         if let Err(error) = history::save(path, &histories) {
             error_with_fields!("history not saved", &error);
         }
-        Ok(())
     }
 
     async fn repeat(self: Arc<Self>, check: Check, mut history: History, mut shutdown: ShutdownReceiver) -> (String, History) {
@@ -131,7 +130,7 @@ impl Checker {
     }
 
     async fn run_step(&self, step: &Step, saved: &Variables, started: Instant) -> Result<Accepted, Failure> {
-        let request = step.request(saved, &self.private_key).map_err(|error| Failure::new(FailureReason::Request, error.to_string()))?;
+        let request = step.request(saved, &self.keys).map_err(|error| Failure::new(FailureReason::Request, error.to_string()))?;
         let mut responses = self.client.send(request);
         let mut failure = None;
         loop {
@@ -153,7 +152,11 @@ mod tests {
 
     use gem_auth::DeviceSignature;
     use gem_client::ClientError;
+    use gem_derivation::derive_account_from_private_key;
+    use gem_wallet_auth::verify_auth_signature;
+    use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
     use primitives::testkit::temp_dir::TempDir;
+    use primitives::{AuthMessage, Chain};
     use serde_json::{Value, json};
     use tokio::sync::watch;
 
@@ -182,6 +185,29 @@ mod tests {
         assert_eq!(serde_json::from_slice::<Value>(request.body().unwrap().as_bytes().unwrap()).unwrap(), json!({ "quote": { "id": "q1", "amount": 5 } }));
         assert_eq!(signature.wallet_id.as_deref(), Some("wallet_1"));
         assert!(signature.verify("POST", "/quotes/q1", Some("fee=1")));
+    }
+
+    #[tokio::test]
+    async fn test_run_check_signs_a_saved_nonce_with_the_wallet_key() {
+        for chain in [Chain::Ethereum, Chain::Bitcoin] {
+            let client = Arc::new(MockCheckClient::new([vec![Ok(mock_response(200, &json!({ "id": "q1" })))], vec![Ok(mock_response(200, &json!({})))]]));
+            let check = Check::mock_with_steps(&[
+                json!({ "url": "https://example.com/quotes", "save": { "quote": "/id" } }),
+                json!({ "method": "POST", "url": "https://example.com/url", "sign": { "auth": { "chain": chain, "nonce": "${quote}" } }, "body": { "signature": "${signature}" } }),
+            ]);
+
+            let run = Checker::mock(client.clone()).run_check(&check, &mut History::default()).await;
+            let requests = client.requests.lock().unwrap();
+            let body = serde_json::from_slice::<Value>(requests[1].body().unwrap().as_bytes().unwrap()).unwrap();
+            let message = AuthMessage {
+                chain,
+                address: derive_account_from_private_key(&TEST_PRIVATE_KEY, chain).unwrap().address,
+                auth_nonce: "q1".to_string(),
+            };
+
+            assert_eq!(run.state(), CheckState::Passed);
+            assert!(verify_auth_signature(&message, body["signature"].as_str().unwrap()), "{chain}");
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -240,12 +266,11 @@ mod tests {
         };
         let client = Arc::new(MockCheckClient::new([vec![Ok(mock_response(200, &json!({ "block": 100 })))]]));
         let (stop, shutdown) = watch::channel(false);
-        let (result, _) = tokio::join!(Checker::run(config, "01", client.clone(), Arc::new(MockCheckReporter), shutdown), async {
+        tokio::join!(Checker::run(config, CheckerKeys::mock(), client.clone(), Arc::new(MockCheckReporter), shutdown), async {
             sleep(Duration::from_secs(1)).await;
             stop.send(true).unwrap();
         });
 
-        result.unwrap();
         assert_eq!(client.requests.lock().unwrap().len(), 1);
         assert_eq!(history::load(&path).unwrap(), histories);
     }
