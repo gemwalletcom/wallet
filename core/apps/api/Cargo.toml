@@ -52,3 +52,5 @@ tokio = { workspace = true, features = ["test-util"] }
 rewards = { path = "../../crates/rewards" }
 reqwest = { workspace = true }
 gem_crypto = { path = "../../crates/gem_crypto", features = ["random"] }
+gem_hash = { path = "../../crates/gem_hash" }
+signer = { path = "../../crates/signer" }

@@ -1,7 +1,8 @@
-use alloy_primitives::{eip191_hash_message, hex};
+use alloy_primitives::{eip191_hash_message, hex, keccak256};
 use gem_encoding::decode_base58;
 use primitives::hex::encode_with_0x;
-use primitives::{AuthMessage, Chain, ChainType};
+use primitives::{AuthMessage, AuthNonce, Chain, ChainType};
+use serde::Serialize;
 use signer::{SignatureScheme, Signer, SignerError};
 
 use crate::device_signature::verify_ed25519_signature;
@@ -65,10 +66,27 @@ pub fn verify_auth_signature(message: &AuthMessage, signature: &str) -> bool {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyAuthMessage<'a> {
+    chain: Chain,
+    address: &'a str,
+    auth_nonce: &'a AuthNonce,
+}
+
+// TODO: Remove in the future (X531 in docs/TODO.md). Kept for backward compatibility: apps up to 2.114.117 sign referrals in this format.
+pub fn verify_legacy_auth_signature(chain: Chain, address: &str, auth_nonce: &AuthNonce, signature: &str) -> bool {
+    let message = LegacyAuthMessage { chain, address, auth_nonce };
+    let (ChainType::Ethereum, Ok(text), Ok(signature)) = (chain.chain_type(), serde_json::to_string(&message), hex::decode(signature)) else {
+        return false;
+    };
+    Signer::recover_ethereum_address(&keccak256(text), &signature).is_ok_and(|recovered| recovered == address)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy_primitives::{Signature, U256, keccak256};
+    use alloy_primitives::{Signature, U256};
     use primitives::testkit::signer_mock::{TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS, TEST_PRIVATE_KEY_SOLANA_ADDRESS, TEST_SOLANA_SENDER};
 
     fn auth_message(chain: Chain, address: &str) -> AuthMessage {
@@ -134,6 +152,57 @@ mod tests {
 
         assert!(verify_auth_signature(&message, &encode_with_0x(&signature.as_bytes())));
         assert!(!verify_auth_signature(&message, &encode_with_0x(&forged.as_bytes())));
+    }
+
+    #[test]
+    fn test_verify_legacy_auth_signature() {
+        let address = TEST_PRIVATE_KEY_ETHEREUM_ADDRESS;
+        let nonce = AuthNonce {
+            nonce: "nonce-1".to_string(),
+            timestamp: 1734100000,
+        };
+        let signed_by_2_114_117 = "0xd4f8bf8d4ba574770d6b19d334f07039e8461b9e833d72c152e87879c35bb3e13fbd1f61b40478b8711ba24e93c8ce516ab9e5b37ac7b23e59e5877768c197781b";
+        let other_nonce = AuthNonce {
+            nonce: "nonce-2".to_string(),
+            timestamp: nonce.timestamp,
+        };
+        let other_timestamp = AuthNonce { timestamp: 1734100001, ..nonce.clone() };
+
+        assert!(verify_legacy_auth_signature(Chain::Ethereum, address, &nonce, signed_by_2_114_117));
+        for (chain, address, nonce, signature) in [
+            (Chain::Ethereum, address, &other_nonce, signed_by_2_114_117),
+            (Chain::Ethereum, address, &other_timestamp, signed_by_2_114_117),
+            (Chain::Ethereum, "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7", &nonce, signed_by_2_114_117),
+            (Chain::SmartChain, address, &nonce, signed_by_2_114_117),
+            (Chain::HyperCore, address, &nonce, signed_by_2_114_117),
+            (Chain::Ethereum, address, &nonce, ""),
+            (Chain::Ethereum, address, &nonce, "0x"),
+            (Chain::Ethereum, address, &nonce, &signed_by_2_114_117[..130]),
+            (Chain::Ethereum, address, &nonce, &format!("{signed_by_2_114_117}00")),
+        ] {
+            assert!(!verify_legacy_auth_signature(chain, address, nonce, signature), "{chain} {address} {nonce:?} {signature}");
+        }
+    }
+
+    #[test]
+    fn test_current_and_legacy_signatures_are_not_interchangeable() {
+        let message = auth_message(Chain::Ethereum, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS);
+        let nonce = AuthNonce {
+            nonce: message.auth_nonce.clone(),
+            timestamp: 1734100000,
+        };
+        let text = serde_json::to_string(&LegacyAuthMessage {
+            chain: message.chain,
+            address: &message.address,
+            auth_nonce: &nonce,
+        })
+        .unwrap();
+        let legacy = encode_with_0x(&Signer::sign_ethereum_digest(keccak256(text).as_slice(), &TEST_PRIVATE_KEY).unwrap());
+        let current = sign_auth_message(&message, &TEST_PRIVATE_KEY).unwrap();
+
+        assert!(verify_legacy_auth_signature(message.chain, &message.address, &nonce, &legacy));
+        assert!(!verify_auth_signature(&message, &legacy));
+        assert!(!verify_legacy_auth_signature(message.chain, &message.address, &nonce, &current));
     }
 
     #[test]

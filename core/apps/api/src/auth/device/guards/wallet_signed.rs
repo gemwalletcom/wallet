@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::extract::{FromRef, FromRequestParts};
-use gem_auth::verify_auth_signature;
+use gem_auth::{verify_auth_signature, verify_legacy_auth_signature};
 use http::request::Parts;
 use primitives::{AuthMessage, AuthenticatedRequest, ChainType};
 use serde::de::DeserializeOwned;
@@ -33,14 +33,14 @@ where
         let auth_nonce = Arc::<AuthClient>::from_ref(state)
             .consume_auth_nonce(&body.auth.device_id, &body.auth.nonce)
             .await
-            .map_err(|_| ApiError::unauthorized("Invalid nonce"))?
-            .nonce;
+            .map_err(|_| ApiError::unauthorized("Invalid nonce"))?;
         let auth_message = AuthMessage {
             chain: body.auth.chain,
             address: body.auth.address.clone(),
-            auth_nonce,
+            auth_nonce: auth_nonce.nonce.clone(),
         };
-        if auth_message.chain.chain_type() != ChainType::Ethereum || !verify_auth_signature(&auth_message, &body.auth.signature) {
+        let is_signed = verify_auth_signature(&auth_message, &body.auth.signature) || verify_legacy_auth_signature(body.auth.chain, &body.auth.address, &auth_nonce, &body.auth.signature);
+        if auth_message.chain.chain_type() != ChainType::Ethereum || !is_signed {
             return Err(ApiError::unauthorized("Invalid signature"));
         }
         Ok(Self { address: body.auth.address, data: body.data })

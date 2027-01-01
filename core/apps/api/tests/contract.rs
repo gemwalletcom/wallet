@@ -6,13 +6,15 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures::{SinkExt, StreamExt};
 use gem_auth::{AUTHORIZATION_HEADER, build_device_auth_header, device_public_key, sign_auth_message, sign_device_request};
-use primitives::hex;
+use gem_hash::keccak::keccak256;
+use primitives::hex::{self, encode_with_0x};
 use primitives::testkit::signer_mock::{TEST_PRIVATE_KEY, TEST_PRIVATE_KEY_ETHEREUM_ADDRESS};
 use primitives::{AddressChains, AuthMessage, AuthNonce, Chain, Device, PriceAlert, WalletId, WalletSubscription, WalletSubscriptionChains};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Method, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use signer::Signer;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::{HeaderName, HeaderValue};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -259,13 +261,27 @@ impl Harness {
             address: TEST_PRIVATE_KEY_ETHEREUM_ADDRESS.to_string(),
             auth_nonce: auth_nonce.nonce.clone(),
         };
+        self.authenticated(chain, &auth_nonce, &sign_auth_message(&message, &TEST_PRIVATE_KEY).unwrap(), data)
+    }
+
+    async fn legacy_wallet_signed(&self, data: Value) -> Value {
+        let auth_nonce = self.auth_nonce().await;
+        let text = format!(
+            r#"{{"chain":"ethereum","address":"{TEST_PRIVATE_KEY_ETHEREUM_ADDRESS}","authNonce":{{"nonce":"{}","timestamp":{}}}}}"#,
+            auth_nonce.nonce, auth_nonce.timestamp
+        );
+        let signature = Signer::sign_ethereum_digest(&keccak256(text.as_bytes()), &TEST_PRIVATE_KEY).unwrap();
+        self.authenticated(Chain::Ethereum, &auth_nonce, &encode_with_0x(&signature), data)
+    }
+
+    fn authenticated(&self, chain: Chain, auth_nonce: &AuthNonce, signature: &str, data: Value) -> Value {
         json!({
             "auth": {
                 "deviceId": self.device_id,
                 "chain": chain,
                 "address": TEST_PRIVATE_KEY_ETHEREUM_ADDRESS,
                 "nonce": auth_nonce.nonce,
-                "signature": sign_auth_message(&message, &TEST_PRIVATE_KEY).unwrap(),
+                "signature": signature,
             },
             "data": data,
         })
@@ -609,6 +625,7 @@ async fn test_api_contract() {
     run(&harness, before_wallet, &mut observed).await;
     let referral = harness.wallet_signed(Chain::Ethereum, json!({"code": format!("c{}", &harness.device_id[..8])})).await;
     let redeem = harness.wallet_signed(Chain::Ethereum, json!({"id": "unknown-option"})).await;
+    let legacy_redeem = harness.legacy_wallet_signed(json!({"id": "unknown-option"})).await;
     let other_chain = harness.wallet_signed(Chain::HyperCore, json!({"code": "x"})).await;
     let reused_nonce = referral.clone();
     let mismatch = {
@@ -632,6 +649,7 @@ async fn test_api_contract() {
                 .json(json!({"auth": {}, "data": {}}))
                 .header("User-Agent", "contract-test"),
             Case::new("v2_rewards_redeem", Method::POST, "/v2/devices/rewards/redeem").wallet().json(redeem).volatile(),
+            Case::new("v2_rewards_redeem_legacy_signature", Method::POST, "/v2/devices/rewards/redeem").wallet().json(legacy_redeem).volatile(),
         ],
         &mut observed,
     )

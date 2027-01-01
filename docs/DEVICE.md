@@ -142,7 +142,7 @@ Endpoints that act for a wallet also need proof that the user controls its addre
 | Solana | Ed25519 over the message, as `signMessage` does; the address is the public key |
 | Every other | none yet: the app sends none, and [`verify_wallet_signature`](../core/crates/services/src/auth/signature.rs) lets the request through |
 
-Every signature is hex with `0x`. Referrals and redemptions send it beside the payload, and accept Ethereum addresses only:
+Every signature is hex with `0x`. Referrals and redemptions send it beside the payload, and accept Ethereum addresses only. They also still accept the older signature of apps up to 2.114.117, keccak256 of `{"chain", "address", "authNonce": {"nonce", "timestamp"}}` without the text or EIP-191; the fiat URL never does:
 
 ```json
 {
