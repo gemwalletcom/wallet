@@ -2,6 +2,7 @@ use primitives::{Resource, SignerError};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 use serde_serializers::hex_bytes;
+use strum::FromRepr;
 
 #[cfg(feature = "rpc")]
 use crate::models::TriggerSmartContractData;
@@ -9,7 +10,7 @@ use crate::{address::TronAddress, models::TronContractType};
 #[cfg(feature = "rpc")]
 use primitives::{Address as _, hex};
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, FromRepr)]
 #[serde(rename_all = "UPPERCASE")]
 #[repr(u64)]
 pub(crate) enum TronResource {

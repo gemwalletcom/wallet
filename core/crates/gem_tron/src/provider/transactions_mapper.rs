@@ -28,9 +28,8 @@ fn decode_hex_message(hex_str: &str) -> String {
     decode_hex_utf8(hex_str).unwrap_or_else(|| hex_str.to_string())
 }
 
-fn resource_type_metadata(resource: Option<&str>) -> Option<Value> {
-    let resource_type = resource.and_then(|resource| resource.parse::<Resource>().ok()).unwrap_or(Resource::Bandwidth);
-    serde_json::to_value(TransactionResourceTypeMetadata::new(resource_type)).ok()
+fn resource_type_metadata(resource: Option<Resource>) -> Option<Value> {
+    serde_json::to_value(TransactionResourceTypeMetadata::new(resource.unwrap_or(Resource::Bandwidth))).ok()
 }
 
 fn tron_swap_metadata(chain: Chain, owner: &TronAddress, contract: Option<&str>, call_value: Option<u64>, logs: &[TronLog], internal_transactions: &[InternalTransaction]) -> Option<TransactionSwapMetadata> {
@@ -158,13 +157,13 @@ impl TransactionContext {
                 TransactionType::StakeFreeze,
                 self.from.clone(),
                 BigUint::from(contract_value.frozen_balance.unwrap_or_default()),
-                resource_type_metadata(contract_value.resource.as_deref()),
+                resource_type_metadata(contract_value.resource),
             ),
             TronContractType::UnfreezeBalanceV2 => (
                 TransactionType::StakeUnfreeze,
                 self.from.clone(),
                 BigUint::from(contract_value.unfreeze_balance.unwrap_or_default()),
-                resource_type_metadata(contract_value.resource.as_deref()),
+                resource_type_metadata(contract_value.resource),
             ),
             TronContractType::VoteWitness => self.vote_witness_transaction_data(contract_value)?,
             TronContractType::WithdrawBalance => (TransactionType::StakeRewards, self.from.clone(), BigUint::from(receipt.withdraw_amount.unwrap_or_default()), None),

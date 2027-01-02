@@ -2,9 +2,10 @@ use crate::address::TronAddress;
 use crate::address::serializer::deserialize as tron_address_deserialize;
 use crate::address::serializer::optional as tron_address_optional;
 use crate::models::TronContractType;
+use crate::transaction::contract::TronResource;
 use alloy_sol_types::{SolEvent, Word};
 use date_time::deserialize_datetime_from_millis;
-use primitives::{DateTime, OptionStringExt, decode_hex};
+use primitives::{DateTime, OptionStringExt, Resource, decode_hex};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::str::FromStr;
 
@@ -63,10 +64,29 @@ pub struct ContractParameterValue {
     pub data: Option<String>,
     pub frozen_balance: Option<u64>,
     pub unfreeze_balance: Option<u64>,
-    pub resource: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_resource_optional")]
+    pub resource: Option<Resource>,
     pub votes: Option<Vec<VoteInfo>>,
     pub support: Option<bool>,
     pub call_value: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ResourceValue {
+    Name(String),
+    Id(u64),
+}
+
+fn deserialize_resource_optional<'de, D>(deserializer: D) -> Result<Option<Resource>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = Option::<ResourceValue>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| match value {
+        ResourceValue::Name(name) => name.parse().ok(),
+        ResourceValue::Id(id) => TronResource::from_repr(id).map(Resource::from),
+    }))
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -161,7 +181,21 @@ pub struct TronTransactionBroadcast {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn test_contract_parameter_value_resource() {
+        for (value, resource) in [
+            (json!({}), None),
+            (json!({ "resource": "ENERGY" }), Some(Resource::Energy)),
+            (json!({ "resource": 0 }), Some(Resource::Bandwidth)),
+            (json!({ "resource": 1 }), Some(Resource::Energy)),
+        ] {
+            assert_eq!(serde_json::from_value::<ContractParameterValue>(value).unwrap().resource, resource);
+        }
+    }
 
     #[test]
     fn test_internal_transaction_call_value_token_id() {
