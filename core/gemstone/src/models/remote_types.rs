@@ -1030,6 +1030,7 @@ pub struct BalanceMetadata {
     pub energy_total: u32,
     pub bandwidth_available: u32,
     pub bandwidth_total: u32,
+    pub rewards_available_at: Option<DateTimeUtc>,
 }
 
 #[uniffi::remote(Record)]

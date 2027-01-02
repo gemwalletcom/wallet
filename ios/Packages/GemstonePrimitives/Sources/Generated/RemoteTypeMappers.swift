@@ -1856,6 +1856,7 @@ public extension Gemstone.BalanceMetadata {
             energyTotal: energyTotal,
             bandwidthAvailable: bandwidthAvailable,
             bandwidthTotal: bandwidthTotal,
+            rewardsAvailableAt: rewardsAvailableAt,
         )
     }
 }
@@ -1868,6 +1869,7 @@ public extension Primitives.BalanceMetadata {
             energyTotal: energyTotal,
             bandwidthAvailable: bandwidthAvailable,
             bandwidthTotal: bandwidthTotal,
+            rewardsAvailableAt: rewardsAvailableAt,
         )
     }
 }

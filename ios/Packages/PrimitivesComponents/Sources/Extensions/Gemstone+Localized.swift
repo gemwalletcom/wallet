@@ -1055,6 +1055,7 @@ public extension GemInfoTitle {
         case .pending: Localized.Stake.pending
         case .stakeFrozenRequired: Localized.Info.stakeFrozenRequiredTitle
         case .unstake: Localized.Transfer.Unstake.title
+        case .claimRewards: Localized.Transfer.ClaimRewards.title
         case .fundingApr: Localized.Info.Perpetual.FundingApr.title
         case .fundingPayments: Localized.Info.Perpetual.FundingPayments.title
         case .liquidationPrice: Localized.Info.Perpetual.LiquidationPrice.title

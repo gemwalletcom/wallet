@@ -80,7 +80,7 @@ extension StakeScene {
         switch item.action {
         case .frozenBalanceInfo:
             NavigationCustomLink(with: GemListRowView(row: item.row, onInfo: { _ in model.onStakeFrozenInfo() }), action: model.onStakeFrozenInfo)
-        case let .regionUnavailable(topic):
+        case let .info(topic):
             NavigationCustomLink(with: GemListRowView(row: item.row)) {
                 model.onInfo(topic)
             }

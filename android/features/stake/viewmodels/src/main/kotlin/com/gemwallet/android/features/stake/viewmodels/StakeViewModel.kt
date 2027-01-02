@@ -143,7 +143,7 @@ class StakeViewModel @Inject constructor(
         }
     }
 
-    fun onRegionUnavailable(topic: GemInfoTopic) {
+    fun onInfo(topic: GemInfoTopic) {
         infoSheet.value = topic
     }
 

@@ -354,6 +354,7 @@ fun GemInfoTitle.string(context: Context): String = when (this) {
     GemInfoTitle.Pending -> context.getString(R.string.stake_pending)
     GemInfoTitle.StakeFrozenRequired -> context.getString(R.string.info_stake_frozen_required_title)
     GemInfoTitle.Unstake -> context.getString(R.string.transfer_unstake_title)
+    GemInfoTitle.ClaimRewards -> context.getString(R.string.transfer_claim_rewards_title)
     GemInfoTitle.FundingApr -> context.getString(R.string.info_perpetual_funding_apr_title)
     GemInfoTitle.FundingPayments -> context.getString(R.string.info_perpetual_funding_payments_title)
     GemInfoTitle.LiquidationPrice -> context.getString(R.string.info_perpetual_liquidation_price_title)

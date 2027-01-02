@@ -21,6 +21,8 @@ pub struct TronAccount {
     pub frozen_v2: Option<Vec<TronFrozen>>,
     #[serde(rename = "unfrozenV2")]
     pub unfrozen_v2: Option<Vec<TronUnfrozen>>,
+    #[serde(default, deserialize_with = "deserialize_option_datetime_from_millis")]
+    pub latest_withdraw_time: Option<DateTime>,
 }
 
 impl TronAccount {

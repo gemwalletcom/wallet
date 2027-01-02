@@ -4,6 +4,7 @@ use num_bigint::BigUint;
 use primitives::{
     AssetBalance, AssetId, Chain, Resource,
     asset_balance::{Balance, BalanceMetadata},
+    duration::DAY,
 };
 
 use crate::models::{TronAccount, TronAccountUsage, TronReward};
@@ -29,26 +30,27 @@ fn frozen_resources(account: &TronAccount) -> (BigUint, BigUint) {
     (BigUint::from(bandwidth), BigUint::from(energy))
 }
 
-pub fn map_metadata_from_usage(usage: &TronAccountUsage, votes: u32) -> BalanceMetadata {
+pub fn map_metadata(account: &TronAccount, usage: &TronAccountUsage) -> BalanceMetadata {
+    let votes: u64 = account.votes.as_ref().map_or(0, |votes| votes.iter().map(|vote| vote.vote_count).sum());
     let energy_total = usage.energy_limit;
     let energy_available = energy_total.saturating_sub(usage.energy_used);
     let bandwidth_total = usage.free_net_limit + usage.net_limit;
     let bandwidth_available = usage.free_net_limit.saturating_sub(usage.free_net_used) + usage.net_limit.saturating_sub(usage.net_used);
 
     BalanceMetadata {
-        votes,
+        votes: votes as u32,
         energy_available: energy_available as u32,
         energy_total: energy_total as u32,
         bandwidth_available: bandwidth_available as u32,
         bandwidth_total: bandwidth_total as u32,
+        rewards_available_at: account.latest_withdraw_time.map(|withdraw_time| withdraw_time + DAY),
     }
 }
 
 pub fn map_staking_balance(account: &TronAccount, reward: &TronReward, usage: &TronAccountUsage) -> Result<AssetBalance, Box<dyn Error + Sync + Send>> {
     let (frozen, locked) = frozen_resources(account);
-    let votes: u64 = account.votes.as_ref().map_or(0, |votes| votes.iter().map(|vote| vote.vote_count).sum());
     let pending_amount: u64 = account.unfrozen_v2.as_ref().map_or(0, |unfrozen_list| unfrozen_list.iter().map(|unfrozen| unfrozen.unfreeze_amount).sum());
-    let metadata = map_metadata_from_usage(usage, votes as u32);
+    let metadata = map_metadata(account, usage);
 
     Ok(AssetBalance::new_balance(
         AssetId::from_chain(Chain::Tron),
@@ -60,7 +62,7 @@ pub fn map_balance_staking(account: &TronAccount, reward: &TronReward, usage: &T
     if account.is_staking() || reward.reward > 0 {
         map_staking_balance(account, reward, usage)
     } else {
-        let metadata = map_metadata_from_usage(usage, 0);
+        let metadata = map_metadata(account, usage);
         Ok(AssetBalance::new_balance(
             AssetId::from_chain(Chain::Tron),
             new_stake_balance(BigUint::from(0u32), BigUint::from(0u32), BigUint::from(0u32), BigUint::from(0u32), BigUint::from(0u32), metadata),
@@ -80,7 +82,7 @@ fn new_stake_balance(frozen: BigUint, locked: BigUint, staked: BigUint, pending:
 mod tests {
     use super::*;
     use crate::models::{TronAccount, TronFrozen, TronReward, TronUnfrozen, TronVote};
-    use primitives::{AssetId, Chain};
+    use primitives::{AssetId, Chain, DateTime};
     use serde_json;
 
     #[test]
@@ -102,6 +104,7 @@ mod tests {
             votes: None,
             frozen_v2: None,
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         };
 
         let balance = map_coin_balance(&account).unwrap();
@@ -135,6 +138,7 @@ mod tests {
                 },
             ]),
             unfrozen_v2: Some(vec![TronUnfrozen::mock(2000000, 1234567890)]),
+            latest_withdraw_time: None,
         };
 
         let reward = TronReward { reward: 100000 };
@@ -173,6 +177,7 @@ mod tests {
             votes: None,
             frozen_v2: None,
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         };
 
         let reward = TronReward { reward: 0 };
@@ -216,6 +221,7 @@ mod tests {
                 amount: 8000000,
             }]),
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         };
 
         let reward = TronReward { reward: 50000 };
@@ -252,6 +258,7 @@ mod tests {
                 amount: 1000000,
             }]),
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         };
 
         let reward = TronReward { reward: 50000 };
@@ -281,6 +288,7 @@ mod tests {
             energy_total: 2000,
             bandwidth_available: 500,
             bandwidth_total: 1000,
+            rewards_available_at: None,
         };
 
         let balance = new_stake_balance(BigUint::from(100_u64), BigUint::from(200_u64), BigUint::from(300_u64), BigUint::from(400_u64), BigUint::from(500_u64), metadata.clone());
@@ -306,6 +314,7 @@ mod tests {
             votes: None,
             frozen_v2: None,
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         };
 
         let reward = TronReward { reward: 0 };
@@ -330,6 +339,7 @@ mod tests {
             votes: None,
             frozen_v2: None,
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         };
         let reward = TronReward { reward: 0 };
         let usage = TronAccountUsage {
@@ -354,7 +364,15 @@ mod tests {
     }
 
     #[test]
-    fn test_map_metadata_from_usage() {
+    fn test_map_metadata() {
+        let account = TronAccount {
+            votes: Some(vec![TronVote {
+                vote_address: "TJApZYJwPKuQR7tL6FmvD6jDjbYpHESZGH".to_string(),
+                vote_count: 100,
+            }]),
+            latest_withdraw_time: Some(DateTime::from_timestamp(1_750_709_631)),
+            ..TronAccount::mock("TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb")
+        };
         let usage = TronAccountUsage {
             energy_limit: 1000000,
             energy_used: 500000,
@@ -364,12 +382,14 @@ mod tests {
             net_limit: 5000,
         };
 
-        let metadata = map_metadata_from_usage(&usage, 100);
+        let metadata = map_metadata(&account, &usage);
 
         assert_eq!(metadata.votes, 100);
         assert_eq!(metadata.energy_available, 500000);
         assert_eq!(metadata.energy_total, 1000000);
         assert_eq!(metadata.bandwidth_available, 5800);
         assert_eq!(metadata.bandwidth_total, 6500);
+        assert_eq!(metadata.rewards_available_at, Some(DateTime::from_timestamp(1_750_796_031)), "TRON allows one claim a day");
+        assert_eq!(map_metadata(&TronAccount::mock("TEB39Rt69QkgD1BKhqaRNqGxfQzCarkRCb"), &usage).rewards_available_at, None, "never claimed");
     }
 }

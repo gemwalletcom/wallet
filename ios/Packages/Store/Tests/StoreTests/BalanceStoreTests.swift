@@ -39,7 +39,7 @@ struct BalanceStoreTests {
     func anUpdateWithoutMetadataClearsTheStoredMetadata() throws {
         let store = try store()
         try store.addBalance(assetIds: [ethereum], isEnabled: true, for: wallet)
-        let metadata = BalanceMetadata(votes: 1, energyAvailable: 2, energyTotal: 3, bandwidthAvailable: 4, bandwidthTotal: 5)
+        let metadata = BalanceMetadata(votes: 1, energyAvailable: 2, energyTotal: 3, bandwidthAvailable: 4, bandwidthTotal: 5, rewardsAvailableAt: Date(timeIntervalSince1970: 1_750_796_031))
 
         try store.updateBalances([.mock(assetId: ethereum, metadata: metadata)], for: wallet)
         #expect(try store.getBalances(walletId: wallet, assetIds: [ethereum]).first?.balance.metadata == metadata)

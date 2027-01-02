@@ -9,13 +9,15 @@ public struct BalanceMetadata: Codable, Equatable, Hashable, Sendable {
 	public let energyTotal: UInt32
 	public let bandwidthAvailable: UInt32
 	public let bandwidthTotal: UInt32
+	public let rewardsAvailableAt: Date?
 
-	public init(votes: UInt32, energyAvailable: UInt32, energyTotal: UInt32, bandwidthAvailable: UInt32, bandwidthTotal: UInt32) {
+	public init(votes: UInt32, energyAvailable: UInt32, energyTotal: UInt32, bandwidthAvailable: UInt32, bandwidthTotal: UInt32, rewardsAvailableAt: Date?) {
 		self.votes = votes
 		self.energyAvailable = energyAvailable
 		self.energyTotal = energyTotal
 		self.bandwidthAvailable = bandwidthAvailable
 		self.bandwidthTotal = bandwidthTotal
+		self.rewardsAvailableAt = rewardsAvailableAt
 	}
 }
 

@@ -247,6 +247,7 @@ mod tests {
             energy_total: 250,
             bandwidth_available: 5,
             bandwidth_total: 600,
+            rewards_available_at: None,
         }));
         assert_eq!(
             rows,

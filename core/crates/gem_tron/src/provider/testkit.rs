@@ -143,6 +143,7 @@ impl TronAccount {
             votes: None,
             frozen_v2: None,
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         }
     }
 
@@ -155,6 +156,7 @@ impl TronAccount {
             votes,
             frozen_v2,
             unfrozen_v2: None,
+            latest_withdraw_time: None,
         }
     }
 }

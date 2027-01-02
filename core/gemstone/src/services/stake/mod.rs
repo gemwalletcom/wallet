@@ -117,7 +117,7 @@ impl GemStakeService {
     }
 
     pub fn stake_view_state(&self, input: GemStakeInput) -> GemStakeViewState {
-        rules::stake_view_state(input, self.platform, self.unavailable_topic().as_ref())
+        rules::stake_view_state(input, self.platform, self.unavailable_topic().as_ref(), DateTime::now())
     }
 
     pub fn delegation_details(&self, wallet_type: WalletType, delegation: Delegation, asset: Asset, price: Option<f64>, currency: Currency, validators: Vec<DelegationValidator>) -> GemDelegationDetails {

@@ -11,7 +11,8 @@ data class BalanceMetadata (
 	val energyAvailable: UInt,
 	val energyTotal: UInt,
 	val bandwidthAvailable: UInt,
-	val bandwidthTotal: UInt
+	val bandwidthTotal: UInt,
+	val rewardsAvailableAt: SerializedDate? = null
 )
 
 @Serializable

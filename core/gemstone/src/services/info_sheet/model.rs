@@ -37,6 +37,7 @@ pub enum GemInfoTitle {
     StakeActivating,
     StakeFrozenRequired,
     Unstake,
+    ClaimRewards,
     FundingApr,
     FundingPayments,
     LiquidationPrice,

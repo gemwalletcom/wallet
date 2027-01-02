@@ -1939,6 +1939,7 @@ mod tests {
             energy_total: 20,
             bandwidth_available: 300,
             bandwidth_total: 600,
+            rewards_available_at: None,
         };
         let resources = |chain: Chain, fee_balance_metadata: Option<BalanceMetadata>| {
             let sections = details_sections(DetailsSectionsInput {

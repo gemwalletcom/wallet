@@ -20,7 +20,7 @@ import uniffi.gemstone.GemStakeAction
 import uniffi.gemstone.GemStakeActionItem
 import uniffi.gemstone.GemStakeDestination
 
-internal fun LazyListScope.stakeActions(actions: List<GemStakeActionItem>, onOpen: (GemStakeDestination) -> Unit, onRegionUnavailable: (GemInfoTopic) -> Unit) {
+internal fun LazyListScope.stakeActions(actions: List<GemStakeActionItem>, onOpen: (GemStakeDestination) -> Unit, onInfo: (GemInfoTopic) -> Unit) {
     itemsPositioned(actions) { position, item ->
         val model = item.row.listItemModel(LocalContext.current) ?: ListItemModel(title = "")
         var showInfo by rememberSaveable { mutableStateOf(false) }
@@ -33,8 +33,8 @@ internal fun LazyListScope.stakeActions(actions: List<GemStakeActionItem>, onOpe
                 { showInfo = true }
             }
 
-            is GemStakeAction.RegionUnavailable -> {
-                { onRegionUnavailable(action.topic) }
+            is GemStakeAction.Info -> {
+                { onInfo(action.topic) }
             }
 
             GemStakeAction.Disabled -> null

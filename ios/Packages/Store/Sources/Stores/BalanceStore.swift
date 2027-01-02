@@ -40,7 +40,7 @@ public struct BalanceStore: Sendable {
     ) throws {
         try db.write { (db: Database) in
             for balance in balances {
-                let metadata = try balance.metadata.map { try JSONEncoder().encode($0).encodeString() }
+                let metadata = try balance.metadata.map { try BalanceRecord.databaseJSONEncoder(for: BalanceRecord.Columns.metadata.name).encode($0).encodeString() }
                 let assignments: [ColumnAssignment] = [
                     BalanceRecord.Columns.available.set(to: balance.available.value),
                     BalanceRecord.Columns.availableAmount.set(to: balance.available.amount),

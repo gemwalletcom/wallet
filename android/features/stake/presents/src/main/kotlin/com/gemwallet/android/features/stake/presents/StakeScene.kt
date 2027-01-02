@@ -64,7 +64,7 @@ internal fun StakeScene(inSync: Boolean, assetInfo: AssetData, state: GemStakeVi
                         GemStakeSection.MANAGE -> stakeActions(
                             actions = state.actions,
                             onOpen = { onAction(StakeAction.Open(it)) },
-                            onRegionUnavailable = { onAction(StakeAction.RegionUnavailable(it)) },
+                            onInfo = { onAction(StakeAction.Info(it)) },
                         )
 
                         GemStakeSection.RESOURCES -> itemsIndexed(state.resourceRows) { index, row ->

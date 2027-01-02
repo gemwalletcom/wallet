@@ -106,6 +106,7 @@ mod tests {
     use super::*;
     use crate::rpc::TronClient;
     use gem_client::testkit::MockClient;
+    use primitives::DateTime;
     use primitives::asset_constants::TRON_USDT_TOKEN_ID;
     use std::sync::{Arc, Mutex};
 
@@ -196,6 +197,7 @@ mod tests {
                 energy_total: 14101,
                 bandwidth_available: 4147,
                 bandwidth_total: 4147,
+                rewards_available_at: Some(DateTime::from_timestamp(1_750_796_031)),
             })
         );
     }

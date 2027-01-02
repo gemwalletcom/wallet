@@ -100,7 +100,7 @@ pub struct GemStakeActionItem {
 pub enum GemStakeAction {
     Open { destination: GemStakeDestination },
     FrozenBalanceInfo,
-    RegionUnavailable { topic: GemInfoTopic },
+    Info { topic: GemInfoTopic },
     Disabled,
 }
 

@@ -2,6 +2,7 @@ use primitives::{AssetId, Chain, ChainAsset, Platform, StakeChain, VerificationS
 
 use super::model::{GemInfoAction, GemInfoDescription, GemInfoImage, GemInfoSheet, GemInfoTitle};
 use crate::config::docs::DocsUrl;
+use crate::duration_formatter::GemDurationPart;
 use crate::formatted_number::GemFormattedNumber;
 use crate::models::list::GemInfoTopic;
 use crate::services::assets::icon::{GemAssetIcon, asset_icon};
@@ -10,6 +11,8 @@ use number_formatter::ValueStyle;
 
 pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
     let learn_more = |docs: DocsUrl| Some(GemInfoAction::LearnMore { url: docs.url_for(platform) });
+    let staking_guide = |chain: Chain| StakeChain::from_chain(chain).and_then(|stake_chain| learn_more(DocsUrl::Staking(stake_chain)));
+    let lockup = |title: GemInfoTitle, chain: Chain, remaining: &[GemDurationPart]| info_sheet(title, GemInfoDescription::AvailableIn { remaining: remaining.to_vec() }, chain_logo(chain), staking_guide(chain));
     match topic {
         GemInfoTopic::RegionUnavailable { country } => info_sheet(
             GemInfoTitle::NotAvailable,
@@ -43,19 +46,10 @@ pub fn sheet(topic: &GemInfoTopic, platform: Platform) -> GemInfoSheet {
         GemInfoTopic::FundingApr => info_sheet(GemInfoTitle::FundingApr, GemInfoDescription::FundingApr, GemInfoImage::Logo, learn_more(DocsUrl::PerpetualsFundingRate)),
         GemInfoTopic::StakeApr { chain } => info_sheet(GemInfoTitle::Apr, GemInfoDescription::Apr, chain_logo(*chain), learn_more(DocsUrl::StakingAPR)),
         GemInfoTopic::StakeLockTime { chain } => info_sheet(GemInfoTitle::LockTime, GemInfoDescription::LockTime, chain_logo(*chain), learn_more(DocsUrl::StakingLockTime)),
-        GemInfoTopic::StakeActivating { chain } => info_sheet(
-            GemInfoTitle::StakeActivating,
-            GemInfoDescription::StakeActivating,
-            chain_logo(*chain),
-            StakeChain::from_chain(*chain).and_then(|stake_chain| learn_more(DocsUrl::Staking(stake_chain))),
-        ),
+        GemInfoTopic::StakeActivating { chain } => info_sheet(GemInfoTitle::StakeActivating, GemInfoDescription::StakeActivating, chain_logo(*chain), staking_guide(*chain)),
         GemInfoTopic::StakeFrozenRequired => info_sheet(GemInfoTitle::StakeFrozenRequired, GemInfoDescription::StakeFrozenRequired, GemInfoImage::Logo, learn_more(DocsUrl::Staking(StakeChain::Tron))),
-        GemInfoTopic::StakeLockup { remaining } => info_sheet(
-            GemInfoTitle::Unstake,
-            GemInfoDescription::AvailableIn { remaining: remaining.clone() },
-            chain_logo(Chain::HyperCore),
-            learn_more(DocsUrl::Staking(StakeChain::HyperCore)),
-        ),
+        GemInfoTopic::StakeLockup { chain, remaining } => lockup(GemInfoTitle::Unstake, *chain, remaining),
+        GemInfoTopic::RewardsLockup { chain, remaining } => lockup(GemInfoTitle::ClaimRewards, *chain, remaining),
         GemInfoTopic::TransactionStatus { state, tone, icon } => info_sheet(
             GemInfoTitle::TransactionState { state: *state },
             GemInfoDescription::TransactionState { tone: *tone },
@@ -218,6 +212,14 @@ mod tests {
             panic!("expected the chain logo");
         };
         assert_eq!(icon.badge, None);
+    }
+
+    #[test]
+    fn test_a_lockup_sheet_names_the_action_and_its_chain() {
+        let sheets = [GemInfoTopic::StakeLockup { chain: Chain::HyperCore, remaining: vec![] }, GemInfoTopic::RewardsLockup { chain: Chain::Tron, remaining: vec![] }].map(|topic| sheet(&topic, Platform::IOS));
+
+        assert_eq!(sheets.each_ref().map(|sheet| sheet.title.clone()), [GemInfoTitle::Unstake, GemInfoTitle::ClaimRewards]);
+        assert_eq!(sheets.map(|sheet| sheet.image), [chain_logo(Chain::HyperCore), chain_logo(Chain::Tron)]);
     }
 
     #[test]

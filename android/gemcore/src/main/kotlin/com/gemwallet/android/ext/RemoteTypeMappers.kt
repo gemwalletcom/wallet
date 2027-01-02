@@ -1276,6 +1276,7 @@ fun uniffi.gemstone.BalanceMetadata.toPrimitives(): com.wallet.core.primitives.B
     energyTotal = energyTotal,
     bandwidthAvailable = bandwidthAvailable,
     bandwidthTotal = bandwidthTotal,
+    rewardsAvailableAt = rewardsAvailableAt,
 )
 
 fun com.wallet.core.primitives.BalanceMetadata.toGem(): uniffi.gemstone.BalanceMetadata = uniffi.gemstone.BalanceMetadata(
@@ -1284,6 +1285,7 @@ fun com.wallet.core.primitives.BalanceMetadata.toGem(): uniffi.gemstone.BalanceM
     energyTotal = energyTotal,
     bandwidthAvailable = bandwidthAvailable,
     bandwidthTotal = bandwidthTotal,
+    rewardsAvailableAt = rewardsAvailableAt,
 )
 
 fun uniffi.gemstone.Banner.toPrimitives(): com.wallet.core.primitives.Banner = com.wallet.core.primitives.Banner(
